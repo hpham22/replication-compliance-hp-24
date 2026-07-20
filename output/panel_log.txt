@@ -1,0 +1,30 @@
+Loaded repaired data: 1200 dyads, 120 instruments.
+polity2 conflicts in raw file for 5 member-years (KHM 2017; MMR 2011; MYS 2011; MYS 2017; THA 1976); resolved by preferring the value matching e_polity2 -- HP to confirm the intended Polity release:
+    KHM 2017 -> polity2 = -4
+    MMR 2011 -> polity2 = -3
+    MYS 2011 -> polity2 = 6
+    MYS 2017 -> polity2 = 5
+    THA 1976 -> polity2 = -7
+Member-year covariate harvest: 288 member-years (1976-2022), 20 variables; non-polity2 conflicts: 0.
+[GATE PASS] member-year harvest internally consistent outside documented polity2 conflicts
+NOTE (BLOCKED-adjacent): coverage limited to years observed in the source file; full member-year covariate refresh from original sources is an HP/external item.
+Dyads: 1198 retained (2 flag_r5 excluded); 4 same-day ratifications floored at one day.
+Adoption-year KOF z-scores: coverage 929 / 1198 dyads (limited by harvested member-year coverage at adoption years).
+Lagged covariate coverage on panel rows: kofecgi 67%; polity2 70%; ge_wgi 71%; trade_open 72%; e_gdppc 66%; W4 69%
+
+--- Validation gates ---
+[GATE PASS] row-count identity: sum of per-dyad intervals matches expectation -- 8375 interval rows for 1198 dyads (upper bound 8375; boundary-empty intervals dropped)
+[GATE PASS] every dyad appears in the panel
+[GATE PASS] no t_stop <= t_start
+[GATE PASS] event only in final interval; censored dyads event = 0 throughout
+[GATE PASS] reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4 -- 11.8/20.7/16.4
+post-R6 (pivotal-set) medians: rat_type 1: 11.9 months (n=684); rat_type 2: 21.6 months (n=219); rat_type 3: 16.4 months (n=99)
+[GATE PASS] delms coverage >= 340 dyads post-R3 (pre-exclusions) -- 349 dyads
+
+Panel saved: data/panel_main.rds -- 8375 interval rows, 1198 dyads, 120 instruments.
+
+Running mice: m = 20, 5216 rows (pivotal set), imputing 12 covariates with cumhaz + event in the predictor set...
+[GATE PASS] MI produced 20 complete datasets with no remaining NA in imputed vars
+MI saved: data/panel_mi.rds (mids object, m = 20, maxit = 10, pmm).
+
+All gates green -- panel construction complete.

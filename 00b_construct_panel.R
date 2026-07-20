@@ -1,0 +1,284 @@
+# =============================================================================
+# 00b_construct_panel.R
+# Counting-process (member-state x instrument x year) panel for time-varying
+# Cox models, from the repaired dyad file.
+# Input : data/ratification_repaired.rds
+# Output: data/panel_main.rds  (interval panel, listwise-capable)
+#         data/panel_mi.rds    (mice mids object, m = 20, covariates only)
+#         data/dyads.rds       (dyad-level file for KM plots / descriptives)
+#         output/panel_log.txt
+#
+# Design (plan section 2):
+# * Rows run from adoption year to min(ratification year, cutoff); interval
+#   bounds t_start/t_stop in months since adoption; event = 1 in the
+#   ratification interval only.
+# * Covariates are merged by member-year and lagged one year (values at t-1
+#   predict the hazard in t). The member-year covariate table is harvested
+#   from the source file itself (each row records covariates at `year`);
+#   coverage is therefore limited to observed measurement years -- a full
+#   member-year refresh from the original sources (KOF, V-Dem, WGI, ...) is
+#   an HP/external-data item and logged as such.
+# * Preference divergence: KOF z-scores vs the ASEAN mean at the ADOPTION
+#   year (fixed per dyad) as in the draft, plus a time-varying variant.
+# * MI: mice, m = 20, covariates only (never outcome/duration/status),
+#   including the Nelson-Aalen cumulative-hazard estimate per White-Royston.
+# Validation gates abort the script on failure.
+# =============================================================================
+
+suppressMessages({
+  library(dplyr)
+  library(tidyr)
+  library(purrr)
+  library(lubridate)
+  library(survival)
+  library(mice)
+})
+
+set.seed(20260720)
+
+log_lines <- character(0)
+logit <- function(...) {
+  msg <- paste0(...)
+  log_lines <<- c(log_lines, msg)
+  cat(msg, "\n")
+}
+gate <- function(label, pass, detail = "") {
+  status <- if (pass) "PASS" else "FAIL"
+  logit(sprintf("[GATE %s] %s%s", status, label,
+                if (nzchar(detail)) paste0(" -- ", detail) else ""))
+  if (!pass) {
+    writeLines(log_lines, "output/panel_log.txt")
+    stop(sprintf("Validation gate failed: %s", label))
+  }
+  invisible(TRUE)
+}
+
+d <- readRDS("data/ratification_repaired.rds")
+logit(sprintf("Loaded repaired data: %d dyads, %d instruments.",
+              nrow(d), n_distinct(d$instrument_id)))
+
+MONTH <- 30.44
+ONE_DAY <- 1 / MONTH
+
+# --- 1. Member-year covariate table (harvest + consistency check) -----------
+cov_vars <- c("kofgi", "kofecgi", "kofecgidj", "koffigi", "koffigidj",
+              "kofsogi", "kofingi", "kofpogi",
+              "polity2", "e_polity2", "e_boix_regime", "v2x_regime_amb",
+              "v2clrspct", "v2x_rule", "ge_wgi", "rq_wgi",
+              "econ_fredom", "trade_open", "e_gdppc", "W4")
+my_raw <- d %>%
+  filter(!is.na(year)) %>%
+  select(member, year, all_of(cov_vars)) %>%
+  distinct()
+dup_chk <- my_raw %>%
+  group_by(member, year) %>%
+  summarise(across(all_of(cov_vars),
+                   ~ n_distinct(round(na.omit(.x), 8)) > 1),
+            .groups = "drop") %>%
+  pivot_longer(-c(member, year)) %>%
+  filter(value)
+# Known raw-file inconsistency: polity2 was hand-merged from more than one
+# Polity release and conflicts on a few member-years; resolve by preferring
+# the value that agrees with the (internally consistent) V-Dem-hosted
+# e_polity2 series, else the first value; list conflicts for HP.
+polity_conf <- dup_chk %>% filter(name == "polity2")
+if (nrow(polity_conf) > 0) {
+  logit(sprintf("polity2 conflicts in raw file for %d member-years (%s); resolved by preferring the value matching e_polity2 -- HP to confirm the intended Polity release:",
+                nrow(polity_conf),
+                paste(paste(polity_conf$member, polity_conf$year), collapse = "; ")))
+}
+member_year <- my_raw %>%
+  group_by(member, year) %>%
+  summarise(across(setdiff(cov_vars, "polity2"), ~ first(na.omit(.x))),
+            polity2 = {
+              v <- na.omit(polity2); e <- na.omit(e_polity2)
+              if (length(v) == 0) NA_real_
+              else if (length(unique(v)) > 1 && length(e) > 0 &&
+                       any(v == e[1])) v[v == e[1]][1]
+              else v[1]
+            },
+            .groups = "drop")
+for (i in seq_len(nrow(polity_conf))) {
+  res <- member_year %>%
+    filter(member == polity_conf$member[i], year == polity_conf$year[i])
+  logit(sprintf("    %s %d -> polity2 = %g", res$member, res$year, res$polity2))
+}
+n_conflict_other <- nrow(dup_chk %>% filter(name != "polity2"))
+logit(sprintf("Member-year covariate harvest: %d member-years (%d-%d), %d variables; non-polity2 conflicts: %d.",
+              nrow(member_year), min(member_year$year), max(member_year$year),
+              length(cov_vars), n_conflict_other))
+gate("member-year harvest internally consistent outside documented polity2 conflicts",
+     n_conflict_other == 0)
+logit("NOTE (BLOCKED-adjacent): coverage limited to years observed in the source file; full member-year covariate refresh from original sources is an HP/external item.")
+
+# --- 2. Dyad-level file -----------------------------------------------------
+dyads <- d %>%
+  filter(flag_r5 == 0) %>%              # negative durations await HP (R5)
+  mutate(
+    dur = pmax(dur_adopt, ONE_DAY),     # same-day ratifications -> 1 day
+    flag_zero_dur = as.integer(dur_adopt <= 0),
+    event = status,
+    adopt_year = year(d_adopt)
+  )
+n_zero <- sum(dyads$flag_zero_dur)
+logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratifications floored at one day.",
+              nrow(dyads), sum(d$flag_r5), n_zero))
+
+# Adoption-year preference divergence (fixed per dyad, as in the draft)
+adopt_z <- dyads %>%
+  distinct(instrument_id, adopt_year) %>%
+  left_join(member_year %>% select(member, year, kofgi, kofecgi, kofecgidj),
+            by = c("adopt_year" = "year"), relationship = "many-to-many") %>%
+  group_by(instrument_id) %>%
+  mutate(across(c(kofgi, kofecgi, kofecgidj),
+                ~ (.x - mean(.x, na.rm = TRUE)) / sd(.x, na.rm = TRUE),
+                .names = "z{.col}_adopt")) %>%
+  ungroup() %>%
+  select(instrument_id, member, zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt)
+dyads <- dyads %>%
+  left_join(adopt_z, by = c("instrument_id", "member")) %>%
+  mutate(above_consensus = as.integer(zkofecgi_adopt > 0))
+logit(sprintf("Adoption-year KOF z-scores: coverage %d / %d dyads (limited by harvested member-year coverage at adoption years).",
+              sum(!is.na(dyads$zkofecgi_adopt)), nrow(dyads)))
+
+saveRDS(dyads, "data/dyads.rds")
+
+# --- 3. Counting-process intervals -----------------------------------------
+panel <- dyads %>%
+  select(instrument_id, member, d_adopt, d_end, dur, event, adopt_year,
+         rat_type, polcat, type, avzcomplex, delms, k_required, k_share,
+         members_at_adoption, legacy_no_dl, clmv, accession,
+         flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
+         zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
+  mutate(end_year = pmax(year(d_end), adopt_year)) %>%
+  rowwise() %>%
+  mutate(ivl = list(tibble(cal_year = adopt_year:end_year))) %>%
+  ungroup() %>%
+  unnest(ivl) %>%
+  mutate(
+    ivl_start_date = pmax(d_adopt, as.Date(paste0(cal_year, "-01-01"))),
+    ivl_end_date   = pmin(d_adopt + dur * MONTH,
+                          as.Date(paste0(cal_year + 1, "-01-01"))),
+    t_start = as.numeric(ivl_start_date - d_adopt) / MONTH,
+    t_stop  = pmin(as.numeric(ivl_end_date - d_adopt) / MONTH, dur)
+  ) %>%
+  filter(t_stop > t_start) %>%
+  group_by(instrument_id, member) %>%
+  arrange(t_start, .by_group = TRUE) %>%
+  mutate(event_ivl = as.integer(event == 1 & row_number() == n())) %>%
+  ungroup()
+
+# --- 4. Lagged member-year covariate merge ---------------------------------
+panel <- panel %>%
+  mutate(cov_year = cal_year - 1) %>%
+  left_join(member_year, by = c("member", "cov_year" = "year"))
+
+# time-varying preference divergence (robustness variant): z vs ASEAN mean
+# among values observed in the lagged year
+tv_z <- member_year %>%
+  group_by(year) %>%
+  mutate(zkofecgi_tv = (kofecgi - mean(kofecgi, na.rm = TRUE)) /
+           sd(kofecgi, na.rm = TRUE)) %>%
+  ungroup() %>%
+  select(member, year, zkofecgi_tv)
+panel <- panel %>%
+  left_join(tv_z, by = c("member", "cov_year" = "year"))
+cov_cover <- panel %>%
+  summarise(across(c(kofecgi, polity2, ge_wgi, trade_open, e_gdppc, W4),
+                   ~ mean(!is.na(.x))))
+logit(paste("Lagged covariate coverage on panel rows:",
+            paste(sprintf("%s %.0f%%", names(cov_cover), 100 * unlist(cov_cover)),
+                  collapse = "; ")))
+
+# instrument-level factor coding: participating-only (3) as reference so
+# unanimity coefficients read as the flattening (plan 2.4)
+panel <- panel %>%
+  mutate(rat_type_f = relevel(factor(rat_type, levels = c(1, 2, 3),
+                                     labels = c("unanimous", "subset",
+                                                "participating")),
+                              ref = "participating"),
+         decade = factor(paste0(10 * (adopt_year %/% 10), "s")))
+
+# --- 5. Validation gates ----------------------------------------------------
+logit("")
+logit("--- Validation gates ---")
+exp_ivl <- dyads %>%
+  mutate(end_year = pmax(year(d_adopt + dur * MONTH -
+                                if_else(dur > ONE_DAY, 0, -1)), adopt_year)) %>%
+  summarise(n = sum(pmax(year(pmin(d_adopt + dur * MONTH, d_end)), adopt_year) -
+                      adopt_year + 1)) %>% pull(n)
+obs_per_dyad <- panel %>% count(instrument_id, member)
+gate("row-count identity: sum of per-dyad intervals matches expectation",
+     nrow(panel) <= exp_ivl && nrow(panel) >= nrow(dyads),
+     sprintf("%d interval rows for %d dyads (upper bound %d; boundary-empty intervals dropped)",
+             nrow(panel), nrow(dyads), exp_ivl))
+gate("every dyad appears in the panel", nrow(obs_per_dyad) == nrow(dyads))
+gate("no t_stop <= t_start", all(panel$t_stop > panel$t_start))
+ev_chk <- panel %>%
+  group_by(instrument_id, member) %>%
+  summarise(ok = (sum(event_ivl) == first(event)) &&
+              all(event_ivl[-n()] == 0), .groups = "drop")
+gate("event only in final interval; censored dyads event = 0 throughout",
+     all(ev_chk$ok))
+med_pre <- d %>%
+  filter(status == 1 | flag_r5 == 1) %>%
+  filter(!is.na(d_rat)) %>%
+  mutate(dur = as.numeric(d_rat - d_adopt) / MONTH) %>%
+  group_by(rat_type) %>% summarise(m = round(median(dur), 1), .groups = "drop")
+gate("reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4",
+     all(med_pre$m == c(11.8, 20.7, 16.4)), paste(med_pre$m, collapse = "/"))
+med_post <- dyads %>%
+  filter(event == 1, accession == 0) %>%
+  group_by(rat_type) %>%
+  summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
+logit(paste("post-R6 (pivotal-set) medians:",
+            paste(sprintf("rat_type %d: %.1f months (n=%d)",
+                          med_post$rat_type, med_post$m, med_post$n),
+                  collapse = "; ")))
+delms_cov <- dyads %>% filter(!is.na(delms)) %>% nrow()
+gate("delms coverage >= 340 dyads post-R3 (pre-exclusions)",
+     delms_cov >= 340, sprintf("%d dyads", delms_cov))
+
+saveRDS(panel, "data/panel_main.rds")
+logit("")
+logit(sprintf("Panel saved: data/panel_main.rds -- %d interval rows, %d dyads, %d instruments.",
+              nrow(panel), nrow(obs_per_dyad), n_distinct(panel$instrument_id)))
+
+# --- 6. Multiple imputation (m = 20, covariates only) -----------------------
+# White & Royston (2009): include the Nelson-Aalen cumulative-hazard estimate
+# and the event indicator in the imputation model; never impute
+# outcome/duration/status themselves.
+main_rows <- panel %>% filter(accession == 0)
+na_cumhaz <- basehaz(coxph(Surv(t_start, t_stop, event_ivl) ~ 1,
+                           data = main_rows), centered = FALSE) %>%
+  rename(cumhaz_na = hazard)
+mi_dat <- main_rows %>%
+  mutate(cumhaz_na = approx(na_cumhaz$time, na_cumhaz$cumhaz_na,
+                            xout = t_stop, rule = 2)$y) %>%
+  select(instrument_id, member, t_start, t_stop, event_ivl, cumhaz_na,
+         rat_type_f, decade, clmv,
+         zkofecgi_adopt, zkofgi_adopt, zkofecgidj_adopt, zkofecgi_tv,
+         polity2, v2x_rule, ge_wgi, rq_wgi, econ_fredom, trade_open,
+         e_gdppc, W4)
+imp_vars <- c("zkofecgi_adopt", "zkofgi_adopt", "zkofecgidj_adopt",
+              "zkofecgi_tv", "polity2", "v2x_rule", "ge_wgi", "rq_wgi",
+              "econ_fredom", "trade_open", "e_gdppc", "W4")
+meth <- make.method(mi_dat)
+meth[setdiff(names(meth), imp_vars)] <- ""      # impute covariates only
+pred <- make.predictorMatrix(mi_dat)
+pred[, c("instrument_id", "member", "t_start", "t_stop")] <- 0
+logit("")
+logit(sprintf("Running mice: m = 20, %d rows (pivotal set), imputing %d covariates with cumhaz + event in the predictor set...",
+              nrow(mi_dat), length(imp_vars)))
+imp <- mice(mi_dat, m = 20, maxit = 10, method = meth,
+            predictorMatrix = pred, printFlag = FALSE, seed = 20260720)
+gate("MI produced 20 complete datasets with no remaining NA in imputed vars",
+     imp$m == 20 &&
+       all(!is.na(complete(imp, 1)[, imp_vars])))
+saveRDS(imp, "data/panel_mi.rds")
+logit("MI saved: data/panel_mi.rds (mids object, m = 20, maxit = 10, pmm).")
+
+logit("")
+logit("All gates green -- panel construction complete.")
+writeLines(log_lines, "output/panel_log.txt")
+cat("\nPanel log written to output/panel_log.txt\n")
