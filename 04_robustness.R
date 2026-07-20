@@ -1,0 +1,123 @@
+# =============================================================================
+# 04_robustness.R
+# Robustness suite around Model 3 (H2 headline spec):
+#   (i)    MI vs listwise (mice m = 20, Rubin-pooled)
+#   (ii)   excluding flag_r1 dyads (interim censored-at-cutoff recodes)
+#   (iii)  time-varying preference divergence variant
+#   (iv)   discrete-time cloglog cross-check
+#   (v)    legacy deadline-flag subset (interim proxy for the d_deadline
+#          replication of the draft's Table 1)
+#   BLOCKED until HP template returns: signature-anchored DV (d_sign),
+#   true deadline subset (d_deadline), k_share continuous moderator
+#   (k_required). flag_r5 rows are already excluded upstream (00b).
+# Outputs: output/tables/tab_robustness.txt/.tex, tab_robustness_mi.txt,
+#          output/robustness_notes.txt
+# =============================================================================
+
+suppressMessages({
+  library(dplyr)
+  library(survival)
+  library(mice)
+})
+source("_helpers.R")
+
+notes <- character(0)
+note <- function(...) {
+  msg <- paste0(...)
+  notes <<- c(notes, msg)
+  cat(msg, "\n")
+}
+
+panel <- load_main_panel()
+fS <- function(f) update(f, Surv(t_start, t_stop, event_ivl) ~ .)
+f3 <- event_ivl ~ zkofecgi_adopt + rat_type_f + zkofecgi_adopt:rat_type_f
+
+m3   <- coxph(fS(f3), data = panel, cluster = instrument_id)      # baseline
+
+# (ii) flag_r1 exclusion: all 61 flag_r1 dyads turn out to be accession
+# dyads, which R6 already removes from the pivotal set -- the with/without
+# comparison is a no-op there. The informative sensitivity is therefore the
+# R6 boundary itself: refit on the full panel including accession dyads
+# (which also brings the flag_r1 interim recodes back in).
+panel_full <- readRDS("data/panel_main.rds")
+stopifnot(sum(panel$flag_r1) == 0)
+m_acc <- coxph(fS(f3), data = panel_full, cluster = instrument_id)
+f_tv <- event_ivl ~ zkofecgi_tv + rat_type_f + zkofecgi_tv:rat_type_f
+m_tv <- coxph(fS(f_tv), data = panel, cluster = instrument_id)    # (iii)
+m_dl <- coxph(fS(f3), data = panel %>% filter(legacy_no_dl == 0),
+              cluster = instrument_id)                            # (v)
+
+# (iv) discrete-time cross-check: cloglog hazard on yearly episodes with
+# log-duration baseline; SEs clustered by instrument via sandwich-free
+# approximation (coefficients reported with model SEs, flagged in notes)
+m_dt <- glm(event_ivl ~ zkofecgi_adopt * rat_type_f + log(t_stop),
+            family = binomial(link = "cloglog"), data = panel)
+
+term_labels <- c(
+  zkofecgi_adopt = "KOF econ. divergence (adoption yr)",
+  zkofecgi_tv = "KOF econ. divergence (lagged yr, tv)",
+  "rat_type_funanimous" = "Unanimous rule",
+  "rat_type_fsubset" = "Subset rule (k of n)",
+  "zkofecgi_adopt:rat_type_funanimous" = "Divergence x unanimous",
+  "zkofecgi_adopt:rat_type_fsubset" = "Divergence x subset",
+  "zkofecgi_tv:rat_type_funanimous" = "Divergence(tv) x unanimous",
+  "zkofecgi_tv:rat_type_fsubset" = "Divergence(tv) x subset")
+write_hr_table(
+  list(m3, m_acc, m_tv, m_dl),
+  c("baseline", "incl. accession", "time-varying", "deadline subset"),
+  "output/tables/tab_robustness",
+  "Robustness of the H2 interaction (Model 3 spec)",
+  notes = c(
+    "flag_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;",
+    "'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag_r1 recodes) as the informative with/without comparison.",
+    "'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.",
+    "'deadline subset' keeps dyads with legacy_no_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d_deadline.",
+    "The legacy deadline flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);",
+    "it reads as the divergence effect among deadline-bearing unanimous instruments.",
+    "Discrete-time cloglog cross-check reported in output/robustness_notes.txt."),
+  term_labels = term_labels)
+
+# --- (i) MI vs listwise on the full-controls spec ---------------------------
+imp <- readRDS("data/panel_mi.rds")
+fit_mi <- with(imp, coxph(Surv(t_start, t_stop, event_ivl) ~
+                            zkofecgi_adopt * rat_type_f + ge_wgi + polity2 +
+                            W4 + log(e_gdppc) + trade_open))
+pooled <- summary(pool(fit_mi), conf.int = TRUE)
+listwise <- coxph(fS(event_ivl ~ zkofecgi_adopt * rat_type_f + ge_wgi +
+                       polity2 + W4 + ln_gdppc + trade_open),
+                  data = panel %>% mutate(ln_gdppc = log(e_gdppc)),
+                  cluster = instrument_id)
+lw <- cox_block(listwise) %>%
+  mutate(term = sub("ln_gdppc", "log(e_gdppc)", term))
+cmp <- pooled %>%
+  transmute(term = as.character(term), hr_mi = exp(estimate),
+            se_mi = std.error, p_mi = p.value) %>%
+  left_join(lw %>% rename(hr_lw = hr, se_lw = se, p_lw = p), by = "term")
+writeLines(c(
+  "MI (m = 20, Rubin-pooled) vs listwise -- full-controls H2 spec",
+  "(polcat/decade FE omitted here: MI predictor space; listwise column cluster-robust)",
+  "",
+  sprintf("%-38s %10s %10s %12s %10s", "term", "HR (MI)", "p (MI)", "HR (listw)", "p (listw)"),
+  sprintf("%-38s %10.3f %10.3f %12.3f %10.3f", cmp$term, cmp$hr_mi, cmp$p_mi,
+          cmp$hr_lw, cmp$p_lw)),
+  "output/tables/tab_robustness_mi.txt")
+note(sprintf("MI vs listwise: divergence x unanimous HR %.3f (MI) vs %.3f (listwise).",
+             exp(pooled$estimate[pooled$term == "zkofecgi_adopt:rat_type_funanimous"]),
+             lw$hr[lw$term == "zkofecgi_adopt:rat_type_funanimous"]))
+
+# --- notes file -------------------------------------------------------------
+sdt <- summary(m_dt)$coefficients
+ix <- grep(":", rownames(sdt))
+note("")
+note("Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model-based SEs):")
+for (i in ix)
+  note(sprintf("  %-40s exp(b) = %.3f, p = %.3f",
+               rownames(sdt)[i], exp(sdt[i, 1]), sdt[i, 4]))
+note("")
+note("BLOCKED pending HP template (data/hp_time_inputs_template.xlsx):")
+note("  - signature-anchored DV (dur_sign): d_sign not yet collected.")
+note("  - true deadline-subset replication: d_deadline not yet collected (legacy_no_dl proxy used above).")
+note("  - k_share continuous moderator: k_required not yet collected (R7).")
+note("  - flag_r5 dyads (53.4/VNM, 68/IDN) re-enter via dur_sign once signature dates verify the anchoring.")
+writeLines(notes, "output/robustness_notes.txt")
+cat("\nRobustness tables and notes saved.\n")

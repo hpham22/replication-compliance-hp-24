@@ -1,2 +1,30 @@
 # data-replication-hp-23
 Replication Data for: State of Compliance in ASEAN
+
+## RIO revision — data repair & panel construction pipeline
+
+All analysis in R. Run scripts in order from the repository root:
+
+| script | purpose | key outputs |
+|---|---|---|
+| `00a_repair_ratification_data.R` | Repair tasks R0–R9 (ID disambiguation, cutoff-filler cleanup, missing status/dates, accession flag, delms propagation, temporal schema, HP input template) | `data/ratification_repaired.rds/.csv`, `data/hp_time_inputs_template.xlsx`, `data/codebook.md`, `output/repair_log.txt` |
+| `00b_construct_panel.R` | Counting-process member×instrument×year panel; lagged member-year covariates; adoption-year KOF divergence; mice MI (m=20, White–Royston) | `data/panel_main.rds`, `data/panel_mi.rds`, `data/dyads.rds`, `output/panel_log.txt` |
+| `01_descriptives.R` | KM curves by activation rule; duration table rule×policy area; rat_type selection model; accession footnote | `output/figures/fig_km_rat_type.pdf`, `output/tables/tab_*` |
+| `02_cox_main.R` | Models 1–4 (+frailty variant): preferences, rules, preferences×rules (H2), full controls; cluster-robust SEs by instrument; PH tests with ln(t) handling | `output/tables/tab_cox_main.*`, `tab_cox_zph.txt` |
+| `03_discretion.R` | H3 delms models on the delegation-coded subsample | `output/tables/tab_cox_discretion.*` |
+| `04_robustness.R` | R6/accession sensitivity, time-varying divergence, legacy deadline proxy, MI vs listwise, discrete-time cross-check | `output/tables/tab_robustness*.txt`, `output/robustness_notes.txt` |
+
+`_helpers.R` holds shared table/figure conventions (stargazer/modelsummary
+unavailable in the build environment; hazard-ratio tables are formatted there).
+
+**Blocked on HP inputs** (see the BLOCKED section of `output/repair_log.txt`):
+fill and return `data/hp_time_inputs_template.xlsx` — signature dates,
+deadlines, EIF-lag clauses, k thresholds, EIF verification for flagged
+instruments, polcat for 5 instruments, corrected ratification dates for the
+anomalous dyads, and the refreshed censoring cutoff. `legal_instrument_data.xlsx`
+(instrument master) is not in this repository; add it to `data/` to unblock the
+automated polcat/document-type merge.
+
+Dependencies: R ≥ 4.3 with readxl, openxlsx, dplyr, tidyr, purrr, lubridate,
+ggplot2, survival, mice, nnet, broom (installed via apt `r-cran-*` packages or
+`pak::pak()` where CRAN is reachable).

@@ -1,0 +1,11 @@
+MI vs listwise: divergence x unanimous HR 0.750 (MI) vs 0.693 (listwise).
+
+Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model-based SEs):
+  zkofecgi_adopt:rat_type_funanimous       exp(b) = 0.830, p = 0.172
+  zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.861, p = 0.317
+
+BLOCKED pending HP template (data/hp_time_inputs_template.xlsx):
+  - signature-anchored DV (dur_sign): d_sign not yet collected.
+  - true deadline-subset replication: d_deadline not yet collected (legacy_no_dl proxy used above).
+  - k_share continuous moderator: k_required not yet collected (R7).
+  - flag_r5 dyads (53.4/VNM, 68/IDN) re-enter via dur_sign once signature dates verify the anchoring.

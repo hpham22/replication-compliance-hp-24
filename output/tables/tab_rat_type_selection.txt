@@ -1,0 +1,66 @@
+rat_type selection model -- multinomial logit, instrument level
+Transparency exhibit for the identification section: activation rules
+are not randomly assigned; this shows what predicts them.
+CAP groups: commerce_finance={15}; transport={10}; gov_ops={20}; else other.
+
+-- All instruments (N = 120 instruments; ref. outcome: participating) --
+  outcome unanimous:
+    (Intercept)                  RRR 854968532.667*** (SE log-RRR 0.828)
+    polcat_grpgov_ops            RRR    0.369    (SE log-RRR 1.444)
+    polcat_grpmissing            RRR 206378.731*** (SE log-RRR 0.000)
+    polcat_grpother              RRR    0.166    (SE log-RRR 1.365)
+    polcat_grptransport          RRR    0.029*** (SE log-RRR 1.030)
+    decade1980s                  RRR 1924.643*** (SE log-RRR 0.000)
+    decade1990s                  RRR  835.149*** (SE log-RRR 0.435)
+    decade2000s                  RRR    0.000*** (SE log-RRR 0.678)
+    decade2010s                  RRR    0.000*** (SE log-RRR 0.501)
+    decade2020s                  RRR   19.525*** (SE log-RRR 0.000)
+    doc_type2                    RRR    0.610    (SE log-RRR 0.993)
+    doc_type3                    RRR    0.244    (SE log-RRR 1.264)
+  outcome subset:
+    (Intercept)                  RRR    4.816*   (SE log-RRR 0.860)
+    polcat_grpgov_ops            RRR    0.249    (SE log-RRR 1.778)
+    polcat_grpmissing            RRR    0.002*** (SE log-RRR 0.000)
+    polcat_grpother              RRR    0.404    (SE log-RRR 1.488)
+    polcat_grptransport          RRR    0.329    (SE log-RRR 1.050)
+    decade1980s                  RRR    0.317*** (SE log-RRR 0.000)
+    decade1990s                  RRR 2763250835.746*** (SE log-RRR 0.435)
+    decade2000s                  RRR    3.848**  (SE log-RRR 0.674)
+    decade2010s                  RRR    0.475    (SE log-RRR 0.538)
+    decade2020s                  RRR    0.249*** (SE log-RRR 0.000)
+    doc_type2                    RRR    0.729    (SE log-RRR 0.995)
+    doc_type3                    RRR    0.482    (SE log-RRR 1.409)
+  AIC 184.2
+
+-- avzcomplex subsample (delegation-coded) (N = 35 instruments; ref. outcome: participating) --
+  outcome unanimous:
+    (Intercept)                  RRR      Inf    (SE log-RRR 44238.720)
+    polcat_grpgov_ops            RRR    0.000    (SE log-RRR 44238.720)
+    polcat_grpmissing            RRR    1.000    (SE log-RRR 0.000)
+    polcat_grpother              RRR    0.000*** (SE log-RRR 0.000)
+    polcat_grptransport          RRR    0.000*** (SE log-RRR 0.000)
+    decade1980s                  RRR    0.000*** (SE log-RRR 0.000)
+    decade1990s                  RRR      Inf*** (SE log-RRR 0.000)
+    decade2000s                  RRR      Inf*** (SE log-RRR 0.000)
+    decade2010s                  RRR 21868959577010960.000    (SE log-RRR 44238.720)
+    decade2020s                  RRR    1.000    (SE log-RRR 0.000)
+    doc_type2                    RRR    0.000*** (SE log-RRR 0.000)
+    doc_type3                    RRR      Inf*** (SE log-RRR 0.000)
+    avzcomplex                   RRR    0.000    (SE log-RRR 112861.178)
+  outcome subset:
+    (Intercept)                  RRR    0.000*** (SE log-RRR 0.000)
+    polcat_grpgov_ops            RRR    0.000*** (SE log-RRR 0.000)
+    polcat_grpmissing            RRR    1.000    (SE log-RRR 0.000)
+    polcat_grpother              RRR      Inf*** (SE log-RRR 0.000)
+    polcat_grptransport          RRR      Inf*** (SE log-RRR 0.000)
+    decade1980s                  RRR      Inf*** (SE log-RRR 0.000)
+    decade1990s                  RRR    0.000*** (SE log-RRR 0.000)
+    decade2000s                  RRR      Inf*** (SE log-RRR 0.000)
+    decade2010s                  RRR    0.000*** (SE log-RRR 0.000)
+    decade2020s                  RRR    1.000    (SE log-RRR 0.000)
+    doc_type2                    RRR      Inf*** (SE log-RRR 0.000)
+    doc_type3                    RRR      Inf*** (SE log-RRR 0.000)
+    avzcomplex                   RRR      Inf*** (SE log-RRR 0.000)
+  AIC 44.0
+
+* p<0.10, ** p<0.05, *** p<0.01 on RRRs.

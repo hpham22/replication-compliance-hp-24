@@ -1,0 +1,39 @@
+\begin{table}[!htbp]\centering
+\caption{Robustness of the H2 interaction (Model 3 spec)}
+\begin{tabular}{lcccc}
+\hline\hline
+ & baseline & incl. accession & time-varying & deadline subset \\ \hline
+KOF econ. divergence (adoption yr) & 1.413$^{*}$ & 1.412$^{*}$ &  & 1.017 \\
+ & (0.182) & (0.181) &  & (0.055) \\
+Unanimous rule & 1.358 & 1.333 & 1.295 &  \\
+ & (0.263) & (0.261) & (0.277) &  \\
+Subset rule (k of n) & 1.180 & 1.182 & 1.198 &  \\
+ & (0.266) & (0.264) & (0.285) &  \\
+Divergence x unanimous & 0.742 & 0.760 &  &  \\
+ & (0.186) & (0.186) &  &  \\
+Divergence x subset & 0.830 & 0.829 &  &  \\
+ & (0.198) & (0.197) &  &  \\
+KOF econ. divergence (lagged yr, tv) &  &  & 1.389$^{*}$ &  \\
+ &  &  & (0.193) &  \\
+Divergence(tv) x unanimous &  &  & 0.712$^{*}$ &  \\
+ &  &  & (0.198) &  \\
+Divergence(tv) x subset &  &  & 0.825 &  \\
+ &  &  & (0.211) &  \\
+\hline
+N & 3,967 & 4,080 & 3,918 & 1,416 \\
+Events & 842 & 843 & 758 & 369 \\
+Log-likelihood & -5077.4 & -5094.8 & -4537.2 & -1857.2 \\
+Wald chi2 & 17.6 & 18.0 & 12.0 & 0.1 \\
+\hline\hline
+\end{tabular}
+\begin{minipage}{0.95\linewidth}\footnotesize
+Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted). $^{*}$p$<$0.10, $^{**}$p$<$0.05, $^{***}$p$<$0.01.
+flag\_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;
+'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag\_r1 recodes) as the informative with/without comparison.
+'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
+'deadline subset' keeps dyads with legacy\_no\_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d\_deadline.
+The legacy deadline flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);
+it reads as the divergence effect among deadline-bearing unanimous instruments.
+Discrete-time cloglog cross-check reported in output/robustness\_notes.txt.
+\end{minipage}
+\end{table}

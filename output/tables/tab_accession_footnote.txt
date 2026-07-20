@@ -1,0 +1,9 @@
+Descriptive footnote: accession dyads (member joined ASEAN after adoption)
+N = 84 dyads across 26 instruments; excluded from all models (R6).
+ member dyads
+    BRN     8
+    KHM    26
+    LAO    18
+    MMR    18
+    VNM    14
+Of these, 3 deposited an instrument of accession/ratification by the cutoff (median -12.4 months after ASEAN entry).
