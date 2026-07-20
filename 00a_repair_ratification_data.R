@@ -1,0 +1,540 @@
+# =============================================================================
+# 00a_repair_ratification_data.R
+# Data repair tasks R1-R9 for the ASEAN ratification paper (RIO revision).
+# Input : data/asean_rati_factors_tbfixed.xlsx (Sheet1; legacy no_dl from 'combined')
+# Output: data/ratification_repaired.rds / .csv
+#         data/hp_time_inputs_template.xlsx  (R9 -- HP collection template)
+#         data/codebook.md                    (R2)
+#         output/repair_log.txt               (acceptance checks + BLOCKED list)
+#
+# NOTES
+# * legal_instrument_data.xlsx (instrument master) is not present in this
+#   repository; steps that depend on it (R4 polcat fill, document-type
+#   confirmation) are logged as BLOCKED and routed to the HP input template.
+# * Two data hazards found on inspection, repaired here (R0):
+#   (a) instrument IDs stored as numbers truncate 61.10 -> 61.1 and
+#       61.20 -> 61.2, so Sheet1 holds 120 instrument blocks under 118 IDs;
+#       the colliding blocks are relabeled 61.10 / 61.20 (position- and
+#       adoption-sequence-verified) and flagged for HP confirmation.
+#   (b) censored rows carry the censoring cutoff (2022-05-31) as a filler
+#       ratification date (102 rows); these are nulled and flagged so the
+#       R6 EIF-lag audit is not contaminated by pseudo-deposits.
+# =============================================================================
+
+suppressMessages({
+  library(readxl)
+  library(dplyr)
+  library(tidyr)
+  library(lubridate)
+  library(openxlsx)
+})
+
+RAW_FILE  <- "data/asean_rati_factors_tbfixed.xlsx"
+D_CUTOFF  <- as.Date("2022-05-31")   # censoring cutoff; HP to refresh (R1)
+EIF_TOL   <- 60                       # days: 30/60-day clause tolerance (R6)
+
+log_lines <- character(0)
+logit <- function(...) {
+  msg <- paste0(...)
+  log_lines <<- c(log_lines, msg)
+  cat(msg, "\n")
+}
+check <- function(label, pass, detail = "") {
+  status <- if (pass) "PASS" else "FAIL"
+  logit(sprintf("[%s] %s%s", status, label,
+                if (nzchar(detail)) paste0(" -- ", detail) else ""))
+  if (!pass) warning(sprintf("Acceptance check failed: %s", label))
+  invisible(pass)
+}
+
+logit("==============================================================")
+logit("Repair log -- 00a_repair_ratification_data.R")
+logit(paste("Censoring cutoff (interim, HP to refresh):", D_CUTOFF))
+logit("==============================================================")
+
+# --- Load (instrument as text to preserve trailing-zero IDs) ----------------
+col_spec <- c("text", rep("guess", 37))
+d   <- read_excel(RAW_FILE, sheet = "Sheet1",   col_types = col_spec)
+cmb <- read_excel(RAW_FILE, sheet = "combined", col_types = c("text", rep("guess", 38)))
+
+# legacy deadline flag lives only on the 'combined'/'eif_only' sheets; the
+# sheets are row-aligned with Sheet1, so attach by position after verifying.
+stopifnot(nrow(cmb) == nrow(d))
+aligned <- all(cmb$instrument == d$instrument) && all(cmb$member == d$member) &&
+  all(as.Date(cmb$t_doa) == as.Date(d$t_doa), na.rm = TRUE)
+if (!aligned) stop("'combined' sheet is not row-aligned with Sheet1; cannot harvest no_dl")
+d$legacy_no_dl <- as.integer(cmb$no_dl)
+
+d <- d %>%
+  mutate(
+    instrument_id  = instrument,             # canonical text ID
+    instrument     = as.numeric(instrument), # numeric (collides 61.10/61.1)
+    rat_type       = as.integer(rat_type),
+    status         = as.integer(status),
+    polcat         = as.integer(polcat),
+    year           = as.integer(year),
+    type           = as.integer(type),
+    clmv           = as.integer(clmv),
+    e_boix_regime  = as.numeric(e_boix_regime),
+    v2x_regime_amb = as.numeric(v2x_regime_amb),
+    t_doa   = as.Date(t_doa),
+    t_eif   = as.Date(t_eif),
+    t_delay = as.Date(t_delay),
+    .row = row_number()
+  )
+
+logit(sprintf("Loaded %d rows x %d cols; %d distinct raw instrument IDs; %d members; legacy no_dl attached from 'combined' sheet (row-aligned).",
+              nrow(d), ncol(d) - 2, n_distinct(d$instrument_id), n_distinct(d$member)))
+
+# --- Baseline validation gates (plan section 0, raw coding) -----------------
+logit("")
+logit("--- Baseline facts (must reproduce before any repair) ---")
+rt_pairs <- table(d$rat_type)
+check("rat_type pair counts 840/240/120",
+      all(rt_pairs[c("1","2","3")] == c(840, 240, 120)),
+      paste(rt_pairs, collapse = "/"))
+rt_inst <- d %>% distinct(instrument_id, rat_type) %>% count(rat_type) %>% pull(n)
+check("instrument counts 82/24/12 (raw IDs; see R0a)",
+      all(rt_inst == c(82, 24, 12)), paste(rt_inst, collapse = "/"))
+st <- table(d$status, useNA = "ifany")
+check("status 1068 ratified / 123 censored / 9 missing",
+      st[["1"]] == 1068 && st[["0"]] == 123 && sum(is.na(d$status)) == 9)
+med0 <- d %>%
+  filter(status == 1, !is.na(t_delay), !is.na(t_doa)) %>%
+  mutate(dur = as.numeric(t_delay - t_doa) / 30.44) %>%
+  group_by(rat_type) %>% summarise(m = round(median(dur), 1), .groups = "drop")
+check("median adoption->ratification 11.8/20.7/16.4 by rat_type",
+      all(med0$m == c(11.8, 20.7, 16.4)), paste(med0$m, collapse = "/"))
+
+# --- R0a: disambiguate collided instrument IDs ------------------------------
+# 1,200 rows = 120 member-blocks but only 118 distinct IDs: Excel's numeric
+# storage truncated 61.10 -> "61.1" and 61.20 -> "61.2". The colliding blocks
+# are contiguous, sit exactly where 61.10 / 61.20 belong in both row order and
+# adoption-date sequence (61.9 [2005-04] -> ? [2006-12] -> 61.12 [2007-11];
+# 61.17 [2011-05] -> ? [2015-03] -> 61.22 [2015-11]), and 61.10 / 61.20 are
+# the only missing decimals in the parent-61 family. Relabel the second
+# occurrence of each duplicated (id, member) pair; HP confirms via template.
+d <- d %>%
+  group_by(instrument_id, member) %>%
+  arrange(.row, .by_group = TRUE) %>%
+  mutate(.occ = row_number()) %>%
+  ungroup() %>%
+  arrange(.row)
+d$flag_r8_dupid <- as.integer(d$.occ > 1)
+relabeled <- d %>% filter(flag_r8_dupid == 1) %>% distinct(instrument_id)
+d <- d %>%
+  mutate(instrument_id = if_else(flag_r8_dupid == 1,
+                                 paste0(instrument_id, "0"), instrument_id)) %>%
+  select(-.occ)
+logit("")
+logit(sprintf("R0a: %d duplicated-ID rows relabeled (%s); distinct instruments now %d (= 120 blocks). flag_r8_dupid marks relabeled rows; confirmation added to HP template.",
+              sum(d$flag_r8_dupid),
+              paste(paste0(relabeled$instrument_id, " -> ", relabeled$instrument_id, "0"),
+                    collapse = "; "),
+              n_distinct(d$instrument_id)))
+check("R0a: no duplicated (instrument_id, member) keys remain",
+      nrow(d %>% count(instrument_id, member) %>% filter(n > 1)) == 0)
+check("R0a: 120 distinct instruments x 10 members = 1200 rows",
+      n_distinct(d$instrument_id) == 120 && nrow(d) == 1200)
+
+# --- R0b: null cutoff-filler ratification dates -----------------------------
+d <- d %>%
+  mutate(flag_cutoff_filler = as.integer(!is.na(t_delay) & t_delay == D_CUTOFF))
+n_fill_cens <- sum(d$flag_cutoff_filler == 1 & d$status == 0, na.rm = TRUE)
+rat_at_cutoff <- d %>%
+  filter(flag_cutoff_filler == 1, status == 1) %>%
+  select(instrument_id, member, t_doa, t_eif, t_delay)
+d <- d %>%
+  mutate(t_delay = if_else(flag_cutoff_filler == 1 & status %in% 0L,
+                           as.Date(NA), t_delay))
+logit("")
+logit(sprintf("R0b: %d censored rows carried the cutoff date %s as a filler ratification date -> nulled (flag_cutoff_filler = 1). %d ratified row(s) also dated exactly at the cutoff -- kept as coded but routed to the HP anomalous-dyad sheet for verification:",
+              n_fill_cens, D_CUTOFF, nrow(rat_at_cutoff)))
+for (i in seq_len(nrow(rat_at_cutoff)))
+  logit(sprintf("    instrument %s / %s: d_rat = cutoff (%s)",
+                rat_at_cutoff$instrument_id[i], rat_at_cutoff$member[i], D_CUTOFF))
+check("R0b: no censored rows retain a ratification date",
+      sum(d$status == 0 & !is.na(d$t_delay), na.rm = TRUE) == 0)
+
+# --- Instrument-level date propagation (prerequisite fix) -------------------
+# Instrument 2 carries adoption/EIF dates on a single member row; t_doa and
+# t_eif are instrument-level, so fill within instrument before anything else.
+n_doa_na_before <- sum(is.na(d$t_doa))
+d <- d %>%
+  group_by(instrument_id) %>%
+  mutate(t_doa = if (all(is.na(t_doa))) t_doa else first(na.omit(t_doa)),
+         t_eif = if (all(is.na(t_eif))) t_eif else first(na.omit(t_eif))) %>%
+  ungroup()
+logit("")
+logit(sprintf("Instrument-level date propagation: t_doa NAs %d -> %d.",
+              n_doa_na_before, sum(is.na(d$t_doa))))
+check("no missing adoption dates after within-instrument fill",
+      sum(is.na(d$t_doa)) == 0)
+
+# --- R2: renames (target temporal schema of R9) ----------------------------
+d <- d %>%
+  rename(d_adopt = t_doa, d_eif = t_eif, d_rat = t_delay,
+         legacy_n_months = n_months) %>%
+  select(-.row)
+logit("")
+logit("R2: renamed t_doa->d_adopt, t_eif->d_eif, t_delay->d_rat, n_months->legacy_n_months.")
+logit("    legacy_n_months retained for documentation only; never modeled.")
+
+# --- R4a: resolve 9 missing status ----------------------------------------
+# All 9 are instrument 2 (rat_type 3) members with no deposit recorded:
+# no d_rat and adoption predates cutoff -> censored (status 0).
+r4_rows <- which(is.na(d$status))
+d$flag_r4_status <- 0L
+d$flag_r4_status[r4_rows] <- 1L
+d$status[r4_rows] <- ifelse(!is.na(d$d_rat[r4_rows]) & d$d_rat[r4_rows] <= D_CUTOFF, 1L, 0L)
+logit("")
+logit(sprintf("R4a: %d missing status resolved from d_rat presence vs cutoff (all -> censored; instrument 2, rat_type 3 non-depositors); flag_r4_status set.",
+              length(r4_rows)))
+check("R4a: zero missing status", sum(is.na(d$status)) == 0)
+
+# --- R4b: polcat fill -- BLOCKED (instrument master not in repo) ------------
+polcat_missing_inst <- sort(unique(d$instrument_id[is.na(d$polcat)]))
+logit(sprintf("R4b: polcat missing for instruments %s (%d rows).",
+              paste(polcat_missing_inst, collapse = ", "), sum(is.na(d$polcat))))
+logit("     BLOCKED: legal_instrument_data.xlsx not present in repository; fill column added to HP template.")
+
+# --- R1: missing ratification dates (status = 1, d_rat NA) ------------------
+r1_rows <- which(d$status == 1 & is.na(d$d_rat))
+d$flag_r1 <- 0L
+d$flag_r1[r1_rows] <- 1L
+d$status[r1_rows] <- 0L   # interim rule: censored at cutoff until HP list returns
+logit("")
+logit(sprintf("R1: %d rows with status = 1 but missing ratification date recoded to censored-at-cutoff (flag_r1 = 1). Interim rule; HP re-checks ASEAN Secretariat records and refreshes the cutoff. All models run with and without these rows.", length(r1_rows)))
+check("R1: expected 61 rows", length(r1_rows) == 61,
+      sprintf("%d rows", length(r1_rows)))
+check("R1: zero rows with status = 1 and missing d_rat",
+      sum(d$status == 1 & is.na(d$d_rat)) == 0)
+
+# --- R5: pre-adoption ratification dates ------------------------------------
+d <- d %>% mutate(flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt))
+r5 <- d %>% filter(flag_r5 == 1) %>% select(instrument_id, member, d_adopt, d_rat)
+logit("")
+logit(sprintf("R5: %d pre-adoption ratification dates flagged (flag_r5 = 1), excluded from duration models pending HP source verification:", nrow(r5)))
+for (i in seq_len(nrow(r5)))
+  logit(sprintf("    instrument %s / %s: d_rat %s < d_adopt %s",
+                r5$instrument_id[i], r5$member[i], r5$d_rat[i], r5$d_adopt[i]))
+check("R5: expected anomalies are 53.4/VNM and 68/IDN",
+      nrow(r5) == 2 && all(sort(r5$member) == c("IDN", "VNM")))
+check("R5: zero unflagged negative durations",
+      nrow(d %>% filter(!is.na(d_rat), d_rat < d_adopt, flag_r5 == 0)) == 0)
+
+# --- R6: accession vs ratification -----------------------------------------
+membership <- tibble(
+  member = c("IDN", "MYS", "PHL", "SGP", "THA",
+             "BRN", "VNM", "LAO", "MMR", "KHM"),
+  d_joined = as.Date(c(rep("1967-08-08", 5),
+                       "1984-01-07", "1995-07-28",
+                       "1997-07-23", "1997-07-23", "1999-04-30"))
+)
+d <- d %>%
+  left_join(membership, by = "member") %>%
+  mutate(accession = as.integer(d_joined > d_adopt))
+n_acc <- sum(d$accession, na.rm = TRUE)
+logit("")
+logit(sprintf("R6: pivotal set = members at adoption date. %d dyads flagged accession = 1 (member joined ASEAN after instrument adoption); excluded from main models, retained for descriptive footnote.", n_acc))
+acc_tab <- d %>% filter(accession == 1) %>% count(member)
+logit(paste("    accession dyads by member:",
+            paste(sprintf("%s=%d", acc_tab$member, acc_tab$n), collapse = ", ")))
+
+# EIF-lag audit on the pivotal set only (unanimous instruments)
+audit <- d %>%
+  filter(rat_type == 1, accession == 0, !is.na(d_eif)) %>%
+  group_by(instrument_id) %>%
+  summarise(
+    n_pivotal   = n(),
+    n_deposited = sum(!is.na(d_rat)),
+    last_rat    = suppressWarnings(max(d_rat, na.rm = TRUE)),
+    d_eif       = first(d_eif), .groups = "drop") %>%
+  filter(n_deposited == n_pivotal) %>%          # complete pivotal set only
+  mutate(gap_days = as.numeric(d_eif - last_rat))
+survivors <- audit %>% filter(gap_days < 0 | gap_days > EIF_TOL)
+logit(sprintf("R6 audit (pivotal set, unanimous, complete deposits, n = %d instruments): gap 0 days: %d; gap 1-%d days: %d; outside tolerance: %d.",
+              nrow(audit), sum(audit$gap_days == 0), EIF_TOL,
+              sum(audit$gap_days > 0 & audit$gap_days <= EIF_TOL),
+              nrow(survivors)))
+if (nrow(survivors) > 0) {
+  logit("    Survivors for manual review (possible rat_type miscoding or EIF error) -> HP template eif_verify flag:")
+  for (i in seq_len(nrow(survivors)))
+    logit(sprintf("    instrument %s: last pivotal deposit %s, d_eif %s, gap %d days",
+                  survivors$instrument_id[i], survivors$last_rat[i],
+                  survivors$d_eif[i], survivors$gap_days[i]))
+}
+check("R6: audit run on pivotal set; survivors routed to HP review list", TRUE,
+      sprintf("%d survivors", nrow(survivors)))
+
+# --- R3: propagate delms / avzcomplex within instrument ---------------------
+conflicts <- d %>%
+  group_by(instrument_id) %>%
+  summarise(
+    delms_conflict = n_distinct(na.omit(delms)) > 1 &&
+      diff(range(na.omit(delms))) > 1e-6,
+    avz_conflict = n_distinct(na.omit(avzcomplex)) > 1 &&
+      diff(range(na.omit(avzcomplex))) > 1e-6, .groups = "drop") %>%
+  filter(delms_conflict | avz_conflict)
+check("R3: no within-instrument conflicts in delms/avzcomplex (tol 1e-6)",
+      nrow(conflicts) == 0)
+n_before <- sum(!is.na(d$delms))
+d <- d %>%
+  group_by(instrument_id) %>%
+  mutate(delms      = if (all(is.na(delms))) delms else first(na.omit(delms)),
+         avzcomplex = if (all(is.na(avzcomplex))) avzcomplex else first(na.omit(avzcomplex))) %>%
+  ungroup()
+n_after      <- sum(!is.na(d$delms))
+inst_covered <- n_distinct(d$instrument_id[!is.na(d$delms)])
+logit("")
+logit(sprintf("R3: delms/avzcomplex propagated within instrument: %d -> %d rows (%d instruments).",
+              n_before, n_after, inst_covered))
+fill_ok <- d %>%
+  filter(!is.na(delms)) %>% count(instrument_id) %>%
+  left_join(d %>% count(instrument_id, name = "n_rows"), by = "instrument_id") %>%
+  summarise(ok = all(n == n_rows)) %>% pull(ok)
+check("R3: per-instrument fill count = member-row count", fill_ok)
+check("R3: coverage ~350 pairs (35 instruments x 10)", n_after == 350,
+      sprintf("%d pairs", n_after))
+
+# --- R7: subset-rule k values -- BLOCKED (HP input) -------------------------
+d$k_required <- NA_integer_
+d <- d %>%
+  group_by(instrument_id) %>%
+  mutate(members_at_adoption = sum(membership$d_joined <= first(d_adopt))) %>%
+  ungroup() %>%
+  mutate(k_share = k_required / members_at_adoption)
+logit("")
+logit(sprintf("R7: k_required column added (all NA -- BLOCKED on HP clause reading for %d rat_type 2 instruments); k_share derived once filled. members_at_adoption computed from membership table.",
+              n_distinct(d$instrument_id[d$rat_type == 2])))
+
+# --- R8: fractional instrument IDs -- HP review list ------------------------
+fam <- d %>%
+  distinct(instrument_id) %>%
+  mutate(parent = floor(as.numeric(instrument_id))) %>%
+  group_by(parent) %>%
+  summarise(ids = paste(sort(instrument_id), collapse = ", "), n = n(),
+            .groups = "drop") %>%
+  filter(n > 1)
+logit("")
+logit(sprintf("R8: %d parent-child instrument families with fractional IDs listed for HP confirmation that each is a distinct ratifiable instrument (protocol), not a duplicate block:", nrow(fam)))
+for (i in seq_len(nrow(fam)))
+  logit(sprintf("    parent %d: %s", fam$parent[i], fam$ids[i]))
+logit("    Note: 61.10 and 61.20 are R0a relabels of Excel-truncated IDs; HP to confirm the intended IDs.")
+check("R8: parent-child list emitted for HP review", nrow(fam) > 0)
+
+# --- R9: temporal schema + derived durations --------------------------------
+d <- d %>%
+  mutate(
+    d_sign      = as.Date(NA),   # HP input
+    d_deadline  = as.Date(NA),   # HP input
+    eif_lag_clause = NA_integer_, # HP input (days)
+    d_cutoff    = D_CUTOFF,
+    d_end       = pmin(if_else(is.na(d_rat), d_cutoff, d_rat), d_cutoff),
+    dur_adopt   = as.numeric(d_end - d_adopt) / 30.44,
+    dur_sign    = as.numeric(d_end - d_sign) / 30.44,      # NA until HP d_sign
+    dur_deadline = as.numeric(d_end - d_deadline) / 30.44, # NA until HP d_deadline
+    dur_eif_legacy = as.numeric(d_rat - d_eif) / 30.44     # documentation only
+  )
+# eif_lag_obs: observed gap from last pivotal-set deposit to EIF (unanimous;
+# rat_type 2 needs k_required -> NA until HP fills k)
+eif_obs <- d %>%
+  filter(rat_type == 1, accession == 0) %>%
+  group_by(instrument_id) %>%
+  summarise(eif_lag_obs = ifelse(all(!is.na(d_rat)),
+                                 as.numeric(first(d_eif) - max(d_rat)), NA_real_),
+            .groups = "drop")
+d <- d %>% left_join(eif_obs, by = "instrument_id")
+logit("")
+logit("R9: temporal schema implemented (d_sign/d_deadline/eif_lag_clause await HP; d_cutoff, dur_adopt, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.")
+check("R9: dur_adopt defined for all non-flag_r5 dyads",
+      sum(is.na(d$dur_adopt[d$flag_r5 == 0])) == 0)
+check("R9: no negative dur_adopt outside flag_r5",
+      all(d$dur_adopt[d$flag_r5 == 0] >= 0))
+
+# --- R9: HP input template --------------------------------------------------
+inst_sheet <- d %>%
+  group_by(instrument_id) %>%
+  summarise(rat_type = first(rat_type), d_adopt = first(d_adopt),
+            d_eif = first(d_eif), polcat = first(polcat),
+            members_at_adoption = first(members_at_adoption),
+            n_deposits_recorded = sum(!is.na(d_rat)),
+            r0a_relabeled = max(flag_r8_dupid), .groups = "drop") %>%
+  mutate(
+    d_sign            = NA_character_,
+    d_deadline        = NA_character_,
+    eif_lag_clause_days = NA_integer_,
+    k_required        = NA_integer_,  # fill for rat_type 2 only
+    eif_verify_flag   = as.integer(instrument_id %in% survivors$instrument_id),
+    d_eif_verified    = NA_character_,
+    polcat_fill       = if_else(is.na(polcat), NA_character_, ""),
+    parent_family     = floor(as.numeric(instrument_id)),
+    fractional_confirm_distinct = if_else(instrument_id != as.character(parent_family),
+                                          NA_character_, ""),
+    notes             = NA_character_) %>%
+  arrange(as.numeric(instrument_id))
+dyad_sheet <- d %>%
+  filter(flag_r1 == 1 | flag_r5 == 1 | (flag_cutoff_filler == 1 & status == 1)) %>%
+  transmute(instrument_id, member, rat_type,
+            issue = case_when(
+              flag_r5 == 1 ~ "R5: ratification date precedes adoption",
+              flag_r1 == 1 ~ "R1: recorded ratified, date missing",
+              TRUE         ~ "R0b: deposit date equals censoring cutoff -- verify"),
+            d_adopt, d_rat_current = d_rat,
+            d_rat_corrected = NA_character_, source = NA_character_,
+            notes = NA_character_) %>%
+  arrange(issue, as.numeric(instrument_id), member)
+readme_sheet <- tibble(field = c(
+  "d_sign", "d_deadline", "eif_lag_clause_days", "k_required",
+  "eif_verify_flag / d_eif_verified", "polcat_fill",
+  "fractional_confirm_distinct / r0a_relabeled", "d_rat_corrected (sheet 2)",
+  "cutoff"),
+  instruction = c(
+    "Date of signature (may differ from adoption). Format YYYY-MM-DD.",
+    "Ratification deadline where the instrument stipulates one (typically 90/180 days from signing). Blank = none.",
+    "Days from the kth/last required deposit to EIF per clause text (30, 60, other).",
+    "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}.",
+    "eif_verify_flag = 1 marks instruments failing the pivotal-set EIF-lag audit; verify d_eif against instrument text and enter the confirmed date.",
+    "CAP major topic for the 5 instruments missing polcat (legal_instrument_data.xlsx unavailable in repo).",
+    "For fractional IDs: enter YES if a distinct ratifiable instrument (protocol), NO if duplicate block of the parent (R8). r0a_relabeled = 1 marks 61.10/61.20, relabeled from Excel-truncated duplicate IDs -- please confirm intended IDs.",
+    "Corrected ratification/deposit date from ASEAN Secretariat records; blank = confirmed still pending (stays censored). Includes R1 missing dates, R5 pre-adoption dates, and deposits recorded exactly at the cutoff.",
+    paste("Confirm/refresh censoring cutoff; interim value", D_CUTOFF)))
+wb <- createWorkbook()
+addWorksheet(wb, "README"); writeData(wb, "README", readme_sheet)
+addWorksheet(wb, "instruments"); writeData(wb, "instruments", inst_sheet)
+addWorksheet(wb, "anomalous_dyads"); writeData(wb, "anomalous_dyads", dyad_sheet)
+saveWorkbook(wb, "data/hp_time_inputs_template.xlsx", overwrite = TRUE)
+logit(sprintf("R9: HP template written to data/hp_time_inputs_template.xlsx (%d instruments; %d anomalous dyads).",
+              nrow(inst_sheet), nrow(dyad_sheet)))
+check("R9: template emitted with instrument + anomalous-dyad sheets",
+      file.exists("data/hp_time_inputs_template.xlsx") &&
+        nrow(dyad_sheet) == length(r1_rows) + nrow(r5) + nrow(rat_at_cutoff))
+
+# --- Post-repair state ------------------------------------------------------
+logit("")
+logit("--- Post-repair state ---")
+logit(sprintf("rows %d; instruments %d; status: %d ratified / %d censored (of which %d flag_r1 interim, %d flag_r4_status).",
+              nrow(d), n_distinct(d$instrument_id),
+              sum(d$status == 1), sum(d$status == 0),
+              sum(d$flag_r1), sum(d$flag_r4_status)))
+med1 <- d %>%
+  filter(status == 1, flag_r5 == 0) %>%
+  mutate(dur = as.numeric(d_rat - d_adopt) / 30.44) %>%
+  group_by(rat_type) %>%
+  summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
+logit(paste("medians (ratified, unflagged) by rat_type:",
+            paste(sprintf("%d: %.1f (n=%d)", med1$rat_type, med1$m, med1$n),
+                  collapse = "; ")))
+med2 <- d %>%
+  filter(status == 1, flag_r5 == 0, accession == 0) %>%
+  mutate(dur = as.numeric(d_rat - d_adopt) / 30.44) %>%
+  group_by(rat_type) %>%
+  summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
+logit(paste("medians post-R6 (pivotal set only):",
+            paste(sprintf("%d: %.1f (n=%d)", med2$rat_type, med2$m, med2$n),
+                  collapse = "; ")))
+
+# --- R2: codebook -----------------------------------------------------------
+cb <- tribble(
+  ~column, ~level, ~source, ~description,
+  "instrument", "instrument", "existing", "Instrument ID, numeric as stored in Excel. Collides 61.10 with 61.1 and 61.20 with 61.2; superseded by instrument_id.",
+  "instrument_id", "instrument", "derived (R0a)", "Canonical text instrument ID; 61.10/61.20 relabeled from Excel-truncated duplicates (HP confirmation pending). Fractional IDs are protocols/sub-instruments of the integer parent (R8).",
+  "rat_type", "instrument", "existing", "Activation rule: 1 = unanimous; 2 = subset (k of members); 3 = participating states only. Auto-EIF instruments excluded by design.",
+  "d_adopt", "instrument", "existing (t_doa, renamed)", "Date of adoption; propagated within instrument.",
+  "d_eif", "instrument", "existing (t_eif, renamed) + HP verification", "First-activation (entry-into-force) date. Under rat_type 2/3 EIF is rolling for later ratifiers: never a DV anchor.",
+  "status", "dyad", "existing + R1/R4 repairs", "1 = ratified, 0 = censored at d_cutoff. R1 interim recodes flagged via flag_r1; R4 resolutions via flag_r4_status.",
+  "polcat", "instrument", "existing; fill BLOCKED", "CAP major topic code. 5 instruments missing; fill awaits legal_instrument_data.xlsx / HP template.",
+  "member", "dyad", "existing", "ISO3 member-state code.",
+  "d_rat", "dyad", "existing (t_delay, renamed) + R0b/HP fixes", "Ratification/deposit date per member (the misnamed t_delay). Cutoff-filler values on censored rows nulled (flag_cutoff_filler).",
+  "legacy_n_months", "dyad", "existing (n_months, renamed)", "Legacy DV: (d_rat - d_eif)/30.44. Mechanically <= 0 under unanimity. Documentation only; never modeled.",
+  "polity2", "member-year", "existing", "Polity2 score at `year`. Heavy missingness: Brunei, pre-1990.",
+  "e_boix_regime", "member-year", "existing", "Boix-Miller-Rosato dichotomous regime indicator.",
+  "year", "dyad", "existing", "Year covariates were measured -- the ratification year (outcome-dependent). Superseded by the lagged member-year merge in 00b; retained for the covariate harvest.",
+  "kofgi", "member-year", "existing", "KOF globalization index, overall.",
+  "kofecgi", "member-year", "existing", "KOF economic globalization index.",
+  "kofecgidj", "member-year", "existing", "KOF economic globalization, de jure.",
+  "koffigi", "member-year", "existing", "KOF financial globalization index.",
+  "koffigidj", "member-year", "existing", "KOF financial globalization, de jure.",
+  "kofsogi", "member-year", "existing", "KOF social globalization index.",
+  "kofingi", "member-year", "existing", "KOF informational globalization index.",
+  "kofpogi", "member-year", "existing", "KOF political globalization index.",
+  "state_fe", "dyad", "existing; meaning unconfirmed", "Legacy flag (1,000 NA). Meaning to be confirmed with HP; not used.",
+  "zkofecgi", "dyad", "existing", "z-score of kofecgi vs ASEAN mean at `year` (legacy, outcome-year based; rebuilt at adoption year in 00b).",
+  "zkofgi", "dyad", "existing", "z-score of kofgi vs ASEAN mean at `year` (legacy).",
+  "zkofecgidj", "dyad", "existing", "z-score of kofecgidj vs ASEAN mean at `year` (legacy).",
+  "type", "instrument", "existing; meaning unconfirmed", "Document-type code 1/2/3 (likely agreement/protocol/other). Confirm against instrument master when available.",
+  "ge_wgi", "member-year", "existing", "WGI government effectiveness (series starts 1996).",
+  "rq_wgi", "member-year", "existing", "WGI regulatory quality (series starts 1996).",
+  "e_polity2", "member-year", "existing", "V-Dem-hosted Polity2 (e_polity2).",
+  "v2x_regime_amb", "member-year", "existing", "V-Dem regimes-of-the-world, ambiguous-category version.",
+  "econ_fredom", "member-year", "existing", "Economic freedom index.",
+  "trade_open", "member-year", "existing", "Trade openness (trade/GDP).",
+  "v2clrspct", "member-year", "existing", "V-Dem rigorous & impartial public administration.",
+  "v2x_rule", "member-year", "existing", "V-Dem rule-of-law index.",
+  "e_gdppc", "member-year", "existing", "GDP per capita (V-Dem-hosted).",
+  "W4", "member-year", "existing", "Winning-coalition size (Bueno de Mesquita et al.).",
+  "clmv", "member", "existing", "CLMV dummy (KHM, LAO, MMR, VNM).",
+  "avzcomplex", "instrument", "existing, R3 propagated", "Instrument-level complexity (delegation dataset); propagated to all member rows of covered instruments.",
+  "delms", "instrument", "existing, R3 propagated", "Share of provisions granting member-state discretion; propagated within instrument (35 instruments).",
+  "legacy_no_dl", "dyad", "existing (combined sheet)", "Legacy no-deadline flag harvested row-aligned from the 'combined' sheet; superseded by HP d_deadline; reference only.",
+  "flag_r8_dupid", "dyad", "derived (R0a)", "1 = row belonged to the second block of an Excel-truncated duplicate ID; relabeled 61.10/61.20.",
+  "flag_cutoff_filler", "dyad", "derived (R0b)", "1 = raw t_delay equalled the censoring cutoff (filler on censored rows, nulled; two ratified rows kept and routed to HP).",
+  "flag_r4_status", "dyad", "derived (R4)", "1 = status was missing in raw file, resolved from d_rat presence vs cutoff.",
+  "flag_r1", "dyad", "derived (R1)", "1 = recorded ratified but date missing; interim-recoded to censored at cutoff pending HP list.",
+  "flag_r5", "dyad", "derived (R5)", "1 = ratification date precedes adoption; excluded from duration models pending HP source check.",
+  "d_joined", "member", "derived (R6)", "Date the member joined ASEAN (membership table).",
+  "accession", "dyad", "derived (R6)", "1 = member joined ASEAN after instrument adoption (accession, not ratification); excluded from main models.",
+  "k_required", "instrument", "HP input (R7)", "Subset-rule threshold for rat_type 2; awaiting clause reading. Values in {2,3,5,6,7}.",
+  "members_at_adoption", "instrument", "derived (R6/R7)", "Number of ASEAN members at the adoption date.",
+  "k_share", "instrument", "derived (R7)", "k_required / members_at_adoption; NA until k_required filled.",
+  "d_sign", "instrument", "HP input (R9)", "Date of signature; may differ from adoption; expected to resolve R5 anomalies.",
+  "d_deadline", "instrument", "HP input (R9)", "Ratification deadline where stipulated; unblocks deadline-subset robustness.",
+  "eif_lag_clause", "instrument", "HP input (R9)", "Days from kth/last required deposit to EIF per clause text (30/60/other).",
+  "d_cutoff", "global", "HP input (R9)", "Censoring date; interim 2022-05-31, HP to refresh.",
+  "d_end", "dyad", "derived (R9)", "min(d_rat, d_cutoff); duration endpoint.",
+  "dur_adopt", "dyad", "derived (R9)", "(d_end - d_adopt)/30.44 months; primary DV anchor.",
+  "dur_sign", "dyad", "derived (R9)", "(d_end - d_sign)/30.44; NA until HP d_sign arrives.",
+  "dur_deadline", "dyad", "derived (R9)", "(d_end - d_deadline)/30.44; NA until HP d_deadline arrives.",
+  "dur_eif_legacy", "dyad", "derived (R9)", "(d_rat - d_eif)/30.44; legacy EIF-anchored measure, documentation only, never modeled.",
+  "eif_lag_obs", "instrument", "derived (R9)", "d_eif minus last pivotal-set deposit (unanimous, complete deposits only); cross-check against eif_lag_clause; discrepancies feed R6 review."
+)
+stopifnot(all(cb$column %in% names(d)))
+missing_cb <- setdiff(names(d), cb$column)
+check("R2: codebook row count = column count",
+      nrow(cb) == ncol(d),
+      sprintf("codebook %d rows vs %d columns%s", nrow(cb), ncol(d),
+              if (length(missing_cb)) paste0("; undocumented: ",
+                                             paste(missing_cb, collapse = ", ")) else ""))
+writeLines(c(
+  "# Codebook -- ratification_repaired dataset",
+  "",
+  sprintf("Generated by 00a_repair_ratification_data.R on %s. %d rows (member-state x instrument pairs), %d columns.",
+          format(Sys.Date()), nrow(d), ncol(d)),
+  "",
+  "| column | level | source | description |",
+  "|---|---|---|---|",
+  sprintf("| %s | %s | %s | %s |", cb$column, cb$level, cb$source, cb$description)
+), "data/codebook.md")
+logit("R2: codebook written to data/codebook.md.")
+
+# --- BLOCKED summary --------------------------------------------------------
+logit("")
+logit("--- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---")
+logit(sprintf("R1: %d missing ratification dates (anomalous_dyads sheet); refresh censoring cutoff.", length(r1_rows)))
+logit(sprintf("R0b: %d deposit(s) recorded exactly at the cutoff (anomalous_dyads sheet).", nrow(rat_at_cutoff)))
+logit("R4: polcat for instruments 12, 12.1, 12.2, 12.3, 43.12 (polcat_fill column; legal_instrument_data.xlsx absent from repo).")
+logit("R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).")
+logit(sprintf("R6: EIF verification for %d flagged instruments (eif_verify_flag).", nrow(survivors)))
+logit("R7: k_required for 24 rat_type 2 instruments.")
+logit("R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.")
+logit("R9: d_sign, d_deadline, eif_lag_clause for all instruments.")
+logit("Everything downstream runs on interim rules until the filled template returns.")
+
+# --- Save -------------------------------------------------------------------
+saveRDS(d, "data/ratification_repaired.rds")
+write.csv(d, "data/ratification_repaired.csv", row.names = FALSE, na = "")
+logit("")
+logit(sprintf("Saved data/ratification_repaired.rds (.csv) -- %d rows x %d cols.",
+              nrow(d), ncol(d)))
+writeLines(log_lines, "output/repair_log.txt")
+cat("\nRepair log written to output/repair_log.txt\n")
