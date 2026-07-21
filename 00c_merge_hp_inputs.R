@@ -129,7 +129,11 @@ d <- d %>%
     hard_deadline = as.integer(!is.na(deadline_type) & deadline_type == "hard" &
                                  !is.na(d_deadline)),
     eif_lag_clause = hp_eif_lag,
-    k_required = hp_k,
+    # k_required is defined ONLY for subset-rule (rat_type 2) instruments:
+    # unanimity has k = all members by construction, participating-only has
+    # no threshold. A k typed on any other row is ignored and sent to review.
+    k_stray = as.integer(!is.na(hp_k) & rat_type != 2),
+    k_required = if_else(rat_type == 2, hp_k, NA_integer_),
     k_share = k_required / members_at_adoption
   ) %>%
   select(-hp_d_sign, -hp_d_deadline, -hp_dl_type, -hp_eif_lag, -hp_k,
@@ -262,6 +266,28 @@ vcheck("k_required present for every rat_type 2 instrument (R7)",
        all(!is.na(inst$k_required[inst$rat_type == 2])),
        sprintf("%d of 24 filled",
                sum(!is.na(inst$k_required[inst$rat_type == 2]))))
+k_stray_inst <- inst %>% filter(k_stray == 1)
+if (nrow(k_stray_inst) > 0)
+  logit(sprintf("REVIEW (R7): k_required entered for %d non-subset instrument(s) -- ignored (k is defined only for rat_type 2): %s",
+                nrow(k_stray_inst),
+                paste(sprintf("%s (rat_type %d)", k_stray_inst$instrument_id,
+                              k_stray_inst$rat_type), collapse = ", ")))
+k_bad <- inst %>%
+  filter(!is.na(k_required),
+         k_required < 2 | k_required > members_at_adoption)
+vcheck("k_required within [2, members_at_adoption] where present",
+       nrow(k_bad) == 0,
+       if (nrow(k_bad)) paste("violations:",
+         paste(sprintf("%s (k=%d, m=%d)", k_bad$instrument_id, k_bad$k_required,
+                       k_bad$members_at_adoption), collapse = ", "))
+       else sprintf("%d k values in range", sum(!is.na(inst$k_required))),
+       hard = TRUE)
+k_unexp <- inst %>%
+  filter(!is.na(k_required), !k_required %in% c(2, 3, 5, 6, 7))
+if (nrow(k_unexp) > 0)
+  logit(sprintf("REVIEW (R7): k value(s) outside the expected clause-text set {2,3,5,6,7} -- kept, please confirm: %s",
+                paste(sprintf("%s (k=%d)", k_unexp$instrument_id,
+                              k_unexp$k_required), collapse = ", ")))
 vcheck("no rows with status = 1 and missing d_rat (R1)",
        sum(d$status == 1 & is.na(d$d_rat)) == 0,
        sprintf("%d flag_r1 dyads still censored-at-cutoff", sum(d$flag_r1)),
@@ -284,6 +310,16 @@ review <- bind_rows(
     tibble(item = "d_deadline/deadline_type iff rule",
            instrument_id = iff_viol$instrument_id, member = NA_character_,
            detail = "date and type inconsistent"),
+  if (nrow(k_stray_inst) > 0)
+    tibble(item = "R7: k_required on non-subset instrument (ignored)",
+           instrument_id = k_stray_inst$instrument_id, member = NA_character_,
+           detail = sprintf("rat_type %d; k applies to rat_type 2 only",
+                            k_stray_inst$rat_type)),
+  if (nrow(k_unexp) > 0)
+    tibble(item = "R7: k outside expected set {2,3,5,6,7} (kept)",
+           instrument_id = k_unexp$instrument_id, member = NA_character_,
+           detail = sprintf("k = %d; confirm against clause text",
+                            k_unexp$k_required)),
   if (nrow(lag_chk) > 0)
     tibble(item = "eif_lag_obs vs eif_lag_clause (R6 review)",
            instrument_id = lag_chk$instrument_id, member = NA_character_,

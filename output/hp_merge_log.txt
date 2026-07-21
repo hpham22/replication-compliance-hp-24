@@ -16,6 +16,7 @@ R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
 [OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 0 of 24 filled
+[PASS] k_required within [2, members_at_adoption] where present -- 0 k values in range
 [PASS] no rows with status = 1 and missing d_rat (R1) -- 61 flag_r1 dyads still censored-at-cutoff
 [OUTSTANDING] instrument_name coverage -- 0 of 120 named
 Review list persisted to output/hp_review_list.csv (2 items).
