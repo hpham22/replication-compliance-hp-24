@@ -44,8 +44,44 @@ stopifnot(sum(panel$flag_r1) == 0)
 m_acc <- coxph(fS(f3), data = panel_full, cluster = instrument_id)
 f_tv <- event_ivl ~ zkofecgi_tv + rat_type_f + zkofecgi_tv:rat_type_f
 m_tv <- coxph(fS(f_tv), data = panel, cluster = instrument_id)    # (iii)
-m_dl <- coxph(fS(f3), data = panel %>% filter(legacy_no_dl == 0),
-              cluster = instrument_id)                            # (v)
+
+# (v) deadline subset. R9 addendum rule: once HP's deadline_type is merged,
+# the subset is HARD deadlines only (presumptive = costless deferral, not a
+# compliance deadline, never modeled here); until then, the legacy no_dl
+# flag is the interim proxy.
+have_dl_type <- "deadline_type" %in% names(panel) &&
+  any(panel$deadline_type == "hard", na.rm = TRUE)
+if (have_dl_type) {
+  dl_sub <- panel %>% filter(deadline_type == "hard")
+  dl_note <- "'deadline subset' keeps instruments with deadline_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check."
+} else {
+  dl_sub <- panel %>% filter(legacy_no_dl == 0)
+  dl_note <- "'deadline subset' keeps dyads with legacy_no_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d_deadline/deadline_type (R9 addendum: the final rule filters deadline_type = 'hard' only)."
+}
+m_dl <- coxph(fS(f3), data = dl_sub, cluster = instrument_id)
+
+# R9 addendum footnote table: presumptive-deadline instruments inside the
+# ratification sample are reported (count, policy area), never modeled
+if ("deadline_type" %in% names(panel)) {
+  presum <- panel %>%
+    filter(deadline_type == "presumptive") %>%
+    distinct(instrument_id, polcat)
+  writeLines(if (nrow(presum) > 0) c(
+    "Footnote: presumptive-deadline instruments in the ratification sample (R9 addendum)",
+    "Default-commencement clauses with costless individual deferral; not compliance",
+    "deadlines; excluded from the deadline-subset robustness.",
+    "",
+    sprintf("N = %d instrument(s)", nrow(presum)),
+    capture.output(print(presum %>% count(polcat, name = "instruments") %>%
+                           as.data.frame(), row.names = FALSE))
+  ) else c(
+    "Footnote: presumptive-deadline instruments in the ratification sample (R9 addendum)",
+    if (have_dl_type)
+      "None coded by HP -- consistent with deferral clauses attaching to lapse-of-time EIF instruments outside this sample."
+    else
+      "deadline_type not yet supplied by HP (template pending); nothing to report."
+  ), "output/tables/tab_deadline_presumptive_footnote.txt")
+}
 
 # (iv) discrete-time cross-check: cloglog hazard on yearly episodes with
 # log-duration baseline; SEs clustered by instrument via sandwich-free
@@ -71,8 +107,8 @@ write_hr_table(
     "flag_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;",
     "'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag_r1 recodes) as the informative with/without comparison.",
     "'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.",
-    "'deadline subset' keeps dyads with legacy_no_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d_deadline.",
-    "The legacy deadline flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);",
+    dl_note,
+    "In the legacy-proxy variant the flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);",
     "it reads as the divergence effect among deadline-bearing unanimous instruments.",
     "Discrete-time cloglog cross-check reported in output/robustness_notes.txt."),
   term_labels = term_labels)
@@ -116,7 +152,10 @@ for (i in ix)
 note("")
 note("BLOCKED pending HP template (data/hp_time_inputs_template.xlsx):")
 note("  - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.")
-note("  - true deadline-subset replication: d_deadline not yet collected (legacy_no_dl proxy used above).")
+note(if (have_dl_type)
+  "  - deadline-subset replication now runs on deadline_type = 'hard' (R9 addendum)."
+else
+  "  - true deadline-subset replication: d_deadline/deadline_type not yet collected (legacy_no_dl proxy used above; final rule = hard deadlines only per R9 addendum).")
 note("  - k_share continuous moderator: k_required not yet collected (R7).")
 note("  - flag_r5 dyads (53.4/VNM, 68/IDN): with signature = adoption, the signature-anchoring explanation is off the table; resolution requires Secretariat-record verification (likely entry errors).")
 writeLines(notes, "output/robustness_notes.txt")

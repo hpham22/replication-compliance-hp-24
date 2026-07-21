@@ -151,6 +151,8 @@ panel <- dyads %>%
   select(instrument_id, member, d_adopt, d_end, dur, event, adopt_year,
          rat_type, polcat, type, avzcomplex, delms, k_required, k_share,
          members_at_adoption, legacy_no_dl, clmv, accession,
+         any_of(c("d_deadline", "deadline_type", "has_deadline",
+                  "hard_deadline", "dur_deadline", "instrument_name")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year)) %>%

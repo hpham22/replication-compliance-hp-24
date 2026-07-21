@@ -5,7 +5,7 @@ Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model
   zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.861, p = 0.317
 
 BLOCKED pending HP template (data/hp_time_inputs_template.xlsx):
-  - signature-anchored DV (dur_sign): d_sign not yet collected.
-  - true deadline-subset replication: d_deadline not yet collected (legacy_no_dl proxy used above).
+  - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.
+  - true deadline-subset replication: d_deadline/deadline_type not yet collected (legacy_no_dl proxy used above; final rule = hard deadlines only per R9 addendum).
   - k_share continuous moderator: k_required not yet collected (R7).
-  - flag_r5 dyads (53.4/VNM, 68/IDN) re-enter via dur_sign once signature dates verify the anchoring.
+  - flag_r5 dyads (53.4/VNM, 68/IDN): with signature = adoption, the signature-anchoring explanation is off the table; resolution requires Secretariat-record verification (likely entry errors).

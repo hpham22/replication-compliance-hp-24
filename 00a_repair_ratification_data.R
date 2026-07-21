@@ -453,6 +453,7 @@ d <- d %>%
     # template collects only exceptions (d_sign_if_different)
     d_sign      = d_adopt,
     d_deadline  = as.Date(NA),   # HP input
+    deadline_type = NA_character_, # HP input (R9 addendum): hard / presumptive / none
     eif_lag_clause = NA_integer_, # HP input (days)
     d_cutoff    = D_CUTOFF,
     d_end       = pmin(if_else(is.na(d_rat), d_cutoff, d_rat), d_cutoff),
@@ -502,6 +503,7 @@ inst_sheet <- d %>%
     d_sign_if_different = NA_character_, # exceptions only: signature date when
                                          # it differs from the DONE/adoption date
     d_deadline        = NA_character_,
+    deadline_type     = NA_character_,   # R9 addendum: hard / presumptive / none
     eif_lag_clause_days = NA_integer_,
     k_required        = NA_integer_,  # fill for rat_type 2 only
     eif_verify_flag   = as.integer(instrument_id %in% survivors$instrument_id),
@@ -527,7 +529,8 @@ dyad_sheet <- d %>%
   arrange(issue, as.numeric(instrument_id), member)
 readme_sheet <- tibble(field = c(
   "instrument_name",
-  "d_sign_if_different", "d_deadline", "eif_lag_clause_days", "k_required",
+  "d_sign_if_different", "d_deadline", "deadline_type",
+  "eif_lag_clause_days", "k_required",
   "eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -536,7 +539,8 @@ readme_sheet <- tibble(field = c(
   instruction = c(
     "Official title of the instrument, from HP's own records as of the 2022-23 database vintage the IDs were assigned under (the live online database has been reorganized since and its current names/IDs may not correspond). Once filled, the name becomes the stable identifier if IDs ever shift again.",
     "EXCEPTIONS ONLY. In ASEAN practice the 'DONE at ...' date of the final article is both adoption and signature, so signature date is presumed = d_adopt and this column stays BLANK. Fill (YYYY-MM-DD) only where the instrument was signed on a different date than the DONE/adoption date (e.g. signed ad referendum or opened for signature later).",
-    "Ratification deadline where the instrument stipulates one (typically 90/180 days from signing). Blank = none.",
+    "Ratification deadline where the instrument stipulates one (typically 90/180 days from signing). Fill iff deadline_type is hard or presumptive; blank when deadline_type = none.",
+    "R9 addendum. hard = clause stipulates a period within which members must ratify; the stipulated date is the benchmark against which delay is measured (the original 294-dyad deadline instruments). presumptive = clause sets a default commencement date (e.g. EIF 180 days after signing) with a costless individual deferral -- a member not ready in time is not in breach, its rights/obligations simply commence upon later notification; NOT a compliance deadline. none = no dated period stipulated (leave d_deadline blank). Presumptive should not normally co-occur with rat_type 1-3 (deferral clauses attach to lapse-of-time EIF instruments outside this sample); any co-occurrence goes to review, not modeling.",
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other).",
     "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}.",
     "eif_verify_flag = 1 marks instruments failing the pivotal-set EIF-lag audit; verify d_eif against instrument text and enter the confirmed date.",
@@ -639,7 +643,8 @@ cb <- tribble(
   "members_at_adoption", "instrument", "derived (R6/R7)", "Number of ASEAN members at the adoption date.",
   "k_share", "instrument", "derived (R7)", "k_required / members_at_adoption; NA until k_required filled.",
   "d_sign", "instrument", "derived + HP exceptions (R9)", "Date of signature. Defaults to d_adopt (ASEAN testimonium: the DONE date is both adoption and signature); overridden only where HP records an exception (d_sign_if_different in template).",
-  "d_deadline", "instrument", "HP input (R9)", "Ratification deadline where stipulated; unblocks deadline-subset robustness.",
+  "d_deadline", "instrument", "HP input (R9)", "Ratification deadline where stipulated; unblocks deadline-subset robustness. Non-missing iff deadline_type in {hard, presumptive}.",
+  "deadline_type", "instrument", "HP input (R9 addendum)", "hard = compliance deadline (benchmark for delay; the original 294-dyad instruments); presumptive = default commencement with costless individual deferral (not a compliance deadline; excluded from the deadline robustness); none = no dated period. See docs/R9_addendum_deadline_type.md.",
   "eif_lag_clause", "instrument", "HP input (R9)", "Days from kth/last required deposit to EIF per clause text (30/60/other).",
   "d_cutoff", "global", "HP input (R9)", "Censoring date; interim 2022-05-31, HP to refresh.",
   "d_end", "dyad", "derived (R9)", "min(d_rat, d_cutoff); duration endpoint.",
@@ -679,7 +684,7 @@ logit("R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).")
 logit(sprintf("R6: EIF verification for %d flagged instruments (eif_verify_flag).", nrow(survivors)))
 logit("R7: k_required for 24 rat_type 2 instruments.")
 logit("R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.")
-logit("R9: d_deadline, eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).")
+logit("R9: d_deadline + deadline_type (hard/presumptive/none, R9 addendum), eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).")
 logit("Everything downstream runs on interim rules until the filled template returns.")
 
 # --- Save -------------------------------------------------------------------

@@ -126,7 +126,7 @@ R9: HP template written to data/hp_time_inputs_template.xlsx (120 instruments; 6
 rows 1200; instruments 120; status: 1007 ratified / 193 censored (of which 61 flag_r1 interim, 9 flag_r4_status).
 medians (ratified, unflagged) by rat_type: 1: 11.9 (n=684); 2: 20.7 (n=222); 3: 16.4 (n=99)
 medians post-R6 (pivotal set only): 1: 11.9 (n=684); 2: 21.6 (n=219); 3: 16.4 (n=99)
-[PASS] R2: codebook row count = column count -- codebook 65 rows vs 65 columns
+[PASS] R2: codebook row count = column count -- codebook 66 rows vs 66 columns
 R2: codebook written to data/codebook.md.
 
 --- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---
@@ -138,7 +138,7 @@ R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).
 R6: EIF verification for 24 flagged instruments (eif_verify_flag).
 R7: k_required for 24 rat_type 2 instruments.
 R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.
-R9: d_deadline, eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
+R9: d_deadline + deadline_type (hard/presumptive/none, R9 addendum), eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
 Everything downstream runs on interim rules until the filled template returns.
 
-Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 65 cols.
+Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 66 cols.

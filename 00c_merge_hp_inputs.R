@@ -14,6 +14,8 @@
 #   instrument_name        -> carried into the dataset
 #   d_sign_if_different    -> overrides d_sign (default d_adopt); flag_sign_diff
 #   d_deadline             -> deadline date + has_deadline dummy; dur_deadline
+#   deadline_type          -> hard / presumptive / none (R9 addendum); the
+#                             deadline-subset robustness uses hard only
 #   eif_lag_clause_days    -> eif_lag_clause; cross-checked vs eif_lag_obs
 #   k_required             -> k_required (rat_type 2); k_share recomputed
 #   d_eif_verified         -> overrides d_eif for R6-flagged instruments
@@ -65,13 +67,14 @@ d <- readRDS("data/ratification_repaired.rds")
 ti <- read_excel(TEMPLATE, sheet = "instruments")
 td <- read_excel(TEMPLATE, sheet = "anomalous_dyads")
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
-                "d_deadline", "eif_lag_clause_days", "k_required",
-                "d_eif_verified", "d_adopt_confirmed") %in% names(ti)))
+                "d_deadline", "deadline_type", "eif_lag_clause_days",
+                "k_required", "d_eif_verified", "d_adopt_confirmed") %in% names(ti)))
 
 filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
 n_in <- c(name = sum(filled(ti$instrument_name)),
           sign = sum(filled(ti$d_sign_if_different)),
           deadline = sum(filled(ti$d_deadline)),
+          dl_type = sum(filled(ti$deadline_type)),
           eiflag = sum(filled(ti$eif_lag_clause_days)),
           k = sum(filled(ti$k_required)),
           eifver = sum(filled(ti$d_eif_verified)),
@@ -89,6 +92,8 @@ ti2 <- ti %>%
                                       trimws(instrument_name), NA_character_),
             hp_d_sign     = as_date_flex(d_sign_if_different),
             hp_d_deadline = as_date_flex(d_deadline),
+            hp_dl_type    = if_else(filled(deadline_type),
+                                    tolower(trimws(deadline_type)), NA_character_),
             hp_eif_lag    = suppressWarnings(as.integer(eif_lag_clause_days)),
             hp_k          = suppressWarnings(as.integer(k_required)),
             hp_d_eif      = as_date_flex(d_eif_verified),
@@ -104,12 +109,16 @@ d <- d %>%
     flag_sign_diff = as.integer(!is.na(hp_d_sign)),
     d_sign = coalesce(hp_d_sign, d_adopt),
     d_deadline = hp_d_deadline,
+    deadline_type = hp_dl_type,
     has_deadline = as.integer(!is.na(d_deadline)),
+    hard_deadline = as.integer(!is.na(deadline_type) & deadline_type == "hard" &
+                                 !is.na(d_deadline)),
     eif_lag_clause = hp_eif_lag,
     k_required = hp_k,
     k_share = k_required / members_at_adoption
   ) %>%
-  select(-hp_d_sign, -hp_d_deadline, -hp_eif_lag, -hp_k, -hp_d_eif, -hp_d_adopt)
+  select(-hp_d_sign, -hp_d_deadline, -hp_dl_type, -hp_eif_lag, -hp_k,
+         -hp_d_eif, -hp_d_adopt)
 logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadlines, %d k values, %d names.",
               sum(d$flag_adopt_hp) / 10, sum(d$flag_eif_hp) / 10,
               sum(d$flag_sign_diff) / 10, sum(d$has_deadline) / 10,
@@ -181,6 +190,37 @@ vcheck("d_sign <= d_adopt for all instruments",
 vcheck("d_deadline >= d_sign where present",
        all(inst$d_deadline >= inst$d_sign, na.rm = TRUE),
        sprintf("%d deadlines recorded", sum(!is.na(inst$d_deadline))))
+# R9 addendum: deadline_type validation
+bad_vocab <- inst %>%
+  filter(!is.na(deadline_type),
+         !deadline_type %in% c("hard", "presumptive", "none"))
+vcheck("deadline_type vocabulary is {hard, presumptive, none}",
+       nrow(bad_vocab) == 0,
+       if (nrow(bad_vocab)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", bad_vocab$instrument_id,
+                       bad_vocab$deadline_type), collapse = ", ")) else "")
+iff_viol <- inst %>%
+  filter((!is.na(d_deadline) &
+            (is.na(deadline_type) |
+               !deadline_type %in% c("hard", "presumptive"))) |
+           (!is.na(deadline_type) &
+              deadline_type %in% c("hard", "presumptive") & is.na(d_deadline)))
+vcheck("d_deadline non-missing iff deadline_type in {hard, presumptive}",
+       nrow(iff_viol) == 0,
+       if (nrow(iff_viol)) paste("violations:",
+         paste(iff_viol$instrument_id, collapse = ", "))
+       else sprintf("%d typed deadlines consistent",
+                    sum(inst$deadline_type %in% c("hard", "presumptive"))))
+# presumptive x rat_type 1-3 co-occurrence: review list, NOT a gate failure
+# (deferral clauses belong to lapse-of-time EIF instruments outside this
+# sample; every instrument here is rat_type 1-3 by construction)
+presum <- inst %>% filter(!is.na(deadline_type), deadline_type == "presumptive")
+if (nrow(presum) > 0) {
+  logit(sprintf("REVIEW (R9 addendum): %d presumptive-deadline instrument(s) inside the ratification sample (rat_type 1-3) -- flagged for HP review, excluded from the deadline robustness, reported in 04's footnote table: %s",
+                nrow(presum), paste(presum$instrument_id, collapse = ", ")))
+} else {
+  logit("R9 addendum: no presumptive-deadline instruments inside the ratification sample.")
+}
 lag_chk <- inst %>%
   filter(!is.na(eif_lag_clause), !is.na(eif_lag_obs)) %>%
   mutate(dev = abs(eif_lag_obs - eif_lag_clause)) %>%

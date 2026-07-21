@@ -1,4 +1,4 @@
-Loaded repaired data: 1200 dyads, 120 instruments.
+Loaded data/ratification_repaired.rds: 1200 dyads, 120 instruments.
 polity2 conflicts in raw file for 5 member-years (KHM 2017; MMR 2011; MYS 2011; MYS 2017; THA 1976); resolved by preferring the value matching e_polity2 -- HP to confirm the intended Polity release:
     KHM 2017 -> polity2 = -4
     MMR 2011 -> polity2 = -3

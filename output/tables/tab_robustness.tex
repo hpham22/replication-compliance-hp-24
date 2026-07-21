@@ -31,8 +31,8 @@ Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument un
 flag\_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;
 'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag\_r1 recodes) as the informative with/without comparison.
 'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
-'deadline subset' keeps dyads with legacy\_no\_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d\_deadline.
-The legacy deadline flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);
+'deadline subset' keeps dyads with legacy\_no\_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d\_deadline/deadline\_type (R9 addendum: the final rule filters deadline\_type = 'hard' only).
+In the legacy-proxy variant the flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);
 it reads as the divergence effect among deadline-bearing unanimous instruments.
 Discrete-time cloglog cross-check reported in output/robustness\_notes.txt.
 \end{minipage}
