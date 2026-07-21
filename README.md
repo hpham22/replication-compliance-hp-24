@@ -8,6 +8,7 @@ All analysis in R. Run scripts in order from the repository root:
 | script | purpose | key outputs |
 |---|---|---|
 | `00a_repair_ratification_data.R` | Repair tasks R0–R9 (ID disambiguation, cutoff-filler cleanup, missing status/dates, accession flag, delms propagation, temporal schema, HP input template) | `data/ratification_repaired.rds/.csv`, `data/hp_time_inputs_template.xlsx`, `data/codebook.md`, `output/repair_log.txt` |
+| `00c_merge_hp_inputs.R` | Run when the FILLED HP template returns: merge HP inputs, re-derive durations, run R9 consistency validation (safe on a blank template); 00b then picks up the final file automatically | `data/ratification_final.rds`, `output/hp_merge_log.txt` |
 | `00b_construct_panel.R` | Counting-process member×instrument×year panel; lagged member-year covariates; adoption-year KOF divergence; mice MI (m=20, White–Royston) | `data/panel_main.rds`, `data/panel_mi.rds`, `data/dyads.rds`, `output/panel_log.txt` |
 | `01_descriptives.R` | KM curves by activation rule; duration table rule×policy area; rat_type selection model; accession footnote | `output/figures/fig_km_rat_type.pdf`, `output/tables/tab_*` |
 | `02_cox_main.R` | Models 1–4 (+frailty variant): preferences, rules, preferences×rules (H2), full controls; cluster-robust SEs by instrument; PH tests with ln(t) handling | `output/tables/tab_cox_main.*`, `tab_cox_zph.txt` |

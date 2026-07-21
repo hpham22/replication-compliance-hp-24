@@ -1,0 +1,221 @@
+# =============================================================================
+# 00c_merge_hp_inputs.R
+# Ingest the FILLED HP template and assemble the complete dataset.
+#
+# Run this after HP returns data/hp_time_inputs_template.xlsx with inputs
+# filled in (the script is safe to run on a blank template: it reports what
+# is still missing and applies nothing). It merges the HP inputs into the
+# repaired dyad file, re-derives every downstream column, and runs the
+# R9 consistency validation from the plan. After it passes, re-run
+# 00b_construct_panel.R and the analysis scripts 01-04 to rebuild
+# everything on the completed data.
+#
+# HP inputs applied (instruments sheet):
+#   instrument_name        -> carried into the dataset
+#   d_sign_if_different    -> overrides d_sign (default d_adopt); flag_sign_diff
+#   d_deadline             -> deadline date + has_deadline dummy; dur_deadline
+#   eif_lag_clause_days    -> eif_lag_clause; cross-checked vs eif_lag_obs
+#   k_required             -> k_required (rat_type 2); k_share recomputed
+#   d_eif_verified         -> overrides d_eif for R6-flagged instruments
+#   d_adopt_confirmed      -> overrides d_adopt where file vs master disagreed
+#   fractional_confirm_distinct -> logged; 'NO' rows listed for manual removal
+# HP inputs applied (anomalous_dyads sheet):
+#   d_rat_corrected        -> overrides d_rat; status/flags recomputed
+#                             (flag_r1 dyads with a date become ratified;
+#                              flag_r5 dyads with a corrected date re-enter)
+#
+# Output: data/ratification_final.rds / .csv, output/hp_merge_log.txt
+# =============================================================================
+
+suppressMessages({
+  library(readxl)
+  library(dplyr)
+  library(lubridate)
+})
+
+TEMPLATE <- "data/hp_time_inputs_template.xlsx"
+EIF_TOL  <- 60
+
+log_lines <- character(0)
+logit <- function(...) {
+  msg <- paste0(...)
+  log_lines <<- c(log_lines, msg)
+  cat(msg, "\n")
+}
+vcheck <- function(label, pass, detail = "") {
+  status <- if (pass) "PASS" else "FAIL"
+  logit(sprintf("[%s] %s%s", status, label,
+                if (nzchar(detail)) paste0(" -- ", detail) else ""))
+  invisible(pass)
+}
+# template dates may come back as Excel dates or as text YYYY-MM-DD
+as_date_flex <- function(x) {
+  if (inherits(x, "Date")) return(x)
+  if (inherits(x, "POSIXct")) return(as.Date(x))
+  suppressWarnings(dplyr::coalesce(
+    as.Date(x, format = "%Y-%m-%d"),
+    as.Date(as.numeric(x), origin = "1899-12-30")))
+}
+
+logit("==============================================================")
+logit("HP input merge log -- 00c_merge_hp_inputs.R")
+logit("==============================================================")
+
+d <- readRDS("data/ratification_repaired.rds")
+ti <- read_excel(TEMPLATE, sheet = "instruments")
+td <- read_excel(TEMPLATE, sheet = "anomalous_dyads")
+stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
+                "d_deadline", "eif_lag_clause_days", "k_required",
+                "d_eif_verified", "d_adopt_confirmed") %in% names(ti)))
+
+filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
+n_in <- c(name = sum(filled(ti$instrument_name)),
+          sign = sum(filled(ti$d_sign_if_different)),
+          deadline = sum(filled(ti$d_deadline)),
+          eiflag = sum(filled(ti$eif_lag_clause_days)),
+          k = sum(filled(ti$k_required)),
+          eifver = sum(filled(ti$d_eif_verified)),
+          adoptc = sum(filled(ti$d_adopt_confirmed)),
+          drat = sum(filled(td$d_rat_corrected)))
+logit(paste("Filled HP inputs found:",
+            paste(sprintf("%s=%d", names(n_in), n_in), collapse = ", ")))
+if (sum(n_in) == 0)
+  logit("Template is still blank -- nothing to merge; the checks below report the outstanding items.")
+
+# --- instrument-level merges ------------------------------------------------
+ti2 <- ti %>%
+  transmute(instrument_id = as.character(instrument_id),
+            instrument_name = if_else(filled(instrument_name),
+                                      trimws(instrument_name), NA_character_),
+            hp_d_sign     = as_date_flex(d_sign_if_different),
+            hp_d_deadline = as_date_flex(d_deadline),
+            hp_eif_lag    = suppressWarnings(as.integer(eif_lag_clause_days)),
+            hp_k          = suppressWarnings(as.integer(k_required)),
+            hp_d_eif      = as_date_flex(d_eif_verified),
+            hp_d_adopt    = as_date_flex(d_adopt_confirmed))
+d <- d %>%
+  select(-any_of("instrument_name")) %>%
+  left_join(ti2, by = "instrument_id") %>%
+  mutate(
+    flag_adopt_hp = as.integer(!is.na(hp_d_adopt) & hp_d_adopt != d_adopt),
+    d_adopt = coalesce(hp_d_adopt, d_adopt),
+    flag_eif_hp = as.integer(!is.na(hp_d_eif) & hp_d_eif != d_eif),
+    d_eif  = coalesce(hp_d_eif, d_eif),
+    flag_sign_diff = as.integer(!is.na(hp_d_sign)),
+    d_sign = coalesce(hp_d_sign, d_adopt),
+    d_deadline = hp_d_deadline,
+    has_deadline = as.integer(!is.na(d_deadline)),
+    eif_lag_clause = hp_eif_lag,
+    k_required = hp_k,
+    k_share = k_required / members_at_adoption
+  ) %>%
+  select(-hp_d_sign, -hp_d_deadline, -hp_eif_lag, -hp_k, -hp_d_eif, -hp_d_adopt)
+logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadlines, %d k values, %d names.",
+              sum(d$flag_adopt_hp) / 10, sum(d$flag_eif_hp) / 10,
+              sum(d$flag_sign_diff) / 10, sum(d$has_deadline) / 10,
+              n_distinct(d$instrument_id[!is.na(d$k_required)]), n_in["name"]))
+
+# fractional-ID verdicts: 'NO' means duplicate block of the parent -> manual
+frac_no <- ti %>%
+  filter(filled(fractional_confirm_distinct),
+         toupper(trimws(fractional_confirm_distinct)) == "NO")
+if (nrow(frac_no) > 0)
+  logit(sprintf("ATTENTION (R8): HP marked %s as NOT distinct instruments -- these need manual removal/merge before modeling; not automated.",
+                paste(frac_no$instrument_id, collapse = ", ")))
+
+# --- dyad-level corrections -------------------------------------------------
+td2 <- td %>%
+  filter(filled(d_rat_corrected)) %>%
+  transmute(instrument_id = as.character(instrument_id), member,
+            d_rat_new = as_date_flex(d_rat_corrected))
+if (nrow(td2) > 0) {
+  d <- d %>%
+    left_join(td2, by = c("instrument_id", "member")) %>%
+    mutate(
+      hp_rat_fix = as.integer(!is.na(d_rat_new)),
+      d_rat  = coalesce(d_rat_new, d_rat),
+      status = if_else(hp_rat_fix == 1 & !is.na(d_rat) & d_rat <= d_cutoff,
+                       1L, status),
+      flag_r1 = if_else(hp_rat_fix == 1, 0L, flag_r1),
+      flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt)
+    ) %>%
+    select(-d_rat_new)
+  logit(sprintf("Dyad corrections applied: %d ratification dates (flag_r1 cleared where dated; flag_r5 recomputed).",
+                sum(d$hp_rat_fix)))
+} else {
+  d$hp_rat_fix <- 0L
+  logit("No dyad-level d_rat corrections in the template yet.")
+}
+
+# --- re-derive downstream columns ------------------------------------------
+d <- d %>%
+  mutate(
+    d_end = pmin(if_else(is.na(d_rat), d_cutoff, d_rat), d_cutoff),
+    dur_adopt = as.numeric(d_end - d_adopt) / 30.44,
+    dur_sign = as.numeric(d_end - d_sign) / 30.44,
+    dur_deadline = as.numeric(d_end - d_deadline) / 30.44,
+    dur_eif_legacy = as.numeric(d_rat - d_eif) / 30.44
+  )
+# eif_lag_obs: unanimous = last pivotal deposit; subset rule = kth pivotal
+# deposit once k_required is known
+eif_obs <- d %>%
+  filter(accession == 0, rat_type %in% c(1, 2)) %>%
+  group_by(instrument_id) %>%
+  summarise(
+    eif_lag_obs = {
+      rt <- first(rat_type); k <- first(k_required)
+      dep <- sort(d_rat[!is.na(d_rat)])
+      if (rt == 1 && length(dep) == n()) as.numeric(first(d_eif) - max(dep))
+      else if (rt == 2 && !is.na(k) && length(dep) >= k)
+        as.numeric(first(d_eif) - dep[k])
+      else NA_real_
+    }, .groups = "drop")
+d <- d %>% select(-any_of("eif_lag_obs")) %>% left_join(eif_obs, by = "instrument_id")
+
+# --- R9 consistency validation (plan section 1) -----------------------------
+logit("")
+logit("--- R9 consistency validation ---")
+inst <- d %>% distinct(instrument_id, .keep_all = TRUE)
+vcheck("d_sign <= d_adopt for all instruments",
+       all(inst$d_sign <= inst$d_adopt, na.rm = TRUE))
+vcheck("d_deadline >= d_sign where present",
+       all(inst$d_deadline >= inst$d_sign, na.rm = TRUE),
+       sprintf("%d deadlines recorded", sum(!is.na(inst$d_deadline))))
+lag_chk <- inst %>%
+  filter(!is.na(eif_lag_clause), !is.na(eif_lag_obs)) %>%
+  mutate(dev = abs(eif_lag_obs - eif_lag_clause)) %>%
+  filter(dev > EIF_TOL)
+vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
+       nrow(lag_chk) == 0,
+       if (nrow(lag_chk)) paste("exceptions:",
+                                paste(lag_chk$instrument_id, collapse = ", "))
+       else sprintf("%d comparable instruments",
+                    sum(!is.na(inst$eif_lag_clause) & !is.na(inst$eif_lag_obs))))
+r5_left <- d %>% filter(flag_r5 == 1)
+vcheck("d_rat >= d_sign for all dyads (R5 test)",
+       nrow(d %>% filter(!is.na(d_rat), d_rat < d_sign)) == nrow(r5_left),
+       sprintf("%d unresolved pre-adoption dyads remain excluded", nrow(r5_left)))
+vcheck("k_required present for every rat_type 2 instrument (R7)",
+       all(!is.na(inst$k_required[inst$rat_type == 2])),
+       sprintf("%d of 24 filled",
+               sum(!is.na(inst$k_required[inst$rat_type == 2]))))
+vcheck("no rows with status = 1 and missing d_rat (R1)",
+       sum(d$status == 1 & is.na(d$d_rat)) == 0,
+       sprintf("%d flag_r1 dyads still censored-at-cutoff", sum(d$flag_r1)))
+vcheck("instrument_name coverage",
+       all(!is.na((d %>% distinct(instrument_id, instrument_name))$instrument_name)),
+       sprintf("%d of %d named", n_in["name"], nrow(inst)))
+
+# --- save -------------------------------------------------------------------
+logit("")
+if (sum(n_in) > 0) {
+  saveRDS(d, "data/ratification_final.rds")
+  write.csv(d, "data/ratification_final.csv", row.names = FALSE, na = "")
+  logit(sprintf("Saved data/ratification_final.rds (.csv) -- %d rows x %d cols.",
+                nrow(d), ncol(d)))
+  logit("Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).")
+} else {
+  logit("Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).")
+}
+writeLines(log_lines, "output/hp_merge_log.txt")
+cat("\nMerge log written to output/hp_merge_log.txt\n")

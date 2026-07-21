@@ -53,9 +53,12 @@ gate <- function(label, pass, detail = "") {
   invisible(TRUE)
 }
 
-d <- readRDS("data/ratification_repaired.rds")
-logit(sprintf("Loaded repaired data: %d dyads, %d instruments.",
-              nrow(d), n_distinct(d$instrument_id)))
+# prefer the HP-merged final file (produced by 00c) when it exists
+src <- if (file.exists("data/ratification_final.rds"))
+  "data/ratification_final.rds" else "data/ratification_repaired.rds"
+d <- readRDS(src)
+logit(sprintf("Loaded %s: %d dyads, %d instruments.",
+              src, nrow(d), n_distinct(d$instrument_id)))
 
 MONTH <- 30.44
 ONE_DAY <- 1 / MONTH

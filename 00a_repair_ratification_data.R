@@ -448,7 +448,10 @@ check("R8: parent-child list emitted for HP review", nrow(fam) > 0)
 # --- R9: temporal schema + derived durations --------------------------------
 d <- d %>%
   mutate(
-    d_sign      = as.Date(NA),   # HP input
+    # ASEAN testimonium practice: the "DONE at ..." date in the final article
+    # is both adoption and signature, so d_sign defaults to d_adopt; the HP
+    # template collects only exceptions (d_sign_if_different)
+    d_sign      = d_adopt,
     d_deadline  = as.Date(NA),   # HP input
     eif_lag_clause = NA_integer_, # HP input (days)
     d_cutoff    = D_CUTOFF,
@@ -468,7 +471,7 @@ eif_obs <- d %>%
             .groups = "drop")
 d <- d %>% left_join(eif_obs, by = "instrument_id")
 logit("")
-logit("R9: temporal schema implemented (d_sign/d_deadline/eif_lag_clause await HP; d_cutoff, dur_adopt, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.")
+logit("R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; d_deadline/eif_lag_clause await HP; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.")
 check("R9: dur_adopt defined for all non-flag_r5 dyads",
       sum(is.na(d$dur_adopt[d$flag_r5 == 0])) == 0)
 check("R9: no negative dur_adopt outside flag_r5",
@@ -496,7 +499,8 @@ inst_sheet <- d %>%
                                         # online database has since changed and
                                         # is not a reliable source for this ID
                                         # vintage)
-    d_sign            = NA_character_,
+    d_sign_if_different = NA_character_, # exceptions only: signature date when
+                                         # it differs from the DONE/adoption date
     d_deadline        = NA_character_,
     eif_lag_clause_days = NA_integer_,
     k_required        = NA_integer_,  # fill for rat_type 2 only
@@ -523,7 +527,7 @@ dyad_sheet <- d %>%
   arrange(issue, as.numeric(instrument_id), member)
 readme_sheet <- tibble(field = c(
   "instrument_name",
-  "d_sign", "d_deadline", "eif_lag_clause_days", "k_required",
+  "d_sign_if_different", "d_deadline", "eif_lag_clause_days", "k_required",
   "eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -531,7 +535,7 @@ readme_sheet <- tibble(field = c(
   "cutoff"),
   instruction = c(
     "Official title of the instrument, from HP's own records as of the 2022-23 database vintage the IDs were assigned under (the live online database has been reorganized since and its current names/IDs may not correspond). Once filled, the name becomes the stable identifier if IDs ever shift again.",
-    "Date of signature (may differ from adoption). Format YYYY-MM-DD.",
+    "EXCEPTIONS ONLY. In ASEAN practice the 'DONE at ...' date of the final article is both adoption and signature, so signature date is presumed = d_adopt and this column stays BLANK. Fill (YYYY-MM-DD) only where the instrument was signed on a different date than the DONE/adoption date (e.g. signed ad referendum or opened for signature later).",
     "Ratification deadline where the instrument stipulates one (typically 90/180 days from signing). Blank = none.",
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other).",
     "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}.",
@@ -634,13 +638,13 @@ cb <- tribble(
   "k_required", "instrument", "HP input (R7)", "Subset-rule threshold for rat_type 2; awaiting clause reading. Values in {2,3,5,6,7}.",
   "members_at_adoption", "instrument", "derived (R6/R7)", "Number of ASEAN members at the adoption date.",
   "k_share", "instrument", "derived (R7)", "k_required / members_at_adoption; NA until k_required filled.",
-  "d_sign", "instrument", "HP input (R9)", "Date of signature; may differ from adoption; expected to resolve R5 anomalies.",
+  "d_sign", "instrument", "derived + HP exceptions (R9)", "Date of signature. Defaults to d_adopt (ASEAN testimonium: the DONE date is both adoption and signature); overridden only where HP records an exception (d_sign_if_different in template).",
   "d_deadline", "instrument", "HP input (R9)", "Ratification deadline where stipulated; unblocks deadline-subset robustness.",
   "eif_lag_clause", "instrument", "HP input (R9)", "Days from kth/last required deposit to EIF per clause text (30/60/other).",
   "d_cutoff", "global", "HP input (R9)", "Censoring date; interim 2022-05-31, HP to refresh.",
   "d_end", "dyad", "derived (R9)", "min(d_rat, d_cutoff); duration endpoint.",
   "dur_adopt", "dyad", "derived (R9)", "(d_end - d_adopt)/30.44 months; primary DV anchor.",
-  "dur_sign", "dyad", "derived (R9)", "(d_end - d_sign)/30.44; NA until HP d_sign arrives.",
+  "dur_sign", "dyad", "derived (R9)", "(d_end - d_sign)/30.44; equals dur_adopt except for HP-recorded signature-date exceptions.",
   "dur_deadline", "dyad", "derived (R9)", "(d_end - d_deadline)/30.44; NA until HP d_deadline arrives.",
   "dur_eif_legacy", "dyad", "derived (R9)", "(d_rat - d_eif)/30.44; legacy EIF-anchored measure, documentation only, never modeled.",
   "eif_lag_obs", "instrument", "derived (R9)", "d_eif minus last pivotal-set deposit (unanimous, complete deposits only); cross-check against eif_lag_clause; discrepancies feed R6 review."
@@ -675,7 +679,7 @@ logit("R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).")
 logit(sprintf("R6: EIF verification for %d flagged instruments (eif_verify_flag).", nrow(survivors)))
 logit("R7: k_required for 24 rat_type 2 instruments.")
 logit("R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.")
-logit("R9: d_sign, d_deadline, eif_lag_clause for all instruments; instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).")
+logit("R9: d_deadline, eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).")
 logit("Everything downstream runs on interim rules until the filled template returns.")
 
 # --- Save -------------------------------------------------------------------
