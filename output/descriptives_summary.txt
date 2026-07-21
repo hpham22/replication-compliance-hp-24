@@ -1,0 +1,17 @@
+Free-riding exhibit (R9 addendum 3): post-activation ratification
+Pivotal-set members with d_rat > collective d_eif, per instrument.
+
+By rule (rat_type 1 = structural zero by construction, shown for contrast):
+               rule instruments mean_share median_share
+          Unanimous          84      0.000          0.0
+    Subset (k of n)          24      0.449          0.4
+ Participating only          12      0.542          0.6
+
+Months between collective EIF and post-EIF deposits:
+               rule n_deposits mean_months median_months
+    Subset (k of n)        107        26.2            17
+ Participating only         65        25.0            18
+
+HEADLINE (theory section): across rat_type 2/3 instruments, on average 48% of pivotal-set members ratify only after the instrument is already in force.
+Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.
+Dot plot: output/figures/fig_freeride_dotplot.pdf

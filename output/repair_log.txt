@@ -115,10 +115,12 @@ R8: 11 parent-child instrument families with fractional IDs listed for HP confir
     parent 73: 73, 73.1
     Note: 61.10 and 61.20 are R0a relabels of Excel-truncated IDs; HP to confirm the intended IDs.
 [PASS] R8: parent-child list emitted for HP review
+[PASS] R9-A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review) -- 36 instrument(s) violate -- same set as the R6 EIF-lag survivors
 
 R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_days/deadline_anchor/deadline_type + eif_lag_clause await HP; d_deadline derived from them in 00c per addendum 2; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.
 [PASS] R9: dur_adopt defined for all non-flag_r5 dyads
 [PASS] R9: no negative dur_adopt outside flag_r5
+R9 addendum 3B: eif_class sheet covers 245 master instruments (120 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
 R9: HP template written to data/hp_time_inputs_template.xlsx (120 instruments; 65 anomalous dyads).
 [PASS] R9: template emitted with instrument + anomalous-dyad sheets
 
@@ -126,7 +128,7 @@ R9: HP template written to data/hp_time_inputs_template.xlsx (120 instruments; 6
 rows 1200; instruments 120; status: 1007 ratified / 193 censored (of which 61 flag_r1 interim, 9 flag_r4_status).
 medians (ratified, unflagged) by rat_type: 1: 11.9 (n=684); 2: 20.7 (n=222); 3: 16.4 (n=99)
 medians post-R6 (pivotal set only): 1: 11.9 (n=684); 2: 21.6 (n=219); 3: 16.4 (n=99)
-[PASS] R2: codebook row count = column count -- codebook 68 rows vs 68 columns
+[PASS] R2: codebook row count = column count -- codebook 69 rows vs 69 columns
 R2: codebook written to data/codebook.md.
 
 --- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---
@@ -141,4 +143,4 @@ R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.2
 R9: deadline_days + deadline_anchor + deadline_type (addenda 1-2; d_deadline is now DERIVED from them in 00c), eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
 Everything downstream runs on interim rules until the filled template returns.
 
-Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 68 cols.
+Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 69 cols.

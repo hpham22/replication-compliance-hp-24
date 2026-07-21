@@ -85,6 +85,18 @@ logit("==============================================================")
 d <- readRDS("data/ratification_repaired.rds")
 ti <- read_excel(TEMPLATE, sheet = "instruments")
 td <- read_excel(TEMPLATE, sheet = "anomalous_dyads")
+in_sample_ids <- unique(d$instrument_id)
+# R9 addendum 3B sheet: in-sample rows arrive PRE-FILLED (rat_type mapping),
+# so HP work on this sheet is detected via the out-of-sample rows
+has_eif_sheet <- "eif_class_master" %in% excel_sheets(TEMPLATE)
+te <- NULL
+if (has_eif_sheet)
+  te <- read_excel(TEMPLATE, sheet = "eif_class_master") %>%
+    mutate(instrument_id = as.character(instrument_id),
+           eif_class = if_else(!is.na(eif_class) & trimws(as.character(eif_class)) != "",
+                               tolower(trimws(eif_class)), NA_character_),
+           eif_note = if_else(!is.na(eif_note) & trimws(as.character(eif_note)) != "",
+                              trimws(eif_note), NA_character_))
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "deadline_days", "deadline_anchor", "deadline_type",
                 "eif_lag_clause_days", "k_required", "d_eif_verified",
@@ -100,7 +112,9 @@ n_in <- c(name = sum(filled(ti$instrument_name)),
           k = sum(filled(ti$k_required)),
           eifver = sum(filled(ti$d_eif_verified)),
           adoptc = sum(filled(ti$d_adopt_confirmed)),
-          drat = sum(filled(td$d_rat_corrected)))
+          drat = sum(filled(td$d_rat_corrected)),
+          eif_class_hp = if (is.null(te)) 0L else
+            sum(!is.na(te$eif_class[!te$instrument_id %in% in_sample_ids])))
 logit(paste("Filled HP inputs found:",
             paste(sprintf("%s=%d", names(n_in), n_in), collapse = ", ")))
 if (sum(n_in) == 0)
@@ -241,6 +255,14 @@ eif_obs <- d %>%
     }, .groups = "drop")
 d <- d %>% select(-any_of("eif_lag_obs")) %>% left_join(eif_obs, by = "instrument_id")
 
+# d_eif_state re-derived after HP date corrections (R9 addendum 3A)
+d <- d %>%
+  mutate(d_eif_state = case_when(
+    is.na(d_rat) | is.na(d_eif) ~ as.Date(NA),
+    d_rat <= d_eif ~ d_eif,
+    TRUE ~ d_rat
+  ))
+
 # --- R9 consistency validation (plan section 1) -----------------------------
 logit("")
 logit("--- R9 consistency validation ---")
@@ -323,6 +345,31 @@ vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
                                 paste(lag_chk$instrument_id, collapse = ", "))
        else sprintf("%d comparable instruments",
                     sum(!is.na(inst$eif_lag_clause) & !is.na(inst$eif_lag_obs))))
+# R9 addendum 3A validations
+eifstate_viol <- d %>%
+  filter(rat_type == 1, accession == 0, !is.na(d_eif_state),
+         d_eif_state != d_eif) %>%
+  distinct(instrument_id)
+vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review)",
+       TRUE, sprintf("%d instrument(s) violate", nrow(eifstate_viol)))
+# rat_type 2: exactly k_required deposits at/before d_eif - eif_lag_clause,
+# +/- 7 days recording tolerance -> k must fall between the strict and loose
+# boundary counts
+k_at_eif <- d %>%
+  filter(rat_type == 2, accession == 0) %>%
+  group_by(instrument_id) %>%
+  summarise(k = first(k_required), lag = first(eif_lag_clause),
+            boundary = first(d_eif) - first(coalesce(eif_lag_clause, NA_integer_)),
+            n_strict = sum(!is.na(d_rat) & d_rat <= boundary - 7),
+            n_loose  = sum(!is.na(d_rat) & d_rat <= boundary + 7),
+            .groups = "drop") %>%
+  filter(!is.na(k), !is.na(lag)) %>%
+  mutate(ok = k >= n_strict & k <= n_loose)
+k_eif_viol <- k_at_eif %>% filter(!ok)
+vcheck("R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2",
+       TRUE,
+       sprintf("%d comparable; %d violation(s) -> review list",
+               nrow(k_at_eif), nrow(k_eif_viol)))
 r5_left <- d %>% filter(flag_r5 == 1)
 vcheck("d_rat >= d_sign for all dyads (R5 test)",
        nrow(d %>% filter(!is.na(d_rat), d_rat < d_sign)) == nrow(r5_left),
@@ -361,6 +408,57 @@ vcheck("no rows with status = 1 and missing d_rat (R1)",
 vcheck("instrument_name coverage",
        all(!is.na((d %>% distinct(instrument_id, instrument_name))$instrument_name)),
        sprintf("%d of %d named", n_in["name"], nrow(inst)))
+
+# --- R9 addendum 3B: eif_class over the full master corpus ------------------
+EIF_CLASSES <- c("deposit_unanimous", "deposit_subset", "deposit_participating",
+                 "auto_lapse", "auto_deferral", "designated_state", "none_stated")
+DEPOSIT_MAP <- c(`1` = "deposit_unanimous", `2` = "deposit_subset",
+                 `3` = "deposit_participating")
+eif_mismatch <- eif_stray <- eif_nonestated <- tibble(instrument_id = character(0))
+eifB_supplied <- !is.null(te) && n_in["eif_class_hp"] > 0
+if (is.null(te)) {
+  logit("R9-3B: template predates addendum 3 (no eif_class_master sheet) -- Part B skipped; regenerate via 00a.")
+} else {
+  bad_ec <- te %>% filter(!is.na(eif_class), !eif_class %in% EIF_CLASSES)
+  vcheck("R9-3B: eif_class vocabulary", nrow(bad_ec) == 0,
+         if (nrow(bad_ec)) paste("unrecognized:",
+           paste(sprintf("%s='%s'", bad_ec$instrument_id, bad_ec$eif_class),
+                 collapse = ", ")) else "", hard = TRUE)
+  # in-sample consistency + stray deposit_* are meaningful on current values
+  # whether or not HP has touched the sheet yet
+  eif_mismatch <- te %>%
+    select(instrument_id, eif_class) %>%   # te has its own rat_type column; use d's
+    filter(instrument_id %in% in_sample_ids, !is.na(eif_class)) %>%
+    left_join(d %>% distinct(instrument_id, rat_type), by = "instrument_id") %>%
+    filter(eif_class != DEPOSIT_MAP[as.character(rat_type)])
+  vcheck("R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review)",
+         TRUE, sprintf("%d mismatch(es)", nrow(eif_mismatch)))
+  eif_stray <- te %>%
+    filter(!instrument_id %in% in_sample_ids,
+           eif_class %in% DEPOSIT_MAP)
+  vcheck("R9-3B: no deposit_* class outside the ratification sample (candidate omissions -> review)",
+         TRUE, sprintf("%d candidate omission(s)", nrow(eif_stray)))
+  if (!eifB_supplied) {
+    logit("R9-3B: only the in-sample prefill is present (no out-of-sample classifications yet) -- eif_class not merged; awaiting HP.")
+  } else {
+    vcheck("R9-3B: eif_class coverage over the master corpus",
+           all(!is.na(te$eif_class)),
+           sprintf("%d of %d classified", sum(!is.na(te$eif_class)), nrow(te)))
+    eif_nonestated <- te %>% filter(eif_class %in% "none_stated")
+    if (nrow(eif_nonestated) > 0)
+      logit(sprintf("R9-3B: %d instrument(s) classified none_stated -- listed for HP double-check: %s",
+                    nrow(eif_nonestated),
+                    paste(eif_nonestated$instrument_id, collapse = ", ")))
+    saveRDS(te %>% select(instrument_id, eif_class, eif_note),
+            "data/eif_class_master.rds")
+    logit(sprintf("R9-3B: master eif_class saved to data/eif_class_master.rds (%d classified of %d) -- consumed by 01's scope table.",
+                  sum(!is.na(te$eif_class)), nrow(te)))
+    d <- d %>%
+      select(-any_of(c("eif_class", "eif_note"))) %>%
+      left_join(te %>% select(instrument_id, eif_class, eif_note),
+                by = "instrument_id")
+  }
+}
 
 # --- persisted review list --------------------------------------------------
 review <- bind_rows(
@@ -402,10 +500,34 @@ review <- bind_rows(
     tibble(item = "eif_lag_obs vs eif_lag_clause (R6 review)",
            instrument_id = lag_chk$instrument_id, member = NA_character_,
            detail = sprintf("deviation %.0f days", lag_chk$dev)),
+  if (nrow(eifstate_viol) > 0)
+    tibble(item = "R9-3A: post-EIF deposit under unanimity (R6 review)",
+           instrument_id = eifstate_viol$instrument_id, member = NA_character_,
+           detail = "d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"),
+  if (nrow(k_eif_viol) > 0)
+    tibble(item = "R9-3A: deposit count at activation boundary != k (rat_type 2)",
+           instrument_id = k_eif_viol$instrument_id, member = NA_character_,
+           detail = sprintf("k = %d but %d-%d deposits at/before d_eif - %d days (+/- 7)",
+                            k_eif_viol$k, k_eif_viol$n_strict, k_eif_viol$n_loose,
+                            k_eif_viol$lag)),
   if (nrow(r5_left) > 0)
     tibble(item = "R5 pre-adoption date unresolved",
            instrument_id = r5_left$instrument_id, member = r5_left$member,
-           detail = "still excluded from duration models")
+           detail = "still excluded from duration models"),
+  if (nrow(eif_mismatch) > 0)
+    tibble(item = "R9-3B: in-sample eif_class vs rat_type mismatch",
+           instrument_id = eif_mismatch$instrument_id, member = NA_character_,
+           detail = sprintf("eif_class '%s' but rat_type %d",
+                            eif_mismatch$eif_class, eif_mismatch$rat_type)),
+  if (nrow(eif_stray) > 0)
+    tibble(item = "R9-3B: deposit_* class outside ratification sample (candidate omission)",
+           instrument_id = eif_stray$instrument_id, member = NA_character_,
+           detail = sprintf("eif_class '%s'; not an error to auto-fix",
+                            eif_stray$eif_class)),
+  if (nrow(eif_nonestated) > 0)
+    tibble(item = "R9-3B: none_stated -- HP double-check",
+           instrument_id = eif_nonestated$instrument_id, member = NA_character_,
+           detail = "no EIF clause identified")
 )
 if (nrow(review) > 0) {
   write.csv(review, "output/hp_review_list.csv", row.names = FALSE)

@@ -103,6 +103,101 @@ writeLines(c("rat_type selection model -- multinomial logit, instrument level",
            "output/tables/tab_rat_type_selection.txt")
 cat("Selection model table saved.\n")
 
+# --- Free-riding exhibit (R9 addendum 3) ------------------------------------
+# Post-activation ratifiers: pivotal-set members depositing after collective
+# EIF. Structural zero under rat_type 1 (unanimity: EIF requires everyone);
+# the observed rat_type 1 violations are the R6 suspected miscodings and are
+# excluded here pending review.
+fr <- main %>%
+  filter(rat_type %in% c(2, 3), !is.na(d_eif)) %>%
+  group_by(instrument_id, rat_type) %>%
+  summarise(n_pivotal = n(),
+            n_post = sum(!is.na(d_rat) & d_rat > d_eif),
+            share_post = n_post / n_pivotal, .groups = "drop") %>%
+  mutate(rule = factor(rat_type, 2:3, c("Subset (k of n)", "Participating only")))
+fr_plot <- fr %>%
+  arrange(share_post) %>%
+  mutate(ord = row_number())
+p_fr <- ggplot(fr_plot, aes(x = share_post, y = ord, shape = rule)) +
+  geom_point(colour = "black", size = 1.8) +
+  scale_shape_manual(values = c(16, 1)) +
+  scale_x_continuous(labels = function(x) sprintf("%.0f%%", 100 * x)) +
+  labs(x = "Share of pivotal-set members ratifying after collective EIF",
+       y = "Instrument (ordered by share)", shape = "Activation rule",
+       caption = "Unanimous instruments are structurally at zero (EIF requires all deposits) and omitted.") +
+  theme_paper() +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
+ggsave("output/figures/fig_freeride_dotplot.pdf", p_fr,
+       width = 6.5, height = 4.5, device = pdf)
+
+post_gap <- main %>%
+  filter(rat_type %in% c(2, 3), !is.na(d_eif), !is.na(d_rat), d_rat > d_eif) %>%
+  mutate(gap_m = as.numeric(d_rat - d_eif) / 30.44) %>%
+  group_by(rule = factor(rat_type, 2:3, c("Subset (k of n)", "Participating only"))) %>%
+  summarise(n_deposits = n(), mean_months = round(mean(gap_m), 1),
+            median_months = round(median(gap_m), 1), .groups = "drop")
+fr_by_rule <- fr %>%
+  group_by(rule) %>%
+  summarise(instruments = n(),
+            mean_share = round(mean(share_post), 3),
+            median_share = round(median(share_post), 3), .groups = "drop")
+headline <- fr %>% summarise(s = mean(share_post)) %>% pull(s)
+writeLines(c(
+  "Free-riding exhibit (R9 addendum 3): post-activation ratification",
+  "Pivotal-set members with d_rat > collective d_eif, per instrument.",
+  "",
+  "By rule (rat_type 1 = structural zero by construction, shown for contrast):",
+  capture.output(print(as.data.frame(bind_rows(
+    tibble(rule = "Unanimous", instruments = n_distinct(main$instrument_id[main$rat_type == 1]),
+           mean_share = 0, median_share = 0), fr_by_rule)), row.names = FALSE)),
+  "",
+  "Months between collective EIF and post-EIF deposits:",
+  capture.output(print(as.data.frame(post_gap), row.names = FALSE)),
+  "",
+  sprintf("HEADLINE (theory section): across rat_type 2/3 instruments, on average %.0f%% of pivotal-set members ratify only after the instrument is already in force.",
+          100 * headline),
+  "Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.",
+  "Dot plot: output/figures/fig_freeride_dotplot.pdf"),
+  "output/descriptives_summary.txt")
+cat(sprintf("Free-riding exhibit saved (headline share %.0f%%).\n", 100 * headline))
+
+# --- Scope table (R9 addendum 3B) -------------------------------------------
+# eif_class over the full master corpus: HP-confirmed classification from 00c
+# when available, else the provisional in-sample prefill from the template.
+ec_rds <- "data/eif_class_master.rds"
+tpl <- "data/hp_time_inputs_template.xlsx"
+scope_src <- if (file.exists(ec_rds)) "HP-confirmed (00c merge)" else
+  "provisional (in-sample rat_type prefill; out-of-sample awaiting HP)"
+ec <- readxl::read_excel(tpl, sheet = "eif_class_master") %>%
+  mutate(instrument_id = as.character(instrument_id))
+if (file.exists(ec_rds))
+  ec <- ec %>%
+    select(-eif_class, -eif_note) %>%
+    left_join(readRDS(ec_rds), by = "instrument_id")
+ec <- ec %>%
+  mutate(eif_class = ifelse(is.na(eif_class) | trimws(eif_class) == "",
+                            "not_yet_classified", tolower(trimws(eif_class))))
+scope <- ec %>%
+  count(eif_class, name = "instruments") %>%
+  mutate(share = sprintf("%.1f%%", 100 * instruments / sum(instruments))) %>%
+  arrange(desc(instruments))
+by_cap <- ec %>%
+  count(eif_class, main_policy_area) %>%
+  tidyr::pivot_wider(names_from = main_policy_area, values_from = n,
+                     values_fill = 0, names_sort = TRUE)
+writeLines(c(
+  sprintf("Scope table (R9 addendum 3B) -- %d master instruments by eif_class", nrow(ec)),
+  sprintf("Classification source: %s.", scope_src),
+  "Deposit_* classes are the ratification-mandating instruments (the estimation sample);",
+  "the remaining classes are the scope-statement exclusions for the manuscript footnote.",
+  "",
+  capture.output(print(as.data.frame(scope), row.names = FALSE)),
+  "",
+  "eif_class x CAP major topic (instrument-typology discussion):",
+  capture.output(print(as.data.frame(by_cap), row.names = FALSE))),
+  "output/scope_table.txt")
+cat(sprintf("Scope table saved (%s).\n", scope_src))
+
 # --- Accession footnote (R6 descriptive) ------------------------------------
 acc <- dyads %>% filter(accession == 1)
 writeLines(c(

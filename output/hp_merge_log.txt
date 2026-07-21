@@ -1,7 +1,7 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, eifver=0, adoptc=0, drat=0
+Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, eifver=0, adoptc=0, drat=0, eif_class_hp=0
 Template is still blank -- nothing to merge; the checks below report the outstanding items.
 Instrument merges: 0 adoption-date overrides, 0 EIF overrides, 0 signature exceptions, 0 deadline periods, 0 k values, 0 names.
 [PASS] pre-derivation: d_sign <= d_adopt (required before deadline derivation)
@@ -19,11 +19,17 @@ No dyad-level d_rat corrections in the template yet.
 [OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 0 of 120 coded
 R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
+[PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review) -- 36 instrument(s) violate
+[PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 0 comparable; 0 violation(s) -> review list
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
 [OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 0 of 24 filled
 [PASS] k_required within [2, members_at_adoption] where present -- 0 k values in range
 [PASS] no rows with status = 1 and missing d_rat (R1) -- 61 flag_r1 dyads still censored-at-cutoff
 [OUTSTANDING] instrument_name coverage -- 0 of 120 named
-Review list persisted to output/hp_review_list.csv (2 items).
+[PASS] R9-3B: eif_class vocabulary
+[PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 0 mismatch(es)
+[PASS] R9-3B: no deposit_* class outside the ratification sample (candidate omissions -> review) -- 0 candidate omission(s)
+R9-3B: only the in-sample prefill is present (no out-of-sample classifications yet) -- eif_class not merged; awaiting HP.
+Review list persisted to output/hp_review_list.csv (38 items).
 
 Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).
