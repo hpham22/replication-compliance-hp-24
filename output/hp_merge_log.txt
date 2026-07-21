@@ -11,11 +11,13 @@ No dyad-level d_rat corrections in the template yet.
 [PASS] d_deadline >= d_sign where present -- 0 deadlines recorded
 [PASS] deadline_type vocabulary is {hard, presumptive, none}
 [PASS] d_deadline non-missing iff deadline_type in {hard, presumptive} -- 0 typed deadlines consistent
+[OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 0 of 120 coded
 R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
-[FAIL] k_required present for every rat_type 2 instrument (R7) -- 0 of 24 filled
+[OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 0 of 24 filled
 [PASS] no rows with status = 1 and missing d_rat (R1) -- 61 flag_r1 dyads still censored-at-cutoff
-[FAIL] instrument_name coverage -- 0 of 120 named
+[OUTSTANDING] instrument_name coverage -- 0 of 120 named
+Review list persisted to output/hp_review_list.csv (2 items).
 
 Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).

@@ -152,7 +152,8 @@ panel <- dyads %>%
          rat_type, polcat, type, avzcomplex, delms, k_required, k_share,
          members_at_adoption, legacy_no_dl, clmv, accession,
          any_of(c("d_deadline", "deadline_type", "has_deadline",
-                  "hard_deadline", "dur_deadline", "instrument_name")),
+                  "hard_deadline", "dur_deadline", "instrument_name",
+                  "flag_sign_diff", "dur_sign", "hp_rat_fix")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year)) %>%
@@ -225,12 +226,18 @@ ev_chk <- panel %>%
               all(event_ivl[-n()] == 0), .groups = "drop")
 gate("event only in final interval; censored dyads event = 0 throughout",
      all(ev_chk$ok))
-med_pre <- d %>%
+# baseline-fact gate: always computed on the REPAIRED file, not the
+# HP-merged final file -- legitimate HP corrections (d_rat fixes) shift the
+# post-merge medians, but the raw data must still reproduce the plan's
+# calibration values
+d_base <- if (identical(src, "data/ratification_repaired.rds")) d else
+  readRDS("data/ratification_repaired.rds")
+med_pre <- d_base %>%
   filter(status == 1 | flag_r5 == 1) %>%
   filter(!is.na(d_rat)) %>%
   mutate(dur = as.numeric(d_rat - d_adopt) / MONTH) %>%
   group_by(rat_type) %>% summarise(m = round(median(dur), 1), .groups = "drop")
-gate("reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4",
+gate("reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4 (repaired file)",
      all(med_pre$m == c(11.8, 20.7, 16.4)), paste(med_pre$m, collapse = "/"))
 med_post <- dyads %>%
   filter(event == 1, accession == 0) %>%

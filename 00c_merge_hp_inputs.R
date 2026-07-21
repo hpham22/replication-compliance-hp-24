@@ -6,9 +6,14 @@
 # filled in (the script is safe to run on a blank template: it reports what
 # is still missing and applies nothing). It merges the HP inputs into the
 # repaired dyad file, re-derives every downstream column, and runs the
-# R9 consistency validation from the plan. After it passes, re-run
-# 00b_construct_panel.R and the analysis scripts 01-04 to rebuild
-# everything on the completed data.
+# R9 consistency validation from the plan. HARD consistency failures
+# (ordering rules, deadline_type vocabulary/iff) block the save -- the
+# final dataset is only written when they all pass, because 00b consumes
+# it automatically. Completeness items (k, names, deadline_type coverage)
+# are logged as OUTSTANDING and never block, so the template can return
+# in instalments. Review items are persisted to output/hp_review_list.csv.
+# After a clean run, re-run 00b_construct_panel.R and the analysis
+# scripts 01-04 to rebuild everything on the completed data.
 #
 # HP inputs applied (instruments sheet):
 #   instrument_name        -> carried into the dataset
@@ -44,19 +49,29 @@ logit <- function(...) {
   log_lines <<- c(log_lines, msg)
   cat(msg, "\n")
 }
-vcheck <- function(label, pass, detail = "") {
-  status <- if (pass) "PASS" else "FAIL"
+# hard = consistency rule: any failure blocks the save of the final dataset
+# (00b auto-consumes it, so an inconsistent merge must never be written).
+# soft (hard = FALSE) = completeness item: logged as OUTSTANDING, never blocks
+# (the template may come back in instalments).
+hard_fails <- character(0)
+vcheck <- function(label, pass, detail = "", hard = FALSE) {
+  status <- if (pass) "PASS" else if (hard) "FAIL" else "OUTSTANDING"
   logit(sprintf("[%s] %s%s", status, label,
                 if (nzchar(detail)) paste0(" -- ", detail) else ""))
+  if (!pass && hard) hard_fails <<- c(hard_fails, label)
   invisible(pass)
 }
-# template dates may come back as Excel dates or as text YYYY-MM-DD
+# template dates may come back as Excel date cells (Date/POSIXct), Excel
+# serial numbers, or text YYYY-MM-DD. NB: never call as.Date(<numeric>,
+# format=) -- as.Date.numeric swallows `format` and applies the 1970 epoch.
 as_date_flex <- function(x) {
   if (inherits(x, "Date")) return(x)
-  if (inherits(x, "POSIXct")) return(as.Date(x))
+  if (inherits(x, "POSIXt")) return(as.Date(x))
+  if (is.numeric(x)) return(as.Date(x, origin = "1899-12-30"))
+  xt <- trimws(as.character(x))
   suppressWarnings(dplyr::coalesce(
-    as.Date(x, format = "%Y-%m-%d"),
-    as.Date(as.numeric(x), origin = "1899-12-30")))
+    as.Date(xt, format = "%Y-%m-%d"),
+    as.Date(as.numeric(xt), origin = "1899-12-30")))
 }
 
 logit("==============================================================")
@@ -119,9 +134,10 @@ d <- d %>%
   ) %>%
   select(-hp_d_sign, -hp_d_deadline, -hp_dl_type, -hp_eif_lag, -hp_k,
          -hp_d_eif, -hp_d_adopt)
+n_inst_with <- function(flag) n_distinct(d$instrument_id[flag == 1])
 logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadlines, %d k values, %d names.",
-              sum(d$flag_adopt_hp) / 10, sum(d$flag_eif_hp) / 10,
-              sum(d$flag_sign_diff) / 10, sum(d$has_deadline) / 10,
+              n_inst_with(d$flag_adopt_hp), n_inst_with(d$flag_eif_hp),
+              n_inst_with(d$flag_sign_diff), n_inst_with(d$has_deadline),
               n_distinct(d$instrument_id[!is.na(d$k_required)]), n_in["name"]))
 
 # fractional-ID verdicts: 'NO' means duplicate block of the parent -> manual
@@ -186,10 +202,11 @@ logit("")
 logit("--- R9 consistency validation ---")
 inst <- d %>% distinct(instrument_id, .keep_all = TRUE)
 vcheck("d_sign <= d_adopt for all instruments",
-       all(inst$d_sign <= inst$d_adopt, na.rm = TRUE))
+       all(inst$d_sign <= inst$d_adopt, na.rm = TRUE), hard = TRUE)
 vcheck("d_deadline >= d_sign where present",
        all(inst$d_deadline >= inst$d_sign, na.rm = TRUE),
-       sprintf("%d deadlines recorded", sum(!is.na(inst$d_deadline))))
+       sprintf("%d deadlines recorded", sum(!is.na(inst$d_deadline))),
+       hard = TRUE)
 # R9 addendum: deadline_type validation
 bad_vocab <- inst %>%
   filter(!is.na(deadline_type),
@@ -198,7 +215,8 @@ vcheck("deadline_type vocabulary is {hard, presumptive, none}",
        nrow(bad_vocab) == 0,
        if (nrow(bad_vocab)) paste("unrecognized:",
          paste(sprintf("%s='%s'", bad_vocab$instrument_id,
-                       bad_vocab$deadline_type), collapse = ", ")) else "")
+                       bad_vocab$deadline_type), collapse = ", ")) else "",
+       hard = TRUE)
 iff_viol <- inst %>%
   filter((!is.na(d_deadline) &
             (is.na(deadline_type) |
@@ -210,7 +228,11 @@ vcheck("d_deadline non-missing iff deadline_type in {hard, presumptive}",
        if (nrow(iff_viol)) paste("violations:",
          paste(iff_viol$instrument_id, collapse = ", "))
        else sprintf("%d typed deadlines consistent",
-                    sum(inst$deadline_type %in% c("hard", "presumptive"))))
+                    sum(inst$deadline_type %in% c("hard", "presumptive"))),
+       hard = TRUE)
+vcheck("deadline_type coverage (blank = not yet coded, distinct from 'none')",
+       all(!is.na(inst$deadline_type)),
+       sprintf("%d of %d coded", sum(!is.na(inst$deadline_type)), nrow(inst)))
 # presumptive x rat_type 1-3 co-occurrence: review list, NOT a gate failure
 # (deferral clauses belong to lapse-of-time EIF instruments outside this
 # sample; every instrument here is rat_type 1-3 by construction)
@@ -234,28 +256,70 @@ vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
 r5_left <- d %>% filter(flag_r5 == 1)
 vcheck("d_rat >= d_sign for all dyads (R5 test)",
        nrow(d %>% filter(!is.na(d_rat), d_rat < d_sign)) == nrow(r5_left),
-       sprintf("%d unresolved pre-adoption dyads remain excluded", nrow(r5_left)))
+       sprintf("%d unresolved pre-adoption dyads remain excluded", nrow(r5_left)),
+       hard = TRUE)
 vcheck("k_required present for every rat_type 2 instrument (R7)",
        all(!is.na(inst$k_required[inst$rat_type == 2])),
        sprintf("%d of 24 filled",
                sum(!is.na(inst$k_required[inst$rat_type == 2]))))
 vcheck("no rows with status = 1 and missing d_rat (R1)",
        sum(d$status == 1 & is.na(d$d_rat)) == 0,
-       sprintf("%d flag_r1 dyads still censored-at-cutoff", sum(d$flag_r1)))
+       sprintf("%d flag_r1 dyads still censored-at-cutoff", sum(d$flag_r1)),
+       hard = TRUE)
 vcheck("instrument_name coverage",
        all(!is.na((d %>% distinct(instrument_id, instrument_name))$instrument_name)),
        sprintf("%d of %d named", n_in["name"], nrow(inst)))
 
+# --- persisted review list --------------------------------------------------
+review <- bind_rows(
+  if (nrow(presum) > 0)
+    tibble(item = "R9 addendum: presumptive x rat_type 1-3 co-occurrence",
+           instrument_id = presum$instrument_id, member = NA_character_,
+           detail = "presumptive deadline inside the ratification sample; review; excluded from deadline robustness"),
+  if (nrow(bad_vocab) > 0)
+    tibble(item = "deadline_type vocabulary", instrument_id = bad_vocab$instrument_id,
+           member = NA_character_,
+           detail = paste0("unrecognized value '", bad_vocab$deadline_type, "'")),
+  if (nrow(iff_viol) > 0)
+    tibble(item = "d_deadline/deadline_type iff rule",
+           instrument_id = iff_viol$instrument_id, member = NA_character_,
+           detail = "date and type inconsistent"),
+  if (nrow(lag_chk) > 0)
+    tibble(item = "eif_lag_obs vs eif_lag_clause (R6 review)",
+           instrument_id = lag_chk$instrument_id, member = NA_character_,
+           detail = sprintf("deviation %.0f days", lag_chk$dev)),
+  if (nrow(r5_left) > 0)
+    tibble(item = "R5 pre-adoption date unresolved",
+           instrument_id = r5_left$instrument_id, member = r5_left$member,
+           detail = "still excluded from duration models")
+)
+if (nrow(review) > 0) {
+  write.csv(review, "output/hp_review_list.csv", row.names = FALSE)
+  logit(sprintf("Review list persisted to output/hp_review_list.csv (%d items).",
+                nrow(review)))
+} else if (file.exists("output/hp_review_list.csv")) {
+  file.remove("output/hp_review_list.csv")
+  logit("Review list empty; stale output/hp_review_list.csv removed.")
+} else {
+  logit("Review list empty.")
+}
+
 # --- save -------------------------------------------------------------------
 logit("")
-if (sum(n_in) > 0) {
+if (sum(n_in) == 0) {
+  logit("Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).")
+} else if (length(hard_fails) > 0) {
+  logit(sprintf("%d HARD consistency check(s) FAILED -- data/ratification_final.rds NOT written; fix the template (see review list) and re-run:",
+                length(hard_fails)))
+  for (h in hard_fails) logit(paste("  -", h))
+  writeLines(log_lines, "output/hp_merge_log.txt")
+  stop("R9 consistency validation failed; final dataset not written.")
+} else {
   saveRDS(d, "data/ratification_final.rds")
   write.csv(d, "data/ratification_final.csv", row.names = FALSE, na = "")
   logit(sprintf("Saved data/ratification_final.rds (.csv) -- %d rows x %d cols.",
                 nrow(d), ncol(d)))
   logit("Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).")
-} else {
-  logit("Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).")
 }
 writeLines(log_lines, "output/hp_merge_log.txt")
 cat("\nMerge log written to output/hp_merge_log.txt\n")

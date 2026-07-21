@@ -4,7 +4,7 @@ Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model
   zkofecgi_adopt:rat_type_funanimous       exp(b) = 0.830, p = 0.172
   zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.861, p = 0.317
 
-BLOCKED pending HP template (data/hp_time_inputs_template.xlsx):
+HP-input status (data/hp_time_inputs_template.xlsx):
   - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.
   - true deadline-subset replication: d_deadline/deadline_type not yet collected (legacy_no_dl proxy used above; final rule = hard deadlines only per R9 addendum).
   - k_share continuous moderator: k_required not yet collected (R7).
