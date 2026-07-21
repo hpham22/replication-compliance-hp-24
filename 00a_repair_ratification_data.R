@@ -491,6 +491,11 @@ inst_sheet <- d %>%
             n_deposits_recorded = sum(!is.na(d_rat)),
             r0a_relabeled = max(flag_r8_dupid), .groups = "drop") %>%
   mutate(
+    instrument_name   = NA_character_,  # HP input: official title, from HP's
+                                        # own 2022-23-vintage records (the live
+                                        # online database has since changed and
+                                        # is not a reliable source for this ID
+                                        # vintage)
     d_sign            = NA_character_,
     d_deadline        = NA_character_,
     eif_lag_clause_days = NA_integer_,
@@ -517,6 +522,7 @@ dyad_sheet <- d %>%
             notes = NA_character_) %>%
   arrange(issue, as.numeric(instrument_id), member)
 readme_sheet <- tibble(field = c(
+  "instrument_name",
   "d_sign", "d_deadline", "eif_lag_clause_days", "k_required",
   "eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
@@ -524,6 +530,7 @@ readme_sheet <- tibble(field = c(
   "fractional_confirm_distinct / r0a_relabeled", "d_rat_corrected (sheet 2)",
   "cutoff"),
   instruction = c(
+    "Official title of the instrument, from HP's own records as of the 2022-23 database vintage the IDs were assigned under (the live online database has been reorganized since and its current names/IDs may not correspond). Once filled, the name becomes the stable identifier if IDs ever shift again.",
     "Date of signature (may differ from adoption). Format YYYY-MM-DD.",
     "Ratification deadline where the instrument stipulates one (typically 90/180 days from signing). Blank = none.",
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other).",
@@ -668,7 +675,7 @@ logit("R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).")
 logit(sprintf("R6: EIF verification for %d flagged instruments (eif_verify_flag).", nrow(survivors)))
 logit("R7: k_required for 24 rat_type 2 instruments.")
 logit("R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.")
-logit("R9: d_sign, d_deadline, eif_lag_clause for all instruments.")
+logit("R9: d_sign, d_deadline, eif_lag_clause for all instruments; instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).")
 logit("Everything downstream runs on interim rules until the filled template returns.")
 
 # --- Save -------------------------------------------------------------------

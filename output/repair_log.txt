@@ -138,7 +138,7 @@ R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).
 R6: EIF verification for 24 flagged instruments (eif_verify_flag).
 R7: k_required for 24 rat_type 2 instruments.
 R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.
-R9: d_sign, d_deadline, eif_lag_clause for all instruments.
+R9: d_sign, d_deadline, eif_lag_clause for all instruments; instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
 Everything downstream runs on interim rules until the filled template returns.
 
 Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 65 cols.
