@@ -20,10 +20,12 @@ unavailable in the build environment; hazard-ratio tables are formatted there).
 **Blocked on HP inputs** (see the BLOCKED section of `output/repair_log.txt`):
 fill and return `data/hp_time_inputs_template.xlsx` — signature dates,
 deadlines, EIF-lag clauses, k thresholds, EIF verification for flagged
-instruments, polcat for 5 instruments, corrected ratification dates for the
-anomalous dyads, and the refreshed censoring cutoff. `legal_instrument_data.xlsx`
-(instrument master) is not in this repository; add it to `data/` to unblock the
-automated polcat/document-type merge.
+instruments, corrected ratification dates for the anomalous dyads,
+adoption-date and polcat disagreements between the primary file and
+`data/legal_instrument_data.xlsx` (instrument master), and the refreshed
+censoring cutoff. The master resolves the R4 polcat fills, confirms document
+types (`type`: 1 = Agreement, 2 = Protocol, 3 = other), and independently
+confirms the truncated-ID relabels (61.10, 61.20, 52.10).
 
 Dependencies: R ≥ 4.3 with readxl, openxlsx, dplyr, tidyr, purrr, lubridate,
 ggplot2, survival, mice, nnet, broom (installed via apt `r-cran-*` packages or

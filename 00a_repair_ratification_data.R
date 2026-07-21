@@ -8,9 +8,11 @@
 #         output/repair_log.txt               (acceptance checks + BLOCKED list)
 #
 # NOTES
-# * legal_instrument_data.xlsx (instrument master) is not present in this
-#   repository; steps that depend on it (R4 polcat fill, document-type
-#   confirmation) are logged as BLOCKED and routed to the HP input template.
+# * legal_instrument_data.xlsx (instrument master, 245 rows) supplies the
+#   R4 polcat fill, document types, and independent adoption dates. Its
+#   Instrument column suffers the same Excel truncation as the primary file
+#   (61.10 -> "61.1" etc.); duplicated master IDs are disambiguated the same
+#   way (second occurrence gets a trailing 0) before merging.
 # * Two data hazards found on inspection, repaired here (R0):
 #   (a) instrument IDs stored as numbers truncate 61.10 -> 61.1 and
 #       61.20 -> 61.2, so Sheet1 holds 120 instrument blocks under 118 IDs;
@@ -29,7 +31,8 @@ suppressMessages({
   library(openxlsx)
 })
 
-RAW_FILE  <- "data/asean_rati_factors_tbfixed.xlsx"
+RAW_FILE    <- "data/asean_rati_factors_tbfixed.xlsx"
+MASTER_FILE <- "data/legal_instrument_data.xlsx"
 D_CUTOFF  <- as.Date("2022-05-31")   # censoring cutoff; HP to refresh (R1)
 EIF_TOL   <- 60                       # days: 30/60-day clause tolerance (R6)
 
@@ -65,10 +68,16 @@ aligned <- all(cmb$instrument == d$instrument) && all(cmb$member == d$member) &&
 if (!aligned) stop("'combined' sheet is not row-aligned with Sheet1; cannot harvest no_dl")
 d$legacy_no_dl <- as.integer(cmb$no_dl)
 
+# normalize an ID to at most 2 decimals with float artifacts removed
+# ("32.299999999999997" -> "32.3", "43" stays "43"); Excel-truncated
+# trailing zeros (61.10 stored as 61.1) are handled separately (R0a/R0d)
+normalize_id <- function(x)
+  sub("\\.?0+$", "", format(round(as.numeric(x), 2), nsmall = 2, trim = TRUE))
+
 d <- d %>%
   mutate(
-    instrument_id  = instrument,             # canonical text ID
-    instrument     = as.numeric(instrument), # numeric (collides 61.10/61.1)
+    instrument_id  = normalize_id(instrument), # canonical text ID
+    instrument     = as.numeric(instrument),   # numeric (collides 61.10/61.1)
     rat_type       = as.integer(rat_type),
     status         = as.integer(status),
     polcat         = as.integer(polcat),
@@ -137,6 +146,90 @@ check("R0a: no duplicated (instrument_id, member) keys remain",
 check("R0a: 120 distinct instruments x 10 members = 1200 rows",
       n_distinct(d$instrument_id) == 120 && nrow(d) == 1200)
 
+# --- R0c: instrument master (legal_instrument_data.xlsx) --------------------
+# Canonical text IDs from the float-artifact Instrument column; duplicated
+# IDs (the same Excel truncation as R0a: 43.10, 52.10, 61.10, 61.20) get a
+# trailing 0 on the second occurrence, in file order. Mixed date formats
+# (dd/mm/yyyy strings and Excel serials) are parsed both ways.
+master <- read_excel(MASTER_FILE, sheet = 1, col_types = "text") %>%
+  rename(inst_raw = Instrument, doc_type_master = `Type of Document`,
+         subpolcat_master = `Sub-Policy Area`, polcat_master = `Main-Policy Area`,
+         doa_raw = `Date of Adoption`, adopt_year_master = `Year of Adoption`) %>%
+  mutate(
+    instrument_id = normalize_id(inst_raw),
+    d_adopt_master = if_else(
+      grepl("^[0-9]+$", doa_raw),
+      as.Date(as.numeric(doa_raw), origin = "1899-12-30"),
+      as.Date(doa_raw, format = "%d/%m/%Y")),
+    polcat_master = suppressWarnings(as.integer(polcat_master))
+  ) %>%
+  group_by(instrument_id) %>%
+  mutate(instrument_id = if_else(row_number() > 1,
+                                 paste0(instrument_id, "0"), instrument_id)) %>%
+  ungroup() %>%
+  select(instrument_id, doc_type_master, subpolcat_master, polcat_master,
+         d_adopt_master)
+logit("")
+logit(sprintf("R0c: instrument master loaded: %d instruments.", nrow(master)))
+check("R0c: master IDs unique after disambiguation",
+      n_distinct(master$instrument_id) == nrow(master))
+
+# R0d: single-block truncated IDs. An R0a-style duplicate block only reveals
+# truncation when BOTH X.1 and X.10 are in the ratification file. When only
+# the X.10 instrument is present, its ID still reads "X.1". Detect via the
+# master: adoption date disagrees with master's X.1 row but equals master's
+# X.10 row -> relabel (flagged, HP confirms).
+r0d <- d %>%
+  distinct(instrument_id, t_doa) %>%
+  inner_join(master %>% select(instrument_id, d_adopt_master),
+             by = "instrument_id") %>%
+  filter(!is.na(d_adopt_master), t_doa != d_adopt_master) %>%
+  mutate(id_tz = paste0(instrument_id, "0")) %>%
+  inner_join(master %>% select(id_tz = instrument_id,
+                               d_adopt_tz = d_adopt_master), by = "id_tz") %>%
+  filter(t_doa == d_adopt_tz, !(id_tz %in% d$instrument_id))
+if (nrow(r0d) > 0) {
+  logit(sprintf("R0d: %d single-block truncated ID(s) relabeled via master date match: %s.",
+                nrow(r0d),
+                paste(sprintf("%s -> %s", r0d$instrument_id, r0d$id_tz),
+                      collapse = "; ")))
+  d <- d %>%
+    mutate(flag_r8_dupid = if_else(instrument_id %in% r0d$instrument_id,
+                                   1L, flag_r8_dupid),
+           instrument_id = if_else(instrument_id %in% r0d$instrument_id,
+                                   paste0(instrument_id, "0"), instrument_id))
+}
+
+logit(sprintf("R0c: %d of %d ratification-file instruments matched to the master.",
+              sum(unique(d$instrument_id) %in% master$instrument_id),
+              n_distinct(d$instrument_id)))
+check("R0c: every ratification-file instrument found in the master",
+      all(unique(d$instrument_id) %in% master$instrument_id))
+d <- d %>% left_join(master, by = "instrument_id")
+# master relabel confirmation: the second '61.1'/'61.2' master rows carry
+# adoption dates 2006-12-08 / 2015-03-20 -- they must equal the adoption
+# dates of the R0a-relabeled 61.10/61.20 blocks
+relab_chk <- d %>%
+  filter(instrument_id %in% c("61.10", "61.20")) %>%
+  distinct(instrument_id, t_doa, d_adopt_master)
+check("R0c: master adoption dates confirm the R0a relabels (61.10, 61.20)",
+      nrow(relab_chk) == 2 && all(relab_chk$t_doa == relab_chk$d_adopt_master))
+adopt_mm <- d %>%
+  distinct(instrument_id, t_doa, d_adopt_master) %>%
+  mutate(adopt_mismatch_days = as.numeric(t_doa - d_adopt_master)) %>%
+  filter(!is.na(adopt_mismatch_days), adopt_mismatch_days != 0) %>%
+  mutate(dm_transposed = format(t_doa, "%Y-%d-%m") ==
+           format(d_adopt_master, "%Y-%m-%d"))
+logit(sprintf("R0c: adoption-date cross-check vs master: %d instrument(s) disagree (listed in HP template adopt_mismatch_days):",
+              nrow(adopt_mm)))
+for (i in seq_len(nrow(adopt_mm)))
+  logit(sprintf("    instrument %s: file %s vs master %s (%+d days)%s",
+                adopt_mm$instrument_id[i], adopt_mm$t_doa[i],
+                adopt_mm$d_adopt_master[i], adopt_mm$adopt_mismatch_days[i],
+                if (isTRUE(adopt_mm$dm_transposed[i]))
+                  " [consistent with a day/month transposition in one source]"
+                else ""))
+
 # --- R0b: null cutoff-filler ratification dates -----------------------------
 d <- d %>%
   mutate(flag_cutoff_filler = as.integer(!is.na(t_delay) & t_delay == D_CUTOFF))
@@ -192,11 +285,40 @@ logit(sprintf("R4a: %d missing status resolved from d_rat presence vs cutoff (al
               length(r4_rows)))
 check("R4a: zero missing status", sum(is.na(d$status)) == 0)
 
-# --- R4b: polcat fill -- BLOCKED (instrument master not in repo) ------------
+# --- R4b: polcat fill from the instrument master ----------------------------
 polcat_missing_inst <- sort(unique(d$instrument_id[is.na(d$polcat)]))
-logit(sprintf("R4b: polcat missing for instruments %s (%d rows).",
-              paste(polcat_missing_inst, collapse = ", "), sum(is.na(d$polcat))))
-logit("     BLOCKED: legal_instrument_data.xlsx not present in repository; fill column added to HP template.")
+polcat_conflicts <- d %>%
+  filter(!is.na(polcat), !is.na(polcat_master), polcat != polcat_master) %>%
+  distinct(instrument_id, polcat, polcat_master)
+d <- d %>%
+  mutate(flag_polcat_filled = as.integer(is.na(polcat) & !is.na(polcat_master)),
+         polcat = coalesce(polcat, polcat_master))
+fills <- d %>% filter(flag_polcat_filled == 1) %>% distinct(instrument_id, polcat)
+logit(sprintf("R4b: polcat filled from legal_instrument_data.xlsx for instruments %s (%d rows): %s.",
+              paste(polcat_missing_inst, collapse = ", "),
+              sum(d$flag_polcat_filled),
+              paste(sprintf("%s -> %d", fills$instrument_id, fills$polcat),
+                    collapse = ", ")))
+check("R4b: zero missing polcat after master fill", sum(is.na(d$polcat)) == 0)
+if (nrow(polcat_conflicts) > 0)
+  logit(sprintf("R4b: %d polcat disagreement(s) between primary file and master (primary kept; polcat_conflict column in HP template): %s.",
+                nrow(polcat_conflicts),
+                paste(sprintf("%s: file %d vs master %d",
+                              polcat_conflicts$instrument_id,
+                              polcat_conflicts$polcat,
+                              polcat_conflicts$polcat_master), collapse = "; ")))
+check("R4b: polcat conflicts surfaced for HP review", TRUE,
+      sprintf("%d conflict(s)", nrow(polcat_conflicts)))
+# document-type confirmation: cross-tab the numeric `type` flag vs the
+# master's document-type text
+type_map <- d %>%
+  distinct(instrument_id, type, doc_type_master) %>%
+  count(type, doc_type_master) %>%
+  arrange(type, desc(n))
+logit("R4b: document-type cross-tab (numeric `type` vs master text) -> codebook confirmation:")
+for (i in seq_len(nrow(type_map)))
+  logit(sprintf("    type %d = %-25s n = %d", type_map$type[i],
+                type_map$doc_type_master[i], type_map$n[i]))
 
 # --- R1: missing ratification dates (status = 1, d_rat NA) ------------------
 r1_rows <- which(d$status == 1 & is.na(d$d_rat))
@@ -357,6 +479,14 @@ inst_sheet <- d %>%
   group_by(instrument_id) %>%
   summarise(rat_type = first(rat_type), d_adopt = first(d_adopt),
             d_eif = first(d_eif), polcat = first(polcat),
+            doc_type = first(doc_type_master),
+            polcat_source = if_else(first(flag_polcat_filled) == 1,
+                                    "master fill (R4b)", "primary file"),
+            polcat_master = first(polcat_master),
+            polcat_conflict = as.integer(!is.na(first(polcat_master)) &&
+                                           first(polcat) != first(polcat_master)),
+            d_adopt_master = first(d_adopt_master),
+            adopt_mismatch_days = as.numeric(first(d_adopt) - first(d_adopt_master)),
             members_at_adoption = first(members_at_adoption),
             n_deposits_recorded = sum(!is.na(d_rat)),
             r0a_relabeled = max(flag_r8_dupid), .groups = "drop") %>%
@@ -367,7 +497,9 @@ inst_sheet <- d %>%
     k_required        = NA_integer_,  # fill for rat_type 2 only
     eif_verify_flag   = as.integer(instrument_id %in% survivors$instrument_id),
     d_eif_verified    = NA_character_,
-    polcat_fill       = if_else(is.na(polcat), NA_character_, ""),
+    d_adopt_confirmed = if_else(!is.na(adopt_mismatch_days) &
+                                  adopt_mismatch_days != 0,
+                                NA_character_, ""),
     parent_family     = floor(as.numeric(instrument_id)),
     fractional_confirm_distinct = if_else(instrument_id != as.character(parent_family),
                                           NA_character_, ""),
@@ -386,7 +518,9 @@ dyad_sheet <- d %>%
   arrange(issue, as.numeric(instrument_id), member)
 readme_sheet <- tibble(field = c(
   "d_sign", "d_deadline", "eif_lag_clause_days", "k_required",
-  "eif_verify_flag / d_eif_verified", "polcat_fill",
+  "eif_verify_flag / d_eif_verified",
+  "polcat / polcat_source / doc_type",
+  "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
   "fractional_confirm_distinct / r0a_relabeled", "d_rat_corrected (sheet 2)",
   "cutoff"),
   instruction = c(
@@ -395,8 +529,9 @@ readme_sheet <- tibble(field = c(
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other).",
     "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}.",
     "eif_verify_flag = 1 marks instruments failing the pivotal-set EIF-lag audit; verify d_eif against instrument text and enter the confirmed date.",
-    "CAP major topic for the 5 instruments missing polcat (legal_instrument_data.xlsx unavailable in repo).",
-    "For fractional IDs: enter YES if a distinct ratifiable instrument (protocol), NO if duplicate block of the parent (R8). r0a_relabeled = 1 marks 61.10/61.20, relabeled from Excel-truncated duplicate IDs -- please confirm intended IDs.",
+    "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
+    "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
+    "For fractional IDs: enter YES if a distinct ratifiable instrument (protocol), NO if duplicate block of the parent (R8). r0a_relabeled = 1 marks 61.10/61.20, relabeled from Excel-truncated duplicate IDs -- both blocks confirmed against the master's duplicate rows by matching adoption dates; confirm intended IDs.",
     "Corrected ratification/deposit date from ASEAN Secretariat records; blank = confirmed still pending (stays censored). Includes R1 missing dates, R5 pre-adoption dates, and deposits recorded exactly at the cutoff.",
     paste("Confirm/refresh censoring cutoff; interim value", D_CUTOFF)))
 wb <- createWorkbook()
@@ -443,7 +578,12 @@ cb <- tribble(
   "d_adopt", "instrument", "existing (t_doa, renamed)", "Date of adoption; propagated within instrument.",
   "d_eif", "instrument", "existing (t_eif, renamed) + HP verification", "First-activation (entry-into-force) date. Under rat_type 2/3 EIF is rolling for later ratifiers: never a DV anchor.",
   "status", "dyad", "existing + R1/R4 repairs", "1 = ratified, 0 = censored at d_cutoff. R1 interim recodes flagged via flag_r1; R4 resolutions via flag_r4_status.",
-  "polcat", "instrument", "existing; fill BLOCKED", "CAP major topic code. 5 instruments missing; fill awaits legal_instrument_data.xlsx / HP template.",
+  "polcat", "instrument", "existing + R4b master fill", "CAP major topic code; complete. 5 instruments (12, 12.1, 12.2, 12.3 -> 20; 43.12 -> 15) filled from legal_instrument_data.xlsx (flag_polcat_filled).",
+  "polcat_master", "instrument", "master (R0c)", "Main-Policy Area from legal_instrument_data.xlsx; cross-check for polcat.",
+  "subpolcat_master", "instrument", "master (R0c)", "Sub-Policy Area (CAP subtopic) from legal_instrument_data.xlsx.",
+  "doc_type_master", "instrument", "master (R0c)", "Document-type text from legal_instrument_data.xlsx (Agreement, Protocol, MoU, ...); confirms the numeric `type` flag -- see cross-tab in repair log.",
+  "d_adopt_master", "instrument", "master (R0c)", "Adoption date per legal_instrument_data.xlsx; mismatches vs d_adopt flow to the HP template (d_adopt_confirmed).",
+  "flag_polcat_filled", "instrument", "derived (R4b)", "1 = polcat was missing in the primary file and filled from the master.",
   "member", "dyad", "existing", "ISO3 member-state code.",
   "d_rat", "dyad", "existing (t_delay, renamed) + R0b/HP fixes", "Ratification/deposit date per member (the misnamed t_delay). Cutoff-filler values on censored rows nulled (flag_cutoff_filler).",
   "legacy_n_months", "dyad", "existing (n_months, renamed)", "Legacy DV: (d_rat - d_eif)/30.44. Mechanically <= 0 under unanimity. Documentation only; never modeled.",
@@ -477,7 +617,7 @@ cb <- tribble(
   "avzcomplex", "instrument", "existing, R3 propagated", "Instrument-level complexity (delegation dataset); propagated to all member rows of covered instruments.",
   "delms", "instrument", "existing, R3 propagated", "Share of provisions granting member-state discretion; propagated within instrument (35 instruments).",
   "legacy_no_dl", "dyad", "existing (combined sheet)", "Legacy no-deadline flag harvested row-aligned from the 'combined' sheet; superseded by HP d_deadline; reference only.",
-  "flag_r8_dupid", "dyad", "derived (R0a)", "1 = row belonged to the second block of an Excel-truncated duplicate ID; relabeled 61.10/61.20.",
+  "flag_r8_dupid", "dyad", "derived (R0a/R0d)", "1 = instrument ID relabeled from an Excel truncation: duplicate blocks (61.10, 61.20) or single-block master date match (52.10).",
   "flag_cutoff_filler", "dyad", "derived (R0b)", "1 = raw t_delay equalled the censoring cutoff (filler on censored rows, nulled; two ratified rows kept and routed to HP).",
   "flag_r4_status", "dyad", "derived (R4)", "1 = status was missing in raw file, resolved from d_rat presence vs cutoff.",
   "flag_r1", "dyad", "derived (R1)", "1 = recorded ratified but date missing; interim-recoded to censored at cutoff pending HP list.",
@@ -522,7 +662,8 @@ logit("")
 logit("--- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---")
 logit(sprintf("R1: %d missing ratification dates (anomalous_dyads sheet); refresh censoring cutoff.", length(r1_rows)))
 logit(sprintf("R0b: %d deposit(s) recorded exactly at the cutoff (anomalous_dyads sheet).", nrow(rat_at_cutoff)))
-logit("R4: polcat for instruments 12, 12.1, 12.2, 12.3, 43.12 (polcat_fill column; legal_instrument_data.xlsx absent from repo).")
+logit("R4: RESOLVED -- polcat filled from legal_instrument_data.xlsx; document type confirmed via master cross-tab.")
+logit(sprintf("R0c: %d adoption-date disagreement(s) between primary file and master (d_adopt_confirmed column).", nrow(adopt_mm)))
 logit("R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).")
 logit(sprintf("R6: EIF verification for %d flagged instruments (eif_verify_flag).", nrow(survivors)))
 logit("R7: k_required for 24 rat_type 2 instruments.")

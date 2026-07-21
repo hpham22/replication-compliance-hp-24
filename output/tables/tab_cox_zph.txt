@@ -9,16 +9,16 @@ GLOBAL                    58.69825  5 2.257329e-11
 
 Model 4:
                                chisq df            p
-zkofecgi_adopt             22.583953  1 2.011578e-06
-rat_type_f                 20.191929  2 4.124566e-05
-ge_wgi                     50.090121  1 1.468444e-12
-polity2                     9.698587  1 1.844098e-03
-W4                          9.654160  1 1.889232e-03
-ln_gdppc                   32.876451  1 9.820573e-09
-trade_open                 56.997732  1 4.363149e-14
-polcat_f                   30.145149  4 4.572456e-06
-decade                     42.379385  2 6.272397e-10
-zkofecgi_adopt:rat_type_f  26.838804  2 1.486031e-06
-GLOBAL                    205.070489 16 7.474370e-35
+zkofecgi_adopt             22.924550  1 1.684862e-06
+rat_type_f                 19.521428  2 5.767342e-05
+ge_wgi                     50.569817  1 1.150001e-12
+polity2                     9.527069  1 2.024632e-03
+W4                          9.431306  1 2.133123e-03
+ln_gdppc                   33.407219  1 7.474601e-09
+trade_open                 57.115216  1 4.110133e-14
+polcat_f                   28.341422  3 3.079453e-06
+decade                     41.188407  2 1.137761e-09
+zkofecgi_adopt:rat_type_f  27.153609  2 1.269605e-06
+GLOBAL                    202.883573 15 5.509625e-35
 
 zkofecgi_adopt violates PH (p < 0.05): Model 4 re-estimated with zkofecgi_adopt x ln(t) (draft's handling; panel is episode-split). Its main effect then reads at ln(t) = 0, i.e. one month after adoption.
