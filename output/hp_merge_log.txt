@@ -1,16 +1,21 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-Filled HP inputs found: name=0, sign=0, deadline=0, dl_type=0, eiflag=0, k=0, eifver=0, adoptc=0, drat=0
+Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, eifver=0, adoptc=0, drat=0
 Template is still blank -- nothing to merge; the checks below report the outstanding items.
-Instrument merges: 0 adoption-date overrides, 0 EIF overrides, 0 signature exceptions, 0 deadlines, 0 k values, 0 names.
+Instrument merges: 0 adoption-date overrides, 0 EIF overrides, 0 signature exceptions, 0 deadline periods, 0 k values, 0 names.
+[PASS] pre-derivation: d_sign <= d_adopt (required before deadline derivation)
+d_deadline derived for 0 instrument(s) (anchor sign/adopt); 0 awaiting manual review (anchor other).
 No dyad-level d_rat corrections in the template yet.
 
 --- R9 consistency validation ---
 [PASS] d_sign <= d_adopt for all instruments
 [PASS] d_deadline >= d_sign where present -- 0 deadlines recorded
 [PASS] deadline_type vocabulary is {hard, presumptive, none}
-[PASS] d_deadline non-missing iff deadline_type in {hard, presumptive} -- 0 typed deadlines consistent
+[PASS] deadline_days non-missing iff deadline_type in {hard, presumptive} -- 0 typed deadlines consistent
+[PASS] deadline_anchor non-missing iff deadline_days non-missing
+[PASS] deadline_anchor vocabulary is {sign, adopt, other}
+[PASS] deadline_days >= 1 where present -- 0 periods recorded
 [OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 0 of 120 coded
 R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments

@@ -18,8 +18,12 @@
 # HP inputs applied (instruments sheet):
 #   instrument_name        -> carried into the dataset
 #   d_sign_if_different    -> overrides d_sign (default d_adopt); flag_sign_diff
-#   d_deadline             -> deadline date + has_deadline dummy; dur_deadline
-#   deadline_type          -> hard / presumptive / none (R9 addendum); the
+#   deadline_days/anchor   -> R9 addendum 2: d_deadline is DERIVED here as
+#                             d_sign + days (anchor = sign) or d_adopt + days
+#                             (anchor = adopt), only after d_sign passes its
+#                             consistency check so signature corrections
+#                             propagate; anchor = other -> manual review
+#   deadline_type          -> hard / presumptive / none (R9 addendum 1); the
 #                             deadline-subset robustness uses hard only
 #   eif_lag_clause_days    -> eif_lag_clause; cross-checked vs eif_lag_obs
 #   k_required             -> k_required (rat_type 2); k_share recomputed
@@ -82,13 +86,15 @@ d <- readRDS("data/ratification_repaired.rds")
 ti <- read_excel(TEMPLATE, sheet = "instruments")
 td <- read_excel(TEMPLATE, sheet = "anomalous_dyads")
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
-                "d_deadline", "deadline_type", "eif_lag_clause_days",
-                "k_required", "d_eif_verified", "d_adopt_confirmed") %in% names(ti)))
+                "deadline_days", "deadline_anchor", "deadline_type",
+                "eif_lag_clause_days", "k_required", "d_eif_verified",
+                "d_adopt_confirmed") %in% names(ti)))
 
 filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
 n_in <- c(name = sum(filled(ti$instrument_name)),
           sign = sum(filled(ti$d_sign_if_different)),
-          deadline = sum(filled(ti$d_deadline)),
+          dl_days = sum(filled(ti$deadline_days)),
+          dl_anchor = sum(filled(ti$deadline_anchor)),
           dl_type = sum(filled(ti$deadline_type)),
           eiflag = sum(filled(ti$eif_lag_clause_days)),
           k = sum(filled(ti$k_required)),
@@ -106,7 +112,9 @@ ti2 <- ti %>%
             instrument_name = if_else(filled(instrument_name),
                                       trimws(instrument_name), NA_character_),
             hp_d_sign     = as_date_flex(d_sign_if_different),
-            hp_d_deadline = as_date_flex(d_deadline),
+            hp_dl_days    = suppressWarnings(as.integer(deadline_days)),
+            hp_dl_anchor  = if_else(filled(deadline_anchor),
+                                    tolower(trimws(deadline_anchor)), NA_character_),
             hp_dl_type    = if_else(filled(deadline_type),
                                     tolower(trimws(deadline_type)), NA_character_),
             hp_eif_lag    = suppressWarnings(as.integer(eif_lag_clause_days)),
@@ -123,11 +131,9 @@ d <- d %>%
     d_eif  = coalesce(hp_d_eif, d_eif),
     flag_sign_diff = as.integer(!is.na(hp_d_sign)),
     d_sign = coalesce(hp_d_sign, d_adopt),
-    d_deadline = hp_d_deadline,
+    deadline_days = hp_dl_days,
+    deadline_anchor = hp_dl_anchor,
     deadline_type = hp_dl_type,
-    has_deadline = as.integer(!is.na(d_deadline)),
-    hard_deadline = as.integer(!is.na(deadline_type) & deadline_type == "hard" &
-                                 !is.na(d_deadline)),
     eif_lag_clause = hp_eif_lag,
     # k_required is defined ONLY for subset-rule (rat_type 2) instruments:
     # unanimity has k = all members by construction, participating-only has
@@ -136,13 +142,47 @@ d <- d %>%
     k_required = if_else(rat_type == 2, hp_k, NA_integer_),
     k_share = k_required / members_at_adoption
   ) %>%
-  select(-hp_d_sign, -hp_d_deadline, -hp_dl_type, -hp_eif_lag, -hp_k,
-         -hp_d_eif, -hp_d_adopt)
+  select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
+         -hp_k, -hp_d_eif, -hp_d_adopt)
 n_inst_with <- function(flag) n_distinct(d$instrument_id[flag == 1])
-logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadlines, %d k values, %d names.",
+logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadline periods, %d k values, %d names.",
               n_inst_with(d$flag_adopt_hp), n_inst_with(d$flag_eif_hp),
-              n_inst_with(d$flag_sign_diff), n_inst_with(d$has_deadline),
+              n_inst_with(d$flag_sign_diff),
+              n_distinct(d$instrument_id[!is.na(d$deadline_days)]),
               n_distinct(d$instrument_id[!is.na(d$k_required)]), n_in["name"]))
+
+# --- R9 addendum 2: derive d_deadline (only after d_sign validates) ---------
+# d_sign consistency must hold BEFORE the deadline dates are derived from it,
+# so signature-date corrections propagate and a bad d_sign never silently
+# produces deadline dates. A failure here stops the script (nothing saved).
+sign_ok <- all(d$d_sign <= d$d_adopt, na.rm = TRUE)
+vcheck("pre-derivation: d_sign <= d_adopt (required before deadline derivation)",
+       sign_ok, hard = TRUE)
+if (!sign_ok) {
+  writeLines(log_lines, "output/hp_merge_log.txt")
+  stop("d_sign validation failed; d_deadline not derived, nothing saved.")
+}
+d <- d %>%
+  mutate(
+    d_deadline = case_when(
+      !is.na(deadline_days) & deadline_anchor %in% "sign"  ~ d_sign + deadline_days,
+      !is.na(deadline_days) & deadline_anchor %in% "adopt" ~ d_adopt + deadline_days,
+      TRUE ~ as.Date(NA)   # anchor 'other' (manual review) or no deadline
+    ),
+    has_deadline = as.integer(!is.na(d_deadline)),
+    hard_deadline = as.integer(!is.na(deadline_type) & deadline_type == "hard" &
+                                 !is.na(d_deadline))
+  )
+anchor_other <- d %>%
+  filter(!is.na(deadline_days), deadline_anchor %in% "other") %>%
+  distinct(instrument_id, deadline_days, deadline_type)
+if (nrow(anchor_other) > 0)
+  logit(sprintf("REVIEW (R9 addendum 2): deadline_anchor = 'other' for %d instrument(s) -- d_deadline left NA pending manual derivation from the notes cell: %s",
+                nrow(anchor_other),
+                paste(anchor_other$instrument_id, collapse = ", ")))
+logit(sprintf("d_deadline derived for %d instrument(s) (anchor sign/adopt); %d awaiting manual review (anchor other).",
+              n_distinct(d$instrument_id[!is.na(d$d_deadline)]),
+              nrow(anchor_other)))
 
 # fractional-ID verdicts: 'NO' means duplicate block of the parent -> manual
 frac_no <- ti %>%
@@ -221,18 +261,44 @@ vcheck("deadline_type vocabulary is {hard, presumptive, none}",
          paste(sprintf("%s='%s'", bad_vocab$instrument_id,
                        bad_vocab$deadline_type), collapse = ", ")) else "",
        hard = TRUE)
+# R9 addendum 2: the iff rules now bind the INPUT columns (deadline_days,
+# deadline_anchor), not the derived date
 iff_viol <- inst %>%
-  filter((!is.na(d_deadline) &
+  filter((!is.na(deadline_days) &
             (is.na(deadline_type) |
                !deadline_type %in% c("hard", "presumptive"))) |
            (!is.na(deadline_type) &
-              deadline_type %in% c("hard", "presumptive") & is.na(d_deadline)))
-vcheck("d_deadline non-missing iff deadline_type in {hard, presumptive}",
+              deadline_type %in% c("hard", "presumptive") & is.na(deadline_days)))
+vcheck("deadline_days non-missing iff deadline_type in {hard, presumptive}",
        nrow(iff_viol) == 0,
        if (nrow(iff_viol)) paste("violations:",
          paste(iff_viol$instrument_id, collapse = ", "))
        else sprintf("%d typed deadlines consistent",
                     sum(inst$deadline_type %in% c("hard", "presumptive"))),
+       hard = TRUE)
+anchor_iff <- inst %>%
+  filter(xor(!is.na(deadline_days), !is.na(deadline_anchor)))
+vcheck("deadline_anchor non-missing iff deadline_days non-missing",
+       nrow(anchor_iff) == 0,
+       if (nrow(anchor_iff)) paste("violations:",
+         paste(anchor_iff$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+anchor_vocab <- inst %>%
+  filter(!is.na(deadline_anchor),
+         !deadline_anchor %in% c("sign", "adopt", "other"))
+vcheck("deadline_anchor vocabulary is {sign, adopt, other}",
+       nrow(anchor_vocab) == 0,
+       if (nrow(anchor_vocab)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", anchor_vocab$instrument_id,
+                       anchor_vocab$deadline_anchor), collapse = ", ")) else "",
+       hard = TRUE)
+days_bad <- inst %>% filter(!is.na(deadline_days), deadline_days < 1)
+vcheck("deadline_days >= 1 where present",
+       nrow(days_bad) == 0,
+       if (nrow(days_bad)) paste("violations:",
+         paste(sprintf("%s (%d)", days_bad$instrument_id, days_bad$deadline_days),
+               collapse = ", "))
+       else sprintf("%d periods recorded", sum(!is.na(inst$deadline_days))),
        hard = TRUE)
 vcheck("deadline_type coverage (blank = not yet coded, distinct from 'none')",
        all(!is.na(inst$deadline_type)),
@@ -307,9 +373,21 @@ review <- bind_rows(
            member = NA_character_,
            detail = paste0("unrecognized value '", bad_vocab$deadline_type, "'")),
   if (nrow(iff_viol) > 0)
-    tibble(item = "d_deadline/deadline_type iff rule",
+    tibble(item = "deadline_days/deadline_type iff rule",
            instrument_id = iff_viol$instrument_id, member = NA_character_,
-           detail = "date and type inconsistent"),
+           detail = "period and type inconsistent"),
+  if (nrow(anchor_iff) > 0)
+    tibble(item = "deadline_anchor/deadline_days iff rule",
+           instrument_id = anchor_iff$instrument_id, member = NA_character_,
+           detail = "anchor and period must be filled together"),
+  if (nrow(anchor_vocab) > 0)
+    tibble(item = "deadline_anchor vocabulary",
+           instrument_id = anchor_vocab$instrument_id, member = NA_character_,
+           detail = paste0("unrecognized value '", anchor_vocab$deadline_anchor, "'")),
+  if (nrow(anchor_other) > 0)
+    tibble(item = "R9 addendum 2: deadline_anchor = 'other'",
+           instrument_id = anchor_other$instrument_id, member = NA_character_,
+           detail = "d_deadline awaits manual derivation from the notes cell"),
   if (nrow(k_stray_inst) > 0)
     tibble(item = "R7: k_required on non-subset instrument (ignored)",
            instrument_id = k_stray_inst$instrument_id, member = NA_character_,

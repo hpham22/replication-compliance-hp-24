@@ -13,16 +13,19 @@ All analysis in R. Run scripts in order from the repository root:
 | `01_descriptives.R` | KM curves by activation rule; duration table rule×policy area; rat_type selection model; accession footnote | `output/figures/fig_km_rat_type.pdf`, `output/tables/tab_*` |
 | `02_cox_main.R` | Models 1–4 (+frailty variant): preferences, rules, preferences×rules (H2), full controls; cluster-robust SEs by instrument; PH tests with ln(t) handling | `output/tables/tab_cox_main.*`, `tab_cox_zph.txt` |
 | `03_discretion.R` | H3 delms models on the delegation-coded subsample | `output/tables/tab_cox_discretion.*` |
-| `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addendum, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them | `output/tables/tab_robustness*.txt`, `output/robustness_notes.txt` |
+| `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addenda, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them | `output/tables/tab_robustness*.txt`, `output/robustness_notes.txt` |
+| `05_exploratory.R` | Deadline-as-pivotality-patch test (R9 addendum 2): within rat_type 1, hard-deadline vs no-deadline hazards; exploratory only; activates after 00c merges `deadline_type` | `output/tables/tab_exploratory_deadline_rt1.txt`, `output/figures/fig_km_deadline_rt1.pdf` |
 
 `_helpers.R` holds shared table/figure conventions (stargazer/modelsummary
 unavailable in the build environment; hazard-ratio tables are formatted there).
 
 **Blocked on HP inputs** (see the BLOCKED section of `output/repair_log.txt`):
 fill and return `data/hp_time_inputs_template.xlsx` — instrument names
-(from HP's 2022–23-vintage records), signature-date exceptions, deadlines
-with their `deadline_type` coding (`hard` / `presumptive` / `none`, per the
-R9 addendum in `docs/R9_addendum_deadline_type.md`), EIF-lag clauses,
+(from HP's 2022–23-vintage records), signature-date exceptions, deadline
+periods as `deadline_days` + `deadline_anchor` (`sign`/`adopt`/`other`) with
+their `deadline_type` coding (`hard` / `presumptive` / `none`); the deadline
+DATE is derived in code per addendum 2 (`docs/R9_addendum_deadline_type.md`,
+`docs/R9_addendum2_deadline_columns.md`), EIF-lag clauses,
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`

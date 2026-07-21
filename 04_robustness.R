@@ -106,11 +106,18 @@ writeLines(if (nrow(presum) > 0) c(
 # spec of the draft's Table 1 is finalized against the draft when the filled
 # template returns; this block activates only when hard deadlines exist.
 if (!is.null(m_dl) && dl_supplied && n_hard_inst > 0) {
+  # hard instruments with deadline_anchor = 'other' have no derived
+  # d_deadline yet (manual review pending) -> excluded from the anchored
+  # view, counted in the note
+  n_pending <- n_distinct(dl_sub$instrument_id[is.na(dl_sub$dur_deadline)])
   dd <- dl_sub %>%
+    filter(!is.na(dur_deadline)) %>%
     group_by(instrument_id, member) %>% slice(n()) %>% ungroup() %>%
     mutate(ratified = event, on_time = as.integer(ratified == 1 & dur_deadline <= 0))
   late <- dd %>% filter(dur_deadline > 0)
   out <- c("Deadline-anchored view of the hard-deadline subset (R9 addendum)",
+           if (n_pending > 0)
+             sprintf("(%d hard instrument(s) with deadline_anchor = 'other' excluded pending manual d_deadline derivation)", n_pending),
            sprintf("Dyads: %d; ratified: %d; ratified on/before deadline: %d (%.0f%% of ratified).",
                    nrow(dd), sum(dd$ratified), sum(dd$on_time),
                    100 * sum(dd$on_time) / max(1, sum(dd$ratified))),

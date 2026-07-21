@@ -1,0 +1,3 @@
+Exploratory: deadline-as-pivotality-patch test (R9 addendum 2) -- NOT YET ACTIVE
+deadline_type not yet supplied by HP (template pending).
+The check activates automatically after 00c merges the filled template.
