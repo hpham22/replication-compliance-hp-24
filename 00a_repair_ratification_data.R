@@ -551,6 +551,10 @@ inst_sheet <- d %>%
     n_signatories     = NA_integer_,   # addendum 6: signature-block count
     signatory_defined = NA_integer_,   # addendum 6: 1 = EIF clause defines the
                                        # activating set by signature
+    external_pivots   = NA_integer_,   # addendum 7: 1 = activating pool includes
+                                       # non-ASEAN states; explicit 0/1 required
+    n_external        = NA_integer_,   # addendum 7: count of non-ASEAN states
+                                       # in the pool; iff external_pivots = 1
     rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
     eif_review_flag   = as.integer(instrument_id %in% survivors$instrument_id),
     eif_verify_flag   = NA_integer_,   # addendum 4: 1 = checked (HP output)
@@ -563,6 +567,46 @@ inst_sheet <- d %>%
                                           NA_character_, ""),
     notes             = NA_character_) %>%
   arrange(as.numeric(instrument_id))
+# R9 addendum 7 known cases, prefilled for HP confirmation. The addendum cites
+# these as 14.1/14.2/14.3; that ID vintage does not exist in either file -- the
+# described TAC protocols (adopted 1987-12-15 / 1998-07-25 / 2010-07-23) are
+# 12.1/12.2/12.3 here. HP confirms the mapping via the notes cells.
+tac_note <- "addendum 7 known case (cited as 14.%d in the addendum; ID vintage differs -- confirm mapping): %s"
+inst_sheet <- inst_sheet %>%
+  mutate(
+    external_pivots = case_when(instrument_id == "12.1" ~ 0L,
+                                instrument_id %in% c("12.2", "12.3") ~ 1L,
+                                TRUE ~ external_pivots),
+    n_external = case_when(instrument_id == "12.2" ~ 1L, TRUE ~ n_external),
+    signatory_defined = case_when(instrument_id %in% c("12.1", "12.2", "12.3") ~ 1L,
+                                  TRUE ~ signatory_defined),
+    n_signatories = case_when(instrument_id == "12.1" ~ 6L,
+                              instrument_id == "12.2" ~ 11L,
+                              TRUE ~ n_signatories),
+    notes = case_when(
+      instrument_id == "12.1" ~ sprintf(tac_note, 1L, "pool = 6, all ASEAN; external_pivots = 0"),
+      instrument_id == "12.2" ~ sprintf(tac_note, 2L, "pool = 11 (10 + PNG); n_external = 1"),
+      instrument_id == "12.3" ~ sprintf(tac_note, 3L, "pool ~ 27-28; n_signatories and n_external PENDING verification from the signature block; note the Canada/Turkey same-day-accession edge case -- resolve from the block and record the decision in eif_note"),
+      TRUE ~ notes))
+logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; ID vintage differs -- mapping flagged for HP confirmation).")
+
+# immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
+# immediately'): pool = the 6 members at adoption; later TAC accedents join
+# the treaty as amended and never deposit for the protocol, so their dyads
+# are phantom entries
+ph121 <- d %>%
+  filter(instrument_id == "12.1", accession == 1) %>%
+  select(member, status, d_rat, flag_r1)
+logit(sprintf("R9 addendum 7 (immediate 12.1 check): %d accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): %s.",
+              nrow(ph121),
+              paste(sprintf("%s%s", ph121$member,
+                            ifelse(ph121$flag_r1 == 1 | !is.na(ph121$d_rat),
+                                   " [carries a ratification record -- DATA ERROR]",
+                                   "")), collapse = ", ")))
+check("addendum 7: 12.1 phantom entries surfaced for review",
+      nrow(ph121) > 0, sprintf("%d dyads, of which %d with ratification records",
+                               nrow(ph121),
+                               sum(ph121$flag_r1 == 1 | !is.na(ph121$d_rat))))
 dyad_sheet <- d %>%
   filter(flag_r1 == 1 | flag_r5 == 1 | (flag_cutoff_filler == 1 & status == 1)) %>%
   transmute(instrument_id, member, rat_type,
@@ -582,7 +626,8 @@ readme_sheet <- tibble(field = c(
   "instrument_name",
   "d_sign_if_different", "deadline_days", "deadline_anchor", "deadline_type",
   "eif_lag_clause_days", "k_required",
-  "n_signatories / signatory_defined", "rat_type_corrected",
+  "n_signatories / signatory_defined",
+  "external_pivots / n_external", "rat_type_corrected",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -601,6 +646,7 @@ readme_sheet <- tibble(field = c(
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other). Enter 0 where the clause specifies no lag between the final deposit and EIF (e.g. hard-deadline unanimous instruments).",
     "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}. Leave blank for every other rat_type incl. 4.",
     "R9 addendum 6. n_signatories = count of states in the signature block of the instrument text; fill for all in-sample instruments where feasible, MANDATORY where the EIF clause defines the activating set by signature ('all signatory governments/States', 'the signatory States that have deposited...') rather than by membership -- mark those with signatory_defined = 1 (0/blank = membership-defined). Classification rule for signatory-unanimous clauses: rat_type 1 iff n_signatories = members_at_adoption, rat_type 3 otherwise (unanimity within the participating club) -- recode via rat_type_corrected; the validator suggests these. Subset thresholds stay rat_type 2 regardless; k_share is then computed against n_signatories where signatory_defined = 1.",
+    "R9 addendum 7. external_pivots: 1 where the activating pool defined by the EIF clause includes states OUTSIDE the dyad universe (non-ASEAN parties, e.g. protocols activating on the last instrument of ratification of the High Contracting Parties where the HCP roster exceeds ASEAN membership); enter an EXPLICIT 0 for every other in-sample instrument (blank = not yet coded, per the blank-vs-zero convention). n_external: count of non-ASEAN states in the pool, filled iff external_pivots = 1. Known TAC-protocol cases prefilled on 12.1/12.2/12.3 (the addendum cites them as 14.1-14.3 under a different ID vintage -- confirm the mapping); for 12.3 the pool count awaits your reading of the signature block (Canada/Turkey same-day accession -- record the decision in eif_note). External instruments are exempt from the EIF-lag cross-checks (the activating deposit may be a non-ASEAN state generating no dyad); the ASEAN-side gap is reported informationally.",
     "R9 addendum 5: recode the instrument's activation rule here where the clause pass shows the stored rat_type is wrong -- notably rat_type 4 = individual activation (EIF for each state upon deposit of its own instrument; no collective trigger). For rat_type 4: k_required blank; eif_lag_clause_days = 0; eif_note convention on the eif_class_master sheet: 'individual EIF; d_eif = first deposit date'.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",

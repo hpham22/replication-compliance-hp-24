@@ -33,6 +33,12 @@
 #                             becomes the signatory list (activating deposit =
 #                             n_signatories-th); k_share denominator switches
 #                             to n_signatories where signatory-defined
+#   external_pivots/n_external -> addendum 7: pool includes non-ASEAN states;
+#                             activating_set_n = full pool, asean_share
+#                             derived; exempt from EIF-lag cross-checks
+#                             (ASEAN-side gap reported informationally);
+#                             phantom accession dyads on pool-defined
+#                             instruments -> review
 #   rat_type_corrected     -> addendum 5: activation-rule recodes (rat_type 4
 #                             = individual activation); original in rat_type_orig
 #   eif_verify_flag/d_eif_verified -> addendum 4 verified pair: legacy d_eif
@@ -118,7 +124,8 @@ if (has_eif_sheet)
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "deadline_days", "deadline_anchor", "deadline_type",
                 "eif_lag_clause_days", "k_required", "n_signatories",
-                "signatory_defined", "rat_type_corrected",
+                "signatory_defined", "external_pivots", "n_external",
+                "rat_type_corrected",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
@@ -132,6 +139,7 @@ n_in <- c(name = sum(filled(ti$instrument_name)),
           eiflag = sum(filled(ti$eif_lag_clause_days)),
           k = sum(filled(ti$k_required)),
           n_sig = sum(filled(ti$n_signatories)),
+          ext = sum(filled(ti$external_pivots)),
           eifver = sum(filled(ti$eif_verify_flag)),
           rt_corr = sum(filled(ti$rat_type_corrected)),
           adoptc = sum(filled(ti$d_adopt_confirmed)),
@@ -158,6 +166,8 @@ ti2 <- ti %>%
             hp_k          = suppressWarnings(as.integer(k_required)),
             hp_n_sig      = suppressWarnings(as.integer(n_signatories)),
             hp_sig_def    = suppressWarnings(as.integer(signatory_defined)),
+            hp_ext        = suppressWarnings(as.integer(external_pivots)),
+            hp_n_ext      = suppressWarnings(as.integer(n_external)),
             hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
             hp_eif_vflag  = suppressWarnings(as.integer(eif_verify_flag)),
             hp_d_eif_ver  = as_date_flex(d_eif_verified),
@@ -206,16 +216,32 @@ d <- d %>%
     # no threshold. A k typed on any other row is ignored and sent to review.
     k_stray = as.integer(!is.na(hp_k) & rat_type != 2),
     k_required = if_else(rat_type == 2, hp_k, NA_integer_),
-    # addendum 6: signatory denominator
+    # addendum 6: signatory denominator; addendum 7: external pool
     n_signatories = hp_n_sig,
     signatory_defined = coalesce(hp_sig_def, 0L),
-    activating_set_n = if_else(signatory_defined == 1 & !is.na(n_signatories),
-                               n_signatories, members_at_adoption),
+    external_pivots = hp_ext,       # no default: blank = not yet coded
+    n_external = hp_n_ext,
+    activating_set_n = as.numeric(case_when(
+      # external pools: full size needs the signature-block count (which
+      # includes externals) or members + n_external; while pending -> NA,
+      # never a silently understated members-only count
+      external_pivots %in% 1 & signatory_defined == 1 ~
+        as.numeric(n_signatories),
+      external_pivots %in% 1 & !is.na(n_external) ~
+        as.numeric(members_at_adoption + n_external),
+      external_pivots %in% 1 ~ NA_real_,
+      signatory_defined == 1 & !is.na(n_signatories) ~ as.numeric(n_signatories),
+      TRUE ~ as.numeric(members_at_adoption))),
+    asean_share = case_when(
+      external_pivots %in% 1 & !is.na(activating_set_n) & !is.na(n_external) ~
+        (activating_set_n - n_external) / activating_set_n,
+      external_pivots %in% 1 ~ NA_real_,
+      TRUE ~ 1),
     k_share = k_required / activating_set_n
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
-         -hp_k, -hp_n_sig, -hp_sig_def, -hp_rt_corr, -hp_eif_vflag,
-         -hp_d_eif_ver, -hp_d_adopt)
+         -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
+         -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
                 n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
@@ -454,7 +480,8 @@ if (nrow(presum) > 0) {
   logit("R9 addendum: no presumptive-deadline instruments inside the ratification sample.")
 }
 lag_chk <- inst %>%
-  filter(!is.na(eif_lag_clause), !is.na(eif_lag_obs)) %>%
+  filter(!external_pivots %in% 1,   # addendum 7 exemption
+         !is.na(eif_lag_clause), !is.na(eif_lag_obs)) %>%
   mutate(dev = abs(eif_lag_obs - eif_lag_clause)) %>%
   filter(dev > EIF_TOL)
 vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
@@ -466,6 +493,7 @@ vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
 # R9 addendum 3A validations
 eifstate_viol <- d %>%
   filter(rat_type == 1, accession == 0, signatory_defined != 1,
+         !external_pivots %in% 1,   # addendum 7 exemption
          !is.na(d_eif_state), d_eif_state != d_eif) %>%
   distinct(instrument_id)
 vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review)",
@@ -474,7 +502,7 @@ vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-de
 # +/- 7 days recording tolerance -> k must fall between the strict and loose
 # boundary counts
 k_at_eif <- d %>%
-  filter(rat_type == 2, accession == 0) %>%
+  filter(rat_type == 2, accession == 0, !external_pivots %in% 1) %>%
   group_by(instrument_id) %>%
   summarise(k = first(k_required), lag = first(eif_lag_clause),
             boundary = first(d_eif) - first(coalesce(eif_lag_clause, NA_integer_)),
@@ -525,8 +553,9 @@ vcheck("addendum 6: n_signatories present for every signatory-defined instrument
                sum(!is.na(inst$n_signatories[inst$signatory_defined == 1])),
                sum(inst$signatory_defined == 1)))
 sig_gt_m <- inst %>%
-  filter(!is.na(n_signatories), n_signatories > members_at_adoption)
-vcheck("addendum 6: n_signatories <= members_at_adoption (violations -> review)",
+  filter(!is.na(n_signatories),
+         n_signatories - coalesce(n_external, 0L) > members_at_adoption)
+vcheck("addendum 6 (as amended by 7): ASEAN-side signatories (n_signatories - n_external) <= members_at_adoption (violations -> review)",
        TRUE, sprintf("%d violation(s)", nrow(sig_gt_m)))
 # classification-rule suggestions (recodes flow through rat_type_corrected;
 # never auto-fixed)
@@ -545,6 +574,7 @@ vcheck("addendum 6: signatory-unanimous classification (rat_type 1 iff n_signato
 # count, so dyads are named via their deposit timing)
 sig_count_viol <- d %>%
   filter(rat_type == 1, signatory_defined == 1, accession == 0,
+         !external_pivots %in% 1,   # addendum 7 exemption
          !is.na(n_signatories)) %>%
   group_by(instrument_id) %>%
   summarise(ns = first(n_signatories),
@@ -564,6 +594,65 @@ if (any(inst$signatory_defined == 1 & inst$rat_type == 3 &
           !is.na(inst$n_signatories) &
           inst$n_signatories < inst$members_at_adoption))
   logit("addendum 6: rat_type 3 signatory-defined instruments with n_signatories < members_at_adoption -- non-signatory dyads carry the existing non-participant handling (censored, never at risk of ratifying).")
+# --- R9 addendum 7: externally-pivotal instruments --------------------------
+ext_bad_flag <- inst %>%
+  filter(!is.na(external_pivots), !external_pivots %in% c(0, 1))
+vcheck("addendum 7: external_pivots in {0, 1}",
+       nrow(ext_bad_flag) == 0,
+       if (nrow(ext_bad_flag)) paste("violations:",
+         paste(ext_bad_flag$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+# iff split by direction: a count on a non-external instrument is an
+# inconsistency (hard); a missing count on an external instrument is pending
+# collection (OUTSTANDING) -- e.g. 12.3, whose pool count the addendum itself
+# marks as pending signature-block verification
+ext_iff_hard <- inst %>%
+  filter(!is.na(n_external), !external_pivots %in% 1)
+vcheck("addendum 7: n_external only where external_pivots = 1",
+       nrow(ext_iff_hard) == 0,
+       if (nrow(ext_iff_hard)) paste("violations:",
+         paste(ext_iff_hard$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 7: n_external present for every external_pivots = 1 instrument",
+       all(!is.na(inst$n_external[inst$external_pivots %in% 1])),
+       sprintf("%d of %d filled",
+               sum(!is.na(inst$n_external[inst$external_pivots %in% 1])),
+               sum(inst$external_pivots %in% 1)))
+ext_n_bad <- inst %>% filter(!is.na(n_external), n_external < 1)
+vcheck("addendum 7: n_external >= 1 where present",
+       nrow(ext_n_bad) == 0,
+       if (nrow(ext_n_bad)) paste("violations:",
+         paste(ext_n_bad$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 7: external_pivots explicitly coded (0/1) for every in-sample instrument",
+       all(!is.na(inst$external_pivots)),
+       sprintf("%d of %d coded", sum(!is.na(inst$external_pivots)), nrow(inst)))
+# informational ASEAN-side gap (exempt instruments): the activating deposit
+# may belong to a non-ASEAN state, so this is reported, never flagged
+ext_gap <- d %>%
+  filter(external_pivots %in% 1, accession == 0, !is.na(d_eif)) %>%
+  group_by(instrument_id) %>%
+  summarise(last_asean = suppressWarnings(max(d_rat, na.rm = TRUE)),
+            gap_days = as.numeric(first(d_eif) - last_asean), .groups = "drop") %>%
+  filter(is.finite(gap_days))
+for (i in seq_len(nrow(ext_gap)))
+  logit(sprintf("addendum 7 (informational): instrument %s ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = %+d days (activating deposit may be a non-ASEAN state; not a discrepancy).",
+                ext_gap$instrument_id[i], ext_gap$gap_days[i]))
+# phantom-entry check on pool-defined instruments: accession dyads exceed the
+# pool slots available to future ASEAN members (asean_pool - members_at_adoption)
+phantom <- d %>%
+  filter(signatory_defined == 1 | external_pivots %in% 1, accession == 1) %>%
+  group_by(instrument_id) %>%
+  mutate(asean_pool = first(activating_set_n) - coalesce(first(n_external), 0L),
+         slots = pmax(0L, asean_pool - first(members_at_adoption)),
+         n_acc = n()) %>%
+  ungroup() %>%
+  filter(n_acc > slots) %>%
+  select(instrument_id, member, status, d_rat, flag_r1, slots, n_acc)
+vcheck("addendum 7: no phantom dyads on pool-defined instruments (violations -> review)",
+       TRUE, sprintf("%d phantom dyad(s), of which %d carry ratification records",
+                     nrow(phantom),
+                     sum(phantom$flag_r1 == 1 | !is.na(phantom$d_rat))))
 # R9 addendum 4: eif_lag_clause non-missing iff eif_class is a deposit_*
 # class. Filled-on-non-deposit is a hard inconsistency; missing-on-deposit
 # is completeness (OUTSTANDING).
@@ -736,6 +825,14 @@ review <- bind_rows(
            instrument_id = sig_count_viol$instrument_id, member = NA_character_,
            detail = sprintf("%d deposits at/before d_eif (+7d) vs n_signatories = %d",
                             sig_count_viol$n_at_eif, sig_count_viol$ns)),
+  if (nrow(sig_gt_m) == 0 && FALSE) NULL,   # placeholder keeps bind_rows shape stable
+  if (nrow(phantom) > 0)
+    tibble(item = "addendum 7: phantom dyad on pool-defined instrument",
+           instrument_id = phantom$instrument_id, member = phantom$member,
+           detail = sprintf("member outside the pool at signature (%d accession dyads vs %d future-member slots)%s",
+                            phantom$n_acc, phantom$slots,
+                            ifelse(phantom$flag_r1 == 1 | !is.na(phantom$d_rat),
+                                   "; CARRIES A RATIFICATION RECORD -- data error", ""))),
   if (nrow(sig_posteif_dyads) > 0)
     tibble(item = "addendum 6: post-EIF deposit on signatory-defined instrument (candidate accession or data error)",
            instrument_id = sig_posteif_dyads$instrument_id,

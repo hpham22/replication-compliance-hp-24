@@ -161,6 +161,16 @@ if (k_avail) {
                data = panel_k, cluster = instrument_id)
 }
 
+# (ix) R9 addendum 7: exclude externally-pivotal instruments -- the
+# mutual-pivotality environment the theory models is diluted by actors
+# outside the dyad universe; H2 stability to their exclusion.
+ext_avail <- "external_pivots" %in% names(panel) &&
+  any(panel$external_pivots %in% 1)
+m_ext <- NULL
+if (ext_avail)
+  m_ext <- coxph(fS(f3), data = panel %>% filter(!external_pivots %in% 1),
+                 cluster = instrument_id)
+
 # (viii) R9 addendum 5 specs -- activate once any rat_type 4 instrument is
 # coded: (a) pool rat_type 3 and 4 (both non-interdependent baselines) and
 # check H2 stability; (b) retain accession dyads for rat_type 4 instruments
@@ -210,6 +220,7 @@ labels <- c("baseline", "incl. accession", "time-varying")
 if (!is.null(m_dl))   { models <- c(models, list(m_dl));   labels <- c(labels, "deadline subset") }
 if (!is.null(m_k))    { models <- c(models, list(m_k));    labels <- c(labels, "k share") }
 if (!is.null(m_sign)) { models <- c(models, list(m_sign)); labels <- c(labels, "sign-anchored") }
+if (!is.null(m_ext))  { models <- c(models, list(m_ext));  labels <- c(labels, "excl. external") }
 if (!is.null(m_pool)) { models <- c(models, list(m_pool)); labels <- c(labels, "pool rt3+4") }
 if (!is.null(m_acc4)) { models <- c(models, list(m_acc4)); labels <- c(labels, "acc. kept rt4") }
 write_hr_table(
@@ -223,6 +234,7 @@ write_hr_table(
     dl_notes,
     if (k_avail) "'k share' recasts the rules as a continuous activation threshold (participating-only instruments excluded; unanimity = 1).",
     if (sign_avail) "'sign-anchored' re-anchors durations at the signature date (dyad-level; differs from adoption only for HP-recorded exceptions).",
+    if (ext_avail) "'excl. external' drops externally-pivotal instruments (addendum 7): the activating pool includes non-ASEAN states, diluting the mutual-pivotality environment the theory models.",
     if (has_rt4) "'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).",
     if (has_rt4) "'acc. kept rt4' retains accession dyads for rat_type 4 instruments only (behaviorally identical to ratifications; nobody pivotal).",
     "Discrete-time cloglog cross-check reported in output/robustness_notes.txt."),

@@ -1,4 +1,5 @@
 Scope table (R9 addendum 3B) -- 245 master instruments by eif_class
+External pivots (addendum 7, in-sample): 2 externally-pivotal / 1 internal / 117 not yet coded.
 Classification source: provisional (in-sample rat_type prefill; out-of-sample awaiting HP).
 Deposit_* classes are the ratification-mandating instruments (the estimation sample);
 the remaining classes are the scope-statement exclusions for the manuscript footnote.

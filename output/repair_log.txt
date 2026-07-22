@@ -120,6 +120,9 @@ R8: 11 parent-child instrument families with fractional IDs listed for HP confir
 R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_days/deadline_anchor/deadline_type + eif_lag_clause await HP; d_deadline derived from them in 00c per addendum 2; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.
 [PASS] R9: dur_adopt defined for all non-flag_r5 dyads
 [PASS] R9: no negative dur_adopt outside flag_r5
+R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; ID vintage differs -- mapping flagged for HP confirmation).
+R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
+[PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
 R9 addendum 3B: eif_class sheet covers 245 master instruments (120 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
 R9: HP template written to data/hp_time_inputs_template.xlsx (120 instruments; 65 anomalous dyads).
 [PASS] R9: template emitted with instrument + anomalous-dyad sheets

@@ -1,8 +1,7 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, n_sig=0, eifver=0, rt_corr=0, adoptc=0, ratver=0, eif_class_hp=0
-Template is still blank -- nothing to merge; the checks below report the outstanding items.
+Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, n_sig=2, ext=3, eifver=0, rt_corr=0, adoptc=0, ratver=0, eif_class_hp=0
 [PASS] rat_type_corrected values in {1,2,3,4} (addendum 5)
 [PASS] d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)
 EIF verification coverage (addendum 4): 0 checked-changed / 0 checked-confirmed / 120 unchecked.
@@ -23,16 +22,25 @@ Ratification verification coverage (addendum 4, anomalous dyads): 0 checked-chan
 [OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 0 of 120 coded
 R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
-[PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 36 instrument(s) violate
+[PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 35 instrument(s) violate
 [PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 0 comparable; 0 violation(s) -> review list
 [PASS] addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics) -- 0 rat_type 4 instrument(s)
 [PASS] addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review) -- 0 instrument(s) violate
 [PASS] addendum 6: signatory_defined in {0, 1}
 [PASS] addendum 6: n_signatories >= 1 where present
-[PASS] addendum 6: n_signatories present for every signatory-defined instrument (mandatory) -- 0 of 0 filled
-[PASS] addendum 6: n_signatories <= members_at_adoption (violations -> review) -- 0 violation(s)
+[OUTSTANDING] addendum 6: n_signatories present for every signatory-defined instrument (mandatory) -- 2 of 3 filled
+[PASS] addendum 6 (as amended by 7): ASEAN-side signatories (n_signatories - n_external) <= members_at_adoption (violations -> review) -- 1 violation(s)
 [PASS] addendum 6: signatory-unanimous classification (rat_type 1 iff n_signatories = members_at_adoption; suggestions -> review) -- 0 rt1->rt3 and 0 rt3->rt1 candidate recode(s)
-[PASS] addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signatory-defined rat_type 1 (violations -> review) -- 0 comparable violation(s)
+[PASS] addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signatory-defined rat_type 1 (violations -> review) -- 1 comparable violation(s)
+addendum 6: 1 post-EIF deposit dyad(s) on signatory-defined instruments -- candidate accession cases or data errors -> review list.
+[PASS] addendum 7: external_pivots in {0, 1}
+[PASS] addendum 7: n_external only where external_pivots = 1
+[OUTSTANDING] addendum 7: n_external present for every external_pivots = 1 instrument -- 1 of 2 filled
+[PASS] addendum 7: n_external >= 1 where present
+[OUTSTANDING] addendum 7: external_pivots explicitly coded (0/1) for every in-sample instrument -- 3 of 120 coded
+addendum 7 (informational): instrument 12.2 ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = +287 days (activating deposit may be a non-ASEAN state; not a discrepancy).
+addendum 7 (informational): instrument 12.3 ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = +192 days (activating deposit may be a non-ASEAN state; not a discrepancy).
+[PASS] addendum 7: no phantom dyads on pool-defined instruments (violations -> review) -- 4 phantom dyad(s), of which 1 carry ratification records
 [PASS] addendum 4: eif_lag_clause only on deposit_* instruments
 [OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 0 of 120 filled
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
@@ -44,6 +52,7 @@ R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 0 mismatch(es)
 [PASS] R9-3B: no deposit_* class outside the ratification sample (candidate omissions -> review) -- 0 candidate omission(s)
 R9-3B: only the in-sample prefill is present (no out-of-sample classifications yet) -- eif_class not merged; awaiting HP.
-Review list persisted to output/hp_review_list.csv (38 items).
+Review list persisted to output/hp_review_list.csv (44 items).
 
-Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).
+Saved data/ratification_final.rds (.csv) -- 1200 rows x 91 cols.
+Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).

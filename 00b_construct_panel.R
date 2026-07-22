@@ -154,7 +154,9 @@ panel <- dyads %>%
          any_of(c("d_deadline", "deadline_days", "deadline_anchor",
                   "deadline_type", "has_deadline", "hard_deadline",
                   "dur_deadline", "instrument_name",
-                  "flag_sign_diff", "dur_sign", "hp_rat_fix")),
+                  "flag_sign_diff", "dur_sign", "hp_rat_fix",
+                  "n_signatories", "signatory_defined", "external_pivots",
+                  "n_external", "activating_set_n", "asean_share")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year)) %>%

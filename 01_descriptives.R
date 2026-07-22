@@ -192,8 +192,15 @@ by_cap <- ec %>%
   count(eif_class, main_policy_area) %>%
   tidyr::pivot_wider(names_from = main_policy_area, values_from = n,
                      values_fill = 0, names_sort = TRUE)
+# addendum 7: external_pivots count line from the instruments sheet
+ti_ext <- readxl::read_excel(tpl, sheet = "instruments")
+ext_line <- sprintf(
+  "External pivots (addendum 7, in-sample): %d externally-pivotal / %d internal / %d not yet coded.",
+  sum(ti_ext$external_pivots %in% 1), sum(ti_ext$external_pivots %in% 0),
+  sum(is.na(ti_ext$external_pivots)))
 writeLines(c(
   sprintf("Scope table (R9 addendum 3B) -- %d master instruments by eif_class", nrow(ec)),
+  ext_line,
   sprintf("Classification source: %s.", scope_src),
   "Deposit_* classes are the ratification-mandating instruments (the estimation sample);",
   "the remaining classes are the scope-statement exclusions for the manuscript footnote.",
