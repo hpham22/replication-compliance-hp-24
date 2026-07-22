@@ -27,6 +27,12 @@
 #                             deadline-subset robustness uses hard only
 #   eif_lag_clause_days    -> eif_lag_clause; cross-checked vs eif_lag_obs
 #   k_required             -> k_required (rat_type 2); k_share recomputed
+#   n_signatories/signatory_defined -> addendum 6: signature-block count and
+#                             signature-defined-activating-set marker; the
+#                             pivotal set for eif_lag_obs and the EIF checks
+#                             becomes the signatory list (activating deposit =
+#                             n_signatories-th); k_share denominator switches
+#                             to n_signatories where signatory-defined
 #   rat_type_corrected     -> addendum 5: activation-rule recodes (rat_type 4
 #                             = individual activation); original in rat_type_orig
 #   eif_verify_flag/d_eif_verified -> addendum 4 verified pair: legacy d_eif
@@ -111,7 +117,8 @@ if (has_eif_sheet)
                               trimws(eif_note), NA_character_))
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "deadline_days", "deadline_anchor", "deadline_type",
-                "eif_lag_clause_days", "k_required", "rat_type_corrected",
+                "eif_lag_clause_days", "k_required", "n_signatories",
+                "signatory_defined", "rat_type_corrected",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
@@ -124,6 +131,7 @@ n_in <- c(name = sum(filled(ti$instrument_name)),
           dl_type = sum(filled(ti$deadline_type)),
           eiflag = sum(filled(ti$eif_lag_clause_days)),
           k = sum(filled(ti$k_required)),
+          n_sig = sum(filled(ti$n_signatories)),
           eifver = sum(filled(ti$eif_verify_flag)),
           rt_corr = sum(filled(ti$rat_type_corrected)),
           adoptc = sum(filled(ti$d_adopt_confirmed)),
@@ -148,6 +156,8 @@ ti2 <- ti %>%
                                     tolower(trimws(deadline_type)), NA_character_),
             hp_eif_lag    = suppressWarnings(as.integer(eif_lag_clause_days)),
             hp_k          = suppressWarnings(as.integer(k_required)),
+            hp_n_sig      = suppressWarnings(as.integer(n_signatories)),
+            hp_sig_def    = suppressWarnings(as.integer(signatory_defined)),
             hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
             hp_eif_vflag  = suppressWarnings(as.integer(eif_verify_flag)),
             hp_d_eif_ver  = as_date_flex(d_eif_verified),
@@ -196,10 +206,16 @@ d <- d %>%
     # no threshold. A k typed on any other row is ignored and sent to review.
     k_stray = as.integer(!is.na(hp_k) & rat_type != 2),
     k_required = if_else(rat_type == 2, hp_k, NA_integer_),
-    k_share = k_required / members_at_adoption
+    # addendum 6: signatory denominator
+    n_signatories = hp_n_sig,
+    signatory_defined = coalesce(hp_sig_def, 0L),
+    activating_set_n = if_else(signatory_defined == 1 & !is.na(n_signatories),
+                               n_signatories, members_at_adoption),
+    k_share = k_required / activating_set_n
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
-         -hp_k, -hp_rt_corr, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
+         -hp_k, -hp_n_sig, -hp_sig_def, -hp_rt_corr, -hp_eif_vflag,
+         -hp_d_eif_ver, -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
                 n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
@@ -340,8 +356,15 @@ eif_obs <- d %>%
   summarise(
     eif_lag_obs = {
       rt <- first(rat_type); k <- first(k_required)
+      sig <- first(signatory_defined) == 1
+      ns <- first(n_signatories)
       dep <- sort(d_rat[!is.na(d_rat)])
-      if (rt == 1 && length(dep) == n()) as.numeric(first(d_eif) - max(dep))
+      # addendum 6: for signatory-defined clauses the activating set is the
+      # signatory list; the activating deposit is the n_signatories-th
+      if (rt == 1 && sig && !is.na(ns) && length(dep) >= ns)
+        as.numeric(first(d_eif) - dep[ns])
+      else if (rt == 1 && !sig && length(dep) == n())
+        as.numeric(first(d_eif) - max(dep))
       else if (rt == 2 && !is.na(k) && length(dep) >= k)
         as.numeric(first(d_eif) - dep[k])
       else NA_real_
@@ -442,10 +465,10 @@ vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
                     sum(!is.na(inst$eif_lag_clause) & !is.na(inst$eif_lag_obs))))
 # R9 addendum 3A validations
 eifstate_viol <- d %>%
-  filter(rat_type == 1, accession == 0, !is.na(d_eif_state),
-         d_eif_state != d_eif) %>%
+  filter(rat_type == 1, accession == 0, signatory_defined != 1,
+         !is.na(d_eif_state), d_eif_state != d_eif) %>%
   distinct(instrument_id)
-vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review)",
+vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(eifstate_viol)))
 # rat_type 2: exactly k_required deposits at/before d_eif - eif_lag_clause,
 # +/- 7 days recording tolerance -> k must fall between the strict and loose
@@ -482,6 +505,65 @@ rt4_state_viol <- d %>%
   distinct(instrument_id)
 vcheck("addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(rt4_state_viol)))
+# --- R9 addendum 6: signatory-denominator validations -----------------------
+sig_bad_flag <- inst %>%
+  filter(!is.na(signatory_defined), !signatory_defined %in% c(0, 1))
+vcheck("addendum 6: signatory_defined in {0, 1}",
+       nrow(sig_bad_flag) == 0,
+       if (nrow(sig_bad_flag)) paste("violations:",
+         paste(sig_bad_flag$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+sig_ns_bad <- inst %>% filter(!is.na(n_signatories), n_signatories < 1)
+vcheck("addendum 6: n_signatories >= 1 where present",
+       nrow(sig_ns_bad) == 0,
+       if (nrow(sig_ns_bad)) paste("violations:",
+         paste(sig_ns_bad$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 6: n_signatories present for every signatory-defined instrument (mandatory)",
+       all(!is.na(inst$n_signatories[inst$signatory_defined == 1])),
+       sprintf("%d of %d filled",
+               sum(!is.na(inst$n_signatories[inst$signatory_defined == 1])),
+               sum(inst$signatory_defined == 1)))
+sig_gt_m <- inst %>%
+  filter(!is.na(n_signatories), n_signatories > members_at_adoption)
+vcheck("addendum 6: n_signatories <= members_at_adoption (violations -> review)",
+       TRUE, sprintf("%d violation(s)", nrow(sig_gt_m)))
+# classification-rule suggestions (recodes flow through rat_type_corrected;
+# never auto-fixed)
+sig_rt1_wrong <- inst %>%
+  filter(signatory_defined == 1, rat_type == 1, !is.na(n_signatories),
+         n_signatories < members_at_adoption)
+sig_rt3_wrong <- inst %>%
+  filter(signatory_defined == 1, rat_type == 3, !is.na(n_signatories),
+         n_signatories == members_at_adoption)
+vcheck("addendum 6: signatory-unanimous classification (rat_type 1 iff n_signatories = members_at_adoption; suggestions -> review)",
+       TRUE, sprintf("%d rt1->rt3 and %d rt3->rt1 candidate recode(s)",
+                     nrow(sig_rt1_wrong), nrow(sig_rt3_wrong)))
+# signatory-defined pivotal set: deposits at/before d_eif (+7 days) should
+# number n_signatories; post-EIF depositor dyads are candidate accession
+# cases / data errors (identity of non-signatories is not observable from a
+# count, so dyads are named via their deposit timing)
+sig_count_viol <- d %>%
+  filter(rat_type == 1, signatory_defined == 1, accession == 0,
+         !is.na(n_signatories)) %>%
+  group_by(instrument_id) %>%
+  summarise(ns = first(n_signatories),
+            n_at_eif = sum(!is.na(d_rat) & d_rat <= first(d_eif) + 7),
+            .groups = "drop") %>%
+  filter(!is.na(ns), n_at_eif != ns)
+vcheck("addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signatory-defined rat_type 1 (violations -> review)",
+       TRUE, sprintf("%d comparable violation(s)", nrow(sig_count_viol)))
+sig_posteif_dyads <- d %>%
+  filter(signatory_defined == 1, accession == 0, rat_type %in% c(1, 3),
+         !is.na(d_rat), !is.na(d_eif), d_rat > d_eif + 7) %>%
+  select(instrument_id, member, d_rat, d_eif)
+if (nrow(sig_posteif_dyads) > 0)
+  logit(sprintf("addendum 6: %d post-EIF deposit dyad(s) on signatory-defined instruments -- candidate accession cases or data errors -> review list.",
+                nrow(sig_posteif_dyads)))
+if (any(inst$signatory_defined == 1 & inst$rat_type == 3 &
+          !is.na(inst$n_signatories) &
+          inst$n_signatories < inst$members_at_adoption))
+  logit("addendum 6: rat_type 3 signatory-defined instruments with n_signatories < members_at_adoption -- non-signatory dyads carry the existing non-participant handling (censored, never at risk of ratifying).")
 # R9 addendum 4: eif_lag_clause non-missing iff eif_class is a deposit_*
 # class. Filled-on-non-deposit is a hard inconsistency; missing-on-deposit
 # is completeness (OUTSTANDING).
@@ -633,6 +715,33 @@ review <- bind_rows(
     tibble(item = "R9-3A: post-EIF deposit under unanimity (R6 review)",
            instrument_id = eifstate_viol$instrument_id, member = NA_character_,
            detail = "d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"),
+  if (nrow(sig_gt_m) > 0)
+    tibble(item = "addendum 6: n_signatories > members_at_adoption",
+           instrument_id = sig_gt_m$instrument_id, member = NA_character_,
+           detail = sprintf("n_signatories = %d vs members_at_adoption = %d",
+                            sig_gt_m$n_signatories, sig_gt_m$members_at_adoption)),
+  if (nrow(sig_rt1_wrong) > 0)
+    tibble(item = "addendum 6: signatory-unanimous should be rat_type 3",
+           instrument_id = sig_rt1_wrong$instrument_id, member = NA_character_,
+           detail = sprintf("n_signatories = %d < members_at_adoption = %d; recode via rat_type_corrected",
+                            sig_rt1_wrong$n_signatories,
+                            sig_rt1_wrong$members_at_adoption)),
+  if (nrow(sig_rt3_wrong) > 0)
+    tibble(item = "addendum 6: signatory-unanimous should be rat_type 1",
+           instrument_id = sig_rt3_wrong$instrument_id, member = NA_character_,
+           detail = sprintf("n_signatories = %d = members_at_adoption; recode via rat_type_corrected",
+                            sig_rt3_wrong$n_signatories)),
+  if (nrow(sig_count_viol) > 0)
+    tibble(item = "addendum 6: deposit count at EIF != n_signatories (signatory-defined rt1)",
+           instrument_id = sig_count_viol$instrument_id, member = NA_character_,
+           detail = sprintf("%d deposits at/before d_eif (+7d) vs n_signatories = %d",
+                            sig_count_viol$n_at_eif, sig_count_viol$ns)),
+  if (nrow(sig_posteif_dyads) > 0)
+    tibble(item = "addendum 6: post-EIF deposit on signatory-defined instrument (candidate accession or data error)",
+           instrument_id = sig_posteif_dyads$instrument_id,
+           member = sig_posteif_dyads$member,
+           detail = sprintf("d_rat %s > d_eif %s", sig_posteif_dyads$d_rat,
+                            sig_posteif_dyads$d_eif)),
   if (nrow(rt4_state_viol) > 0)
     tibble(item = "addendum 5: d_eif_state != d_rat under individual activation",
            instrument_id = rt4_state_viol$instrument_id, member = NA_character_,

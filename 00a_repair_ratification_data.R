@@ -548,6 +548,9 @@ inst_sheet <- d %>%
     deadline_type     = NA_character_,   # R9 addendum 1: hard / presumptive / none
     eif_lag_clause_days = NA_integer_,
     k_required        = NA_integer_,  # fill for rat_type 2 only
+    n_signatories     = NA_integer_,   # addendum 6: signature-block count
+    signatory_defined = NA_integer_,   # addendum 6: 1 = EIF clause defines the
+                                       # activating set by signature
     rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
     eif_review_flag   = as.integer(instrument_id %in% survivors$instrument_id),
     eif_verify_flag   = NA_integer_,   # addendum 4: 1 = checked (HP output)
@@ -578,7 +581,8 @@ readme_sheet <- tibble(field = c(
   "CONVENTIONS: censoring discipline (R9 addendum 4)",
   "instrument_name",
   "d_sign_if_different", "deadline_days", "deadline_anchor", "deadline_type",
-  "eif_lag_clause_days", "k_required", "rat_type_corrected",
+  "eif_lag_clause_days", "k_required",
+  "n_signatories / signatory_defined", "rat_type_corrected",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -596,6 +600,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 1. hard = clause stipulates a period within which members must ratify; the stipulated date is the benchmark against which delay is measured (the original 294-dyad deadline instruments). hard MAY legitimately co-occur with rat_type 1-3 -- confirmed case: unanimous-activation instruments whose clause caps internal procedures at 180 days from signing (those also take eif_lag_clause_days = 0 where no deposit-to-EIF lag is specified); such instruments are NOT anomalies. presumptive = clause sets a default commencement date (e.g. EIF 180 days after signing) with a costless individual deferral -- a member not ready in time is not in breach, its rights/obligations simply commence upon later notification; NOT a compliance deadline; presumptive co-occurring with rat_type 1-3 goes to the review list. none = no dated period stipulated (leave deadline_days and deadline_anchor blank).",
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other). Enter 0 where the clause specifies no lag between the final deposit and EIF (e.g. hard-deadline unanimous instruments).",
     "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}. Leave blank for every other rat_type incl. 4.",
+    "R9 addendum 6. n_signatories = count of states in the signature block of the instrument text; fill for all in-sample instruments where feasible, MANDATORY where the EIF clause defines the activating set by signature ('all signatory governments/States', 'the signatory States that have deposited...') rather than by membership -- mark those with signatory_defined = 1 (0/blank = membership-defined). Classification rule for signatory-unanimous clauses: rat_type 1 iff n_signatories = members_at_adoption, rat_type 3 otherwise (unanimity within the participating club) -- recode via rat_type_corrected; the validator suggests these. Subset thresholds stay rat_type 2 regardless; k_share is then computed against n_signatories where signatory_defined = 1.",
     "R9 addendum 5: recode the instrument's activation rule here where the clause pass shows the stored rat_type is wrong -- notably rat_type 4 = individual activation (EIF for each state upon deposit of its own instrument; no collective trigger). For rat_type 4: k_required blank; eif_lag_clause_days = 0; eif_note convention on the eif_class_master sheet: 'individual EIF; d_eif = first deposit date'.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
