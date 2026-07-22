@@ -161,6 +161,26 @@ if (k_avail) {
                data = panel_k, cluster = instrument_id)
 }
 
+# (viii) R9 addendum 5 specs -- activate once any rat_type 4 instrument is
+# coded: (a) pool rat_type 3 and 4 (both non-interdependent baselines) and
+# check H2 stability; (b) retain accession dyads for rat_type 4 instruments
+# only (accession deposits there are behaviorally identical to ratifications
+# -- nobody is pivotal).
+has_rt4 <- any(panel$rat_type == 4)
+m_pool <- m_acc4 <- NULL
+if (has_rt4) {
+  panel_pool <- panel %>%
+    mutate(rat_type_f = relevel(factor(if_else(rat_type %in% c(3, 4),
+                                               "non-interdependent",
+                                               as.character(rat_type_f))),
+                                ref = "non-interdependent"))
+  m_pool <- coxph(fS(event_ivl ~ zkofecgi_adopt * rat_type_f),
+                  data = panel_pool, cluster = instrument_id)
+  panel_acc4 <- readRDS("data/panel_main.rds") %>%
+    filter(accession == 0 | rat_type == 4)
+  m_acc4 <- coxph(fS(f3), data = panel_acc4, cluster = instrument_id)
+}
+
 # (vii) signature-anchored DV -- distinct from the adoption anchor only if HP
 # recorded signature-date exceptions; dyad-level Cox cross-check.
 sign_avail <- all(c("flag_sign_diff", "dur_sign") %in% names(panel)) &&
@@ -190,6 +210,8 @@ labels <- c("baseline", "incl. accession", "time-varying")
 if (!is.null(m_dl))   { models <- c(models, list(m_dl));   labels <- c(labels, "deadline subset") }
 if (!is.null(m_k))    { models <- c(models, list(m_k));    labels <- c(labels, "k share") }
 if (!is.null(m_sign)) { models <- c(models, list(m_sign)); labels <- c(labels, "sign-anchored") }
+if (!is.null(m_pool)) { models <- c(models, list(m_pool)); labels <- c(labels, "pool rt3+4") }
+if (!is.null(m_acc4)) { models <- c(models, list(m_acc4)); labels <- c(labels, "acc. kept rt4") }
 write_hr_table(
   models, labels,
   "output/tables/tab_robustness",
@@ -201,6 +223,8 @@ write_hr_table(
     dl_notes,
     if (k_avail) "'k share' recasts the rules as a continuous activation threshold (participating-only instruments excluded; unanimity = 1).",
     if (sign_avail) "'sign-anchored' re-anchors durations at the signature date (dyad-level; differs from adoption only for HP-recorded exceptions).",
+    if (has_rt4) "'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).",
+    if (has_rt4) "'acc. kept rt4' retains accession dyads for rat_type 4 instruments only (behaviorally identical to ratifications; nobody pivotal).",
     "Discrete-time cloglog cross-check reported in output/robustness_notes.txt."),
   term_labels = term_labels)
 

@@ -1,12 +1,16 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, eifver=0, adoptc=0, drat=0, eif_class_hp=0
+Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, eifver=0, rt_corr=0, adoptc=0, ratver=0, eif_class_hp=0
 Template is still blank -- nothing to merge; the checks below report the outstanding items.
-Instrument merges: 0 adoption-date overrides, 0 EIF overrides, 0 signature exceptions, 0 deadline periods, 0 k values, 0 names.
+[PASS] rat_type_corrected values in {1,2,3,4} (addendum 5)
+[PASS] d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)
+EIF verification coverage (addendum 4): 0 checked-changed / 0 checked-confirmed / 120 unchecked.
+Instrument merges: 0 adoption-date overrides, 0 EIF verifications, 0 signature exceptions, 0 deadline periods, 0 k values, 0 names.
 [PASS] pre-derivation: d_sign <= d_adopt (required before deadline derivation)
 d_deadline derived for 0 instrument(s) (anchor sign/adopt); 0 awaiting manual review (anchor other).
-No dyad-level d_rat corrections in the template yet.
+[PASS] d_rat_verified requires rat_verify_flag = 1 (addendum 4)
+Ratification verification coverage (addendum 4, anomalous dyads): 0 checked-changed / 0 checked-confirmed / 65 unchecked.
 
 --- R9 consistency validation ---
 [PASS] d_sign <= d_adopt for all instruments
@@ -21,6 +25,10 @@ R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
 [PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review) -- 36 instrument(s) violate
 [PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 0 comparable; 0 violation(s) -> review list
+[PASS] addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics) -- 0 rat_type 4 instrument(s)
+[PASS] addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review) -- 0 instrument(s) violate
+[PASS] addendum 4: eif_lag_clause only on deposit_* instruments
+[OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 0 of 120 filled
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
 [OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 0 of 24 filled
 [PASS] k_required within [2, members_at_adoption] where present -- 0 k values in range

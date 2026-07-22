@@ -25,7 +25,12 @@ fill and return `data/hp_time_inputs_template.xlsx` — instrument names
 periods as `deadline_days` + `deadline_anchor` (`sign`/`adopt`/`other`) with
 their `deadline_type` coding (`hard` / `presumptive` / `none`); the deadline
 DATE is derived in code per addendum 2 (`docs/R9_addendum_deadline_type.md`,
-`docs/R9_addendum2_deadline_columns.md`), EIF-lag clauses,
+`docs/R9_addendum2_deadline_columns.md`), EIF-lag clauses (blank-vs-zero
+rule and verified-column pairs per addendum 4,
+`docs/R9_addendum4_template_conventions.md`: legacy dates never overwritten;
+`*_verified` + `*_flag` pairs with coalesced `*_final` working columns),
+`eif_class` over the full master corpus and rat_type 4 recodes (individual
+activation, addendum 5, `docs/R9_addendum5_rat_type4.md`),
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`

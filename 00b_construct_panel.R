@@ -197,13 +197,19 @@ logit(paste("Lagged covariate coverage on panel rows:",
             paste(sprintf("%s %.0f%%", names(cov_cover), 100 * unlist(cov_cover)),
                   collapse = "; ")))
 
-# instrument-level factor coding: participating-only (3) as reference so
-# unanimity coefficients read as the flattening (plan 2.4)
+# instrument-level factor coding (four levels per R9 addendum 5); reference =
+# participating-only so unanimity coefficients read as the flattening against
+# the least-interdependent baseline present. Addendum 5 leaves the final
+# rt4-vs-rt3 reference choice to the model stage; empty levels are dropped so
+# the factor is estimable before any rat_type 4 instruments are coded.
 panel <- panel %>%
-  mutate(rat_type_f = relevel(factor(rat_type, levels = c(1, 2, 3),
-                                     labels = c("unanimous", "subset",
-                                                "participating")),
-                              ref = "participating"),
+  mutate(rat_type_f = droplevels(factor(rat_type, levels = c(1, 2, 3, 4),
+                                        labels = c("unanimous", "subset",
+                                                   "participating",
+                                                   "individual"))),
+         rat_type_f = relevel(rat_type_f,
+                              ref = if ("participating" %in% levels(rat_type_f))
+                                "participating" else levels(rat_type_f)[1]),
          decade = factor(paste0(10 * (adopt_year %/% 10), "s")))
 
 # --- 5. Validation gates ----------------------------------------------------

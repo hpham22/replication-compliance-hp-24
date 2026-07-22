@@ -1,11 +1,13 @@
 Free-riding exhibit (R9 addendum 3): post-activation ratification
 Pivotal-set members with d_rat > collective d_eif, per instrument.
 
-By rule (rat_type 1 = structural zero by construction, shown for contrast):
-               rule instruments mean_share median_share
-          Unanimous          84      0.000          0.0
-    Subset (k of n)          24      0.449          0.4
- Participating only          12      0.542          0.6
+By rule (rat_type 1 = structural zero by construction; rat_type 4 = share undefined, every deposit self-activating; both shown for contrast):
+                    rule instruments mean_share median_share
+               Unanimous          84      0.000          0.0
+         Subset (k of n)          24      0.449          0.4
+      Participating only          12      0.542          0.6
+ Individual (rat_type 4)           0         NA           NA
+rat_type 4 (individual activation): none coded yet; row shown for the taxonomy (share undefined; deposits self-activating).
 
 Months between collective EIF and post-EIF deposits:
                rule n_deposits mean_months median_months

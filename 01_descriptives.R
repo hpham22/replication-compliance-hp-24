@@ -146,10 +146,17 @@ writeLines(c(
   "Free-riding exhibit (R9 addendum 3): post-activation ratification",
   "Pivotal-set members with d_rat > collective d_eif, per instrument.",
   "",
-  "By rule (rat_type 1 = structural zero by construction, shown for contrast):",
+  "By rule (rat_type 1 = structural zero by construction; rat_type 4 = share undefined, every deposit self-activating; both shown for contrast):",
   capture.output(print(as.data.frame(bind_rows(
     tibble(rule = "Unanimous", instruments = n_distinct(main$instrument_id[main$rat_type == 1]),
-           mean_share = 0, median_share = 0), fr_by_rule)), row.names = FALSE)),
+           mean_share = 0, median_share = 0), fr_by_rule,
+    tibble(rule = "Individual (rat_type 4)",
+           instruments = n_distinct(main$instrument_id[main$rat_type == 4]),
+           mean_share = NA_real_, median_share = NA_real_))), row.names = FALSE)),
+  if (any(main$rat_type == 4))
+    "rat_type 4: post-collective-EIF share undefined (no collective trigger); per-state immediacy -- each deposit activates the instrument for that state on the deposit date."
+  else
+    "rat_type 4 (individual activation): none coded yet; row shown for the taxonomy (share undefined; deposits self-activating).",
   "",
   "Months between collective EIF and post-EIF deposits:",
   capture.output(print(as.data.frame(post_gap), row.names = FALSE)),

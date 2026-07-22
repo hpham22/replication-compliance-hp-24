@@ -27,13 +27,20 @@
 #                             deadline-subset robustness uses hard only
 #   eif_lag_clause_days    -> eif_lag_clause; cross-checked vs eif_lag_obs
 #   k_required             -> k_required (rat_type 2); k_share recomputed
-#   d_eif_verified         -> overrides d_eif for R6-flagged instruments
+#   rat_type_corrected     -> addendum 5: activation-rule recodes (rat_type 4
+#                             = individual activation); original in rat_type_orig
+#   eif_verify_flag/d_eif_verified -> addendum 4 verified pair: legacy d_eif
+#                             preserved as d_eif_orig; working d_eif =
+#                             d_eif_final = coalesce(verified, legacy)
 #   d_adopt_confirmed      -> overrides d_adopt where file vs master disagreed
 #   fractional_confirm_distinct -> logged; 'NO' rows listed for manual removal
 # HP inputs applied (anomalous_dyads sheet):
-#   d_rat_corrected        -> overrides d_rat; status/flags recomputed
-#                             (flag_r1 dyads with a date become ratified;
-#                              flag_r5 dyads with a corrected date re-enter)
+#   rat_verify_flag/d_rat_verified -> addendum 4 verified pair superseding
+#                             direct correction: d_rat_orig preserved; working
+#                             d_rat = d_rat_final; flag 1 + blank date =
+#                             examined, still no deposit (stays censored);
+#                             verified dates beyond the cutoff recorded but
+#                             censored until a uniform cutoff refresh
 #
 # Output: data/ratification_final.rds / .csv, output/hp_merge_log.txt
 # =============================================================================
@@ -46,6 +53,11 @@ suppressMessages({
 
 TEMPLATE <- "data/hp_time_inputs_template.xlsx"
 EIF_TOL  <- 60
+EIF_CLASSES <- c("deposit_unanimous", "deposit_subset", "deposit_participating",
+                 "deposit_individual", "auto_lapse", "auto_deferral",
+                 "designated_state", "none_stated")
+DEPOSIT_MAP <- c(`1` = "deposit_unanimous", `2` = "deposit_subset",
+                 `3` = "deposit_participating", `4` = "deposit_individual")
 
 log_lines <- character(0)
 logit <- function(...) {
@@ -99,8 +111,10 @@ if (has_eif_sheet)
                               trimws(eif_note), NA_character_))
 stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "deadline_days", "deadline_anchor", "deadline_type",
-                "eif_lag_clause_days", "k_required", "d_eif_verified",
+                "eif_lag_clause_days", "k_required", "rat_type_corrected",
+                "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
+stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
 
 filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
 n_in <- c(name = sum(filled(ti$instrument_name)),
@@ -110,9 +124,10 @@ n_in <- c(name = sum(filled(ti$instrument_name)),
           dl_type = sum(filled(ti$deadline_type)),
           eiflag = sum(filled(ti$eif_lag_clause_days)),
           k = sum(filled(ti$k_required)),
-          eifver = sum(filled(ti$d_eif_verified)),
+          eifver = sum(filled(ti$eif_verify_flag)),
+          rt_corr = sum(filled(ti$rat_type_corrected)),
           adoptc = sum(filled(ti$d_adopt_confirmed)),
-          drat = sum(filled(td$d_rat_corrected)),
+          ratver = sum(filled(td$rat_verify_flag)),
           eif_class_hp = if (is.null(te)) 0L else
             sum(!is.na(te$eif_class[!te$instrument_id %in% in_sample_ids])))
 logit(paste("Filled HP inputs found:",
@@ -133,16 +148,43 @@ ti2 <- ti %>%
                                     tolower(trimws(deadline_type)), NA_character_),
             hp_eif_lag    = suppressWarnings(as.integer(eif_lag_clause_days)),
             hp_k          = suppressWarnings(as.integer(k_required)),
-            hp_d_eif      = as_date_flex(d_eif_verified),
+            hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
+            hp_eif_vflag  = suppressWarnings(as.integer(eif_verify_flag)),
+            hp_d_eif_ver  = as_date_flex(d_eif_verified),
             hp_d_adopt    = as_date_flex(d_adopt_confirmed))
+bad_rt <- ti2 %>% filter(!is.na(hp_rt_corr), !hp_rt_corr %in% 1:4)
+vcheck("rat_type_corrected values in {1,2,3,4} (addendum 5)",
+       nrow(bad_rt) == 0,
+       if (nrow(bad_rt)) paste("violations:",
+         paste(sprintf("%s=%d", bad_rt$instrument_id, bad_rt$hp_rt_corr),
+               collapse = ", ")) else "", hard = TRUE)
+# addendum 4 verified-pair iff for EIF: a verified date requires the checked
+# flag, and a checked flag requires a date (same date = confirmed correct)
+eif_pair_viol <- ti2 %>%
+  filter(xor(!is.na(hp_d_eif_ver), hp_eif_vflag %in% 1))
+vcheck("d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)",
+       nrow(eif_pair_viol) == 0,
+       if (nrow(eif_pair_viol)) paste("violations:",
+         paste(eif_pair_viol$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
 d <- d %>%
   select(-any_of("instrument_name")) %>%
   left_join(ti2, by = "instrument_id") %>%
   mutate(
     flag_adopt_hp = as.integer(!is.na(hp_d_adopt) & hp_d_adopt != d_adopt),
     d_adopt = coalesce(hp_d_adopt, d_adopt),
-    flag_eif_hp = as.integer(!is.na(hp_d_eif) & hp_d_eif != d_eif),
-    d_eif  = coalesce(hp_d_eif, d_eif),
+    # addendum 5: rat_type recodes from the clause pass (original retained)
+    rat_type_orig = rat_type,
+    rat_type = coalesce(hp_rt_corr, rat_type),
+    # addendum 4 verified pair: legacy d_eif is NEVER overwritten by hand;
+    # d_eif_orig preserves it, d_eif_final = coalesce(verified, legacy), and
+    # the working d_eif is set to d_eif_final so every downstream consumer
+    # (00b, 01-05) picks up verified dates
+    eif_verify_flag = coalesce(hp_eif_vflag, 0L),
+    d_eif_verified = hp_d_eif_ver,
+    d_eif_orig = d_eif,
+    d_eif_final = coalesce(d_eif_verified, d_eif),
+    d_eif = d_eif_final,
     flag_sign_diff = as.integer(!is.na(hp_d_sign)),
     d_sign = coalesce(hp_d_sign, d_adopt),
     deadline_days = hp_dl_days,
@@ -157,10 +199,25 @@ d <- d %>%
     k_share = k_required / members_at_adoption
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
-         -hp_k, -hp_d_eif, -hp_d_adopt)
+         -hp_k, -hp_rt_corr, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
+if (any(d$rat_type != d$rat_type_orig))
+  logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
+                n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
+                paste(unique(sprintf("%s (%d -> %d)",
+                  d$instrument_id[d$rat_type != d$rat_type_orig],
+                  d$rat_type_orig[d$rat_type != d$rat_type_orig],
+                  d$rat_type[d$rat_type != d$rat_type_orig])), collapse = ", ")))
+eif_cov <- d %>%
+  distinct(instrument_id, eif_verify_flag, d_eif_verified, d_eif_orig) %>%
+  summarise(
+    changed   = sum(eif_verify_flag == 1 & d_eif_verified != d_eif_orig, na.rm = TRUE),
+    confirmed = sum(eif_verify_flag == 1 & d_eif_verified == d_eif_orig, na.rm = TRUE),
+    unchecked = sum(eif_verify_flag != 1))
+logit(sprintf("EIF verification coverage (addendum 4): %d checked-changed / %d checked-confirmed / %d unchecked.",
+              eif_cov$changed, eif_cov$confirmed, eif_cov$unchecked))
 n_inst_with <- function(flag) n_distinct(d$instrument_id[flag == 1])
-logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF overrides, %d signature exceptions, %d deadline periods, %d k values, %d names.",
-              n_inst_with(d$flag_adopt_hp), n_inst_with(d$flag_eif_hp),
+logit(sprintf("Instrument merges: %d adoption-date overrides, %d EIF verifications, %d signature exceptions, %d deadline periods, %d k values, %d names.",
+              n_inst_with(d$flag_adopt_hp), n_inst_with(d$eif_verify_flag),
               n_inst_with(d$flag_sign_diff),
               n_distinct(d$instrument_id[!is.na(d$deadline_days)]),
               n_distinct(d$instrument_id[!is.na(d$k_required)]), n_in["name"]))
@@ -207,28 +264,64 @@ if (nrow(frac_no) > 0)
                 paste(frac_no$instrument_id, collapse = ", ")))
 
 # --- dyad-level corrections -------------------------------------------------
+# Addendum 4 verified pairs supersede direct correction of d_rat: legacy
+# values preserved as d_rat_orig, working d_rat = d_rat_final =
+# coalesce(d_rat_verified, d_rat_orig). rat_verify_flag = 1 with a BLANK
+# date is allowed for this pair: examined, confirmed still no deposit
+# (stays censored) -- unlike the EIF pair where checked requires a date.
 td2 <- td %>%
-  filter(filled(d_rat_corrected)) %>%
   transmute(instrument_id = as.character(instrument_id), member,
-            d_rat_new = as_date_flex(d_rat_corrected))
-if (nrow(td2) > 0) {
-  d <- d %>%
-    left_join(td2, by = c("instrument_id", "member")) %>%
-    mutate(
-      hp_rat_fix = as.integer(!is.na(d_rat_new)),
-      d_rat  = coalesce(d_rat_new, d_rat),
-      status = if_else(hp_rat_fix == 1 & !is.na(d_rat) & d_rat <= d_cutoff,
-                       1L, status),
-      flag_r1 = if_else(hp_rat_fix == 1, 0L, flag_r1),
-      flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt)
-    ) %>%
-    select(-d_rat_new)
-  logit(sprintf("Dyad corrections applied: %d ratification dates (flag_r1 cleared where dated; flag_r5 recomputed).",
-                sum(d$hp_rat_fix)))
-} else {
-  d$hp_rat_fix <- 0L
-  logit("No dyad-level d_rat corrections in the template yet.")
-}
+            hp_rat_vflag = suppressWarnings(as.integer(rat_verify_flag)),
+            hp_d_rat_ver = as_date_flex(d_rat_verified)) %>%
+  filter(!is.na(hp_rat_vflag) | !is.na(hp_d_rat_ver))
+rat_pair_viol <- td2 %>% filter(!is.na(hp_d_rat_ver), !hp_rat_vflag %in% 1)
+vcheck("d_rat_verified requires rat_verify_flag = 1 (addendum 4)",
+       nrow(rat_pair_viol) == 0,
+       if (nrow(rat_pair_viol)) paste("violations:",
+         paste(sprintf("%s/%s", rat_pair_viol$instrument_id,
+                       rat_pair_viol$member), collapse = ", ")) else "",
+       hard = TRUE)
+d <- d %>%
+  left_join(td2, by = c("instrument_id", "member")) %>%
+  mutate(
+    rat_verify_flag = coalesce(hp_rat_vflag, 0L),
+    d_rat_verified = hp_d_rat_ver,
+    d_rat_orig = d_rat,
+    d_rat_final = coalesce(d_rat_verified, d_rat),
+    d_rat = d_rat_final,
+    hp_rat_fix = as.integer(rat_verify_flag == 1),
+    # censoring discipline: verified dates record what is true in the world;
+    # a verified date after the cutoff stays censored in analysis until the
+    # uniform cutoff refresh
+    status = case_when(
+      rat_verify_flag == 1 & !is.na(d_rat) & d_rat <= d_cutoff ~ 1L,
+      rat_verify_flag == 1 ~ 0L,
+      TRUE ~ status),
+    flag_r1 = if_else(rat_verify_flag == 1, 0L, flag_r1),
+    flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt)
+  ) %>%
+  select(-hp_rat_vflag, -hp_d_rat_ver)
+rat_cov <- d %>%
+  filter(instrument_id %in% td$instrument_id & member %in% td$member) %>%
+  semi_join(td %>% transmute(instrument_id = as.character(instrument_id), member),
+            by = c("instrument_id", "member")) %>%
+  summarise(
+    changed   = sum(rat_verify_flag == 1 &
+                      (is.na(d_rat_orig) & !is.na(d_rat_verified) |
+                         (!is.na(d_rat_orig) & !is.na(d_rat_verified) &
+                            d_rat_verified != d_rat_orig))),
+    confirmed = sum(rat_verify_flag == 1 &
+                      ((is.na(d_rat_orig) & is.na(d_rat_verified)) |
+                         (!is.na(d_rat_orig) & !is.na(d_rat_verified) &
+                            d_rat_verified == d_rat_orig))),
+    unchecked = sum(rat_verify_flag != 1))
+logit(sprintf("Ratification verification coverage (addendum 4, anomalous dyads): %d checked-changed / %d checked-confirmed / %d unchecked.",
+              rat_cov$changed, rat_cov$confirmed, rat_cov$unchecked))
+n_beyond <- sum(d$rat_verify_flag == 1 & !is.na(d$d_rat_verified) &
+                  d$d_rat_verified > d$d_cutoff)
+if (n_beyond > 0)
+  logit(sprintf("CENSORING DISCIPLINE: %d verified deposit date(s) postdate the cutoff -- recorded but censored in analysis. Refresh the cutoff in ONE uniform sweep for all instruments (never selectively) to admit them.",
+                n_beyond))
 
 # --- re-derive downstream columns ------------------------------------------
 d <- d %>%
@@ -258,7 +351,9 @@ d <- d %>% select(-any_of("eif_lag_obs")) %>% left_join(eif_obs, by = "instrumen
 # d_eif_state re-derived after HP date corrections (R9 addendum 3A)
 d <- d %>%
   mutate(d_eif_state = case_when(
-    is.na(d_rat) | is.na(d_eif) ~ as.Date(NA),
+    is.na(d_rat) ~ as.Date(NA),
+    rat_type == 4 ~ d_rat,               # individual activation (addendum 5)
+    is.na(d_eif) ~ as.Date(NA),
     d_rat <= d_eif ~ d_eif,
     TRUE ~ d_rat
   ))
@@ -370,6 +465,44 @@ vcheck("R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/-
        TRUE,
        sprintf("%d comparable; %d violation(s) -> review list",
                nrow(k_at_eif), nrow(k_eif_viol)))
+# R9 addendum 5: rat_type 4 conditionals. Exempt from the collective-lag
+# validation above (no activating deposit exists); instead every deposit is
+# self-activating: d_eif_state == d_rat.
+rt4_lag_bad <- inst %>%
+  filter(rat_type == 4, !is.na(eif_lag_clause), eif_lag_clause != 0)
+vcheck("addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics)",
+       nrow(rt4_lag_bad) == 0,
+       if (nrow(rt4_lag_bad)) paste("violations:",
+         paste(sprintf("%s (lag=%d)", rt4_lag_bad$instrument_id,
+                       rt4_lag_bad$eif_lag_clause), collapse = ", "))
+       else sprintf("%d rat_type 4 instrument(s)",
+                    sum(inst$rat_type == 4)), hard = TRUE)
+rt4_state_viol <- d %>%
+  filter(rat_type == 4, !is.na(d_eif_state), d_eif_state != d_rat) %>%
+  distinct(instrument_id)
+vcheck("addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review)",
+       TRUE, sprintf("%d instrument(s) violate", nrow(rt4_state_viol)))
+# R9 addendum 4: eif_lag_clause non-missing iff eif_class is a deposit_*
+# class. Filled-on-non-deposit is a hard inconsistency; missing-on-deposit
+# is completeness (OUTSTANDING).
+if (!is.null(te)) {
+  inst_ec <- inst %>%
+    left_join(te %>% select(instrument_id, te_class = eif_class),
+              by = "instrument_id")
+  lag_on_nondeposit <- inst_ec %>%
+    filter(!is.na(eif_lag_clause), !is.na(te_class),
+           !te_class %in% DEPOSIT_MAP)
+  vcheck("addendum 4: eif_lag_clause only on deposit_* instruments",
+         nrow(lag_on_nondeposit) == 0,
+         if (nrow(lag_on_nondeposit)) paste("violations:",
+           paste(lag_on_nondeposit$instrument_id, collapse = ", ")) else "",
+         hard = TRUE)
+  vcheck("addendum 4: eif_lag_clause coverage among deposit_* instruments",
+         all(!is.na(inst_ec$eif_lag_clause[inst_ec$te_class %in% DEPOSIT_MAP])),
+         sprintf("%d of %d filled",
+                 sum(!is.na(inst_ec$eif_lag_clause[inst_ec$te_class %in% DEPOSIT_MAP])),
+                 sum(inst_ec$te_class %in% DEPOSIT_MAP)))
+}
 r5_left <- d %>% filter(flag_r5 == 1)
 vcheck("d_rat >= d_sign for all dyads (R5 test)",
        nrow(d %>% filter(!is.na(d_rat), d_rat < d_sign)) == nrow(r5_left),
@@ -410,10 +543,6 @@ vcheck("instrument_name coverage",
        sprintf("%d of %d named", n_in["name"], nrow(inst)))
 
 # --- R9 addendum 3B: eif_class over the full master corpus ------------------
-EIF_CLASSES <- c("deposit_unanimous", "deposit_subset", "deposit_participating",
-                 "auto_lapse", "auto_deferral", "designated_state", "none_stated")
-DEPOSIT_MAP <- c(`1` = "deposit_unanimous", `2` = "deposit_subset",
-                 `3` = "deposit_participating")
 eif_mismatch <- eif_stray <- eif_nonestated <- tibble(instrument_id = character(0))
 eifB_supplied <- !is.null(te) && n_in["eif_class_hp"] > 0
 if (is.null(te)) {
@@ -504,6 +633,10 @@ review <- bind_rows(
     tibble(item = "R9-3A: post-EIF deposit under unanimity (R6 review)",
            instrument_id = eifstate_viol$instrument_id, member = NA_character_,
            detail = "d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"),
+  if (nrow(rt4_state_viol) > 0)
+    tibble(item = "addendum 5: d_eif_state != d_rat under individual activation",
+           instrument_id = rt4_state_viol$instrument_id, member = NA_character_,
+           detail = "rat_type 4 deposit not self-activating in the data; check dates"),
   if (nrow(k_eif_viol) > 0)
     tibble(item = "R9-3A: deposit count at activation boundary != k (rat_type 2)",
            instrument_id = k_eif_viol$instrument_id, member = NA_character_,

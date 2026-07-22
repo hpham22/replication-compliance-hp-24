@@ -268,7 +268,12 @@ check("no missing adoption dates after within-instrument fill",
 d <- d %>%
   rename(d_adopt = t_doa, d_eif = t_eif, d_rat = t_delay,
          legacy_n_months = n_months) %>%
-  select(-.row)
+  select(-.row) %>%
+  # R9 addendum 4 verified-pair discipline: legacy d_eif / d_rat are never
+  # overwritten by hand; HP verification arrives as *_verified + *_flag
+  # pairs and the working values are the coalesced *_final columns
+  # (identical to legacy until the filled template returns via 00c).
+  mutate(d_eif_final = d_eif, d_rat_final = d_rat)
 logit("")
 logit("R2: renamed t_doa->d_adopt, t_eif->d_eif, t_delay->d_rat, n_months->legacy_n_months.")
 logit("    legacy_n_months retained for documentation only; never modeled.")
@@ -365,13 +370,13 @@ logit(paste("    accession dyads by member:",
 
 # EIF-lag audit on the pivotal set only (unanimous instruments)
 audit <- d %>%
-  filter(rat_type == 1, accession == 0, !is.na(d_eif)) %>%
+  filter(rat_type == 1, accession == 0, !is.na(d_eif_final)) %>%
   group_by(instrument_id) %>%
   summarise(
     n_pivotal   = n(),
-    n_deposited = sum(!is.na(d_rat)),
-    last_rat    = suppressWarnings(max(d_rat, na.rm = TRUE)),
-    d_eif       = first(d_eif), .groups = "drop") %>%
+    n_deposited = sum(!is.na(d_rat_final)),
+    last_rat    = suppressWarnings(max(d_rat_final, na.rm = TRUE)),
+    d_eif       = first(d_eif_final), .groups = "drop") %>%
   filter(n_deposited == n_pivotal) %>%          # complete pivotal set only
   mutate(gap_days = as.numeric(d_eif - last_rat))
 survivors <- audit %>% filter(gap_days < 0 | gap_days > EIF_TOL)
@@ -476,8 +481,9 @@ d <- d %>%
 eif_obs <- d %>%
   filter(rat_type == 1, accession == 0) %>%
   group_by(instrument_id) %>%
-  summarise(eif_lag_obs = ifelse(all(!is.na(d_rat)),
-                                 as.numeric(first(d_eif) - max(d_rat)), NA_real_),
+  summarise(eif_lag_obs = ifelse(all(!is.na(d_rat_final)),
+                                 as.numeric(first(d_eif_final) - max(d_rat_final)),
+                                 NA_real_),
             .groups = "drop")
 d <- d %>% left_join(eif_obs, by = "instrument_id")
 
@@ -489,9 +495,11 @@ d <- d %>% left_join(eif_obs, by = "instrument_id")
 # anchor (same mechanical entanglement as legacy_n_months).
 d <- d %>%
   mutate(d_eif_state = case_when(
-    is.na(d_rat) | is.na(d_eif) ~ as.Date(NA),
-    d_rat <= d_eif ~ d_eif,
-    TRUE ~ d_rat
+    is.na(d_rat_final) ~ as.Date(NA),
+    rat_type == 4 ~ d_rat_final,          # individual activation (addendum 5)
+    is.na(d_eif_final) ~ as.Date(NA),
+    d_rat_final <= d_eif_final ~ d_eif_final,
+    TRUE ~ d_rat_final
   ))
 # rat_type 1 pivotal set: d_eif_state == d_eif by construction; violations
 # are post-EIF deposits under a nominally unanimous rule = the R6 survivors
@@ -540,7 +548,9 @@ inst_sheet <- d %>%
     deadline_type     = NA_character_,   # R9 addendum 1: hard / presumptive / none
     eif_lag_clause_days = NA_integer_,
     k_required        = NA_integer_,  # fill for rat_type 2 only
-    eif_verify_flag   = as.integer(instrument_id %in% survivors$instrument_id),
+    rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
+    eif_review_flag   = as.integer(instrument_id %in% survivors$instrument_id),
+    eif_verify_flag   = NA_integer_,   # addendum 4: 1 = checked (HP output)
     d_eif_verified    = NA_character_,
     d_adopt_confirmed = if_else(!is.na(adopt_mismatch_days) &
                                   adopt_mismatch_days != 0,
@@ -558,32 +568,40 @@ dyad_sheet <- d %>%
               flag_r1 == 1 ~ "R1: recorded ratified, date missing",
               TRUE         ~ "R0b: deposit date equals censoring cutoff -- verify"),
             d_adopt, d_rat_current = d_rat,
-            d_rat_corrected = NA_character_, source = NA_character_,
+            rat_verify_flag = NA_integer_,   # addendum 4: 1 = checked
+            d_rat_verified = NA_character_,  # date; same date = confirmed correct
+            source = NA_character_,
             notes = NA_character_) %>%
   arrange(issue, as.numeric(instrument_id), member)
 readme_sheet <- tibble(field = c(
+  "CONVENTIONS: blank vs zero (R9 addendum 4)",
+  "CONVENTIONS: censoring discipline (R9 addendum 4)",
   "instrument_name",
   "d_sign_if_different", "deadline_days", "deadline_anchor", "deadline_type",
-  "eif_lag_clause_days", "k_required",
-  "eif_verify_flag / d_eif_verified",
+  "eif_lag_clause_days", "k_required", "rat_type_corrected",
+  "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
-  "fractional_confirm_distinct / r0a_relabeled", "d_rat_corrected (sheet 2)",
+  "fractional_confirm_distinct / r0a_relabeled",
+  "rat_verify_flag / d_rat_verified (sheet 2)",
   "eif_class / eif_note (sheet eif_class_master)",
   "cutoff"),
   instruction = c(
+    "Fill a field ONLY where the clause makes it meaningful. Blank = not applicable and is informative. Never enter zeros as placeholders and never type 'N/A' (it coerces the column to text). Zero is a SUBSTANTIVE value: eif_lag_clause_days = 0 means EIF occurs upon the final deposit/notification itself; 1 = the day following; 30 = the thirty-day family. Greyed cells (conditional formatting) mirror the validation logic: k_required greys unless rat_type = 2; deadline_days/deadline_anchor grey while deadline_type = none.",
+    "Verified columns record what is true in the world regardless of the cutoff; censoring is applied only in analysis scripts. Apply outcome updates (new ratifications, new EIFs) in ONE uniform sweep to a single refreshed cutoff date for all instruments -- never selectively for instruments known to have completed, which would build outcome-informed censoring into the data.",
     "Official title of the instrument, from HP's own records as of the 2022-23 database vintage the IDs were assigned under (the live online database has been reorganized since and its current names/IDs may not correspond). Once filled, the name becomes the stable identifier if IDs ever shift again.",
     "EXCEPTIONS ONLY. In ASEAN practice the 'DONE at ...' date of the final article is both adoption and signature, so signature date is presumed = d_adopt and this column stays BLANK. Fill (YYYY-MM-DD) only where the instrument was signed on a different date than the DONE/adoption date (e.g. signed ad referendum or opened for signature later).",
     "R9 addendum 2. The period stipulated in the clause, in days (integer, e.g. 180). Fill iff deadline_type is hard or presumptive; blank when deadline_type = none. The deadline DATE is derived in code (d_sign or d_adopt + deadline_days per deadline_anchor), so signature-date corrections propagate automatically -- do not enter a date anywhere.",
     "R9 addendum 2. What the stipulated period runs from: sign (date of signature), adopt (date of adoption), or other (explain in the notes cell -- derived manually on review). Fill iff deadline_days is filled.",
     "R9 addendum 1. hard = clause stipulates a period within which members must ratify; the stipulated date is the benchmark against which delay is measured (the original 294-dyad deadline instruments). hard MAY legitimately co-occur with rat_type 1-3 -- confirmed case: unanimous-activation instruments whose clause caps internal procedures at 180 days from signing (those also take eif_lag_clause_days = 0 where no deposit-to-EIF lag is specified); such instruments are NOT anomalies. presumptive = clause sets a default commencement date (e.g. EIF 180 days after signing) with a costless individual deferral -- a member not ready in time is not in breach, its rights/obligations simply commence upon later notification; NOT a compliance deadline; presumptive co-occurring with rat_type 1-3 goes to the review list. none = no dated period stipulated (leave deadline_days and deadline_anchor blank).",
     "Days from the kth/last required deposit to EIF per clause text (30, 60, other). Enter 0 where the clause specifies no lag between the final deposit and EIF (e.g. hard-deadline unanimous instruments).",
-    "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}.",
-    "eif_verify_flag = 1 marks instruments failing the pivotal-set EIF-lag audit; verify d_eif against instrument text and enter the confirmed date.",
+    "Subset-rule threshold, rat_type 2 instruments only. Values expected in {2,3,5,6,7}. Leave blank for every other rat_type incl. 4.",
+    "R9 addendum 5: recode the instrument's activation rule here where the clause pass shows the stored rat_type is wrong -- notably rat_type 4 = individual activation (EIF for each state upon deposit of its own instrument; no collective trigger). For rat_type 4: k_required blank; eif_lag_clause_days = 0; eif_note convention on the eif_class_master sheet: 'individual EIF; d_eif = first deposit date'.",
+    "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
     "For fractional IDs: enter YES if a distinct ratifiable instrument (protocol), NO if duplicate block of the parent (R8). r0a_relabeled = 1 marks 61.10/61.20, relabeled from Excel-truncated duplicate IDs -- both blocks confirmed against the master's duplicate rows by matching adoption dates; confirm intended IDs.",
-    "Corrected ratification/deposit date from ASEAN Secretariat records; blank = confirmed still pending (stays censored). Includes R1 missing dates, R5 pre-adoption dates, and deposits recorded exactly at the cutoff.",
+    "Verified-pair discipline (R9 addendum 4), superseding direct correction: when the Secretariat re-check resolves a dyad, set rat_verify_flag = 1 and enter the verified deposit date in d_rat_verified (same date = confirmed correct; a date after the current cutoff is fine -- it stays censored in analysis until the uniform cutoff refresh). Blank flag = not yet examined (stays censored). Sheet covers R1 missing dates, R5 pre-adoption dates, and deposits recorded exactly at the cutoff.",
     "R9 addendum 3B, applies to EVERY master instrument. eif_class (dropdown): deposit_unanimous / deposit_subset / deposit_participating (ratification-mandating; pre-filled for in-sample instruments from rat_type -- please CONFIRM rather than re-enter); auto_lapse = lapse-of-time EIF, with or without a ratification undertaking; auto_deferral = lapse-of-time EIF with individual deferred commencement upon late notification; designated_state = EIF upon act of a single named party (e.g. Host Country notification to the Secretary-General); none_stated = no EIF clause identified (these are double-checked on return). eif_note: free text for clause oddities that resist the categories. Out-of-sample instruments must NOT carry a deposit_* class -- such cases are candidate omissions from the ratification sample and go to review.",
     paste("Confirm/refresh censoring cutoff; interim value", D_CUTOFF)))
 # R9 addendum 3B: eif_class annotation sheet over the FULL instrument master
@@ -592,7 +610,8 @@ readme_sheet <- tibble(field = c(
 # dropdown. Titles for in-sample instruments are collected on the
 # 'instruments' sheet (instrument_name); the title column here is optional.
 EIF_CLASSES <- c("deposit_unanimous", "deposit_subset", "deposit_participating",
-                 "auto_lapse", "auto_deferral", "designated_state", "none_stated")
+                 "deposit_individual", "auto_lapse", "auto_deferral",
+                 "designated_state", "none_stated")
 sample_rt <- d %>% distinct(instrument_id, rat_type)
 eif_sheet <- master %>%
   left_join(sample_rt, by = "instrument_id") %>%
@@ -607,6 +626,7 @@ eif_sheet <- master %>%
     eif_class = case_when(rat_type == 1 ~ "deposit_unanimous",
                           rat_type == 2 ~ "deposit_subset",
                           rat_type == 3 ~ "deposit_participating",
+                          rat_type == 4 ~ "deposit_individual",
                           TRUE ~ NA_character_),
     eif_note = NA_character_) %>%
   arrange(as.numeric(instrument_id))
@@ -623,6 +643,21 @@ dataValidation(wb, "eif_class_master",
                col = which(names(eif_sheet) == "eif_class"),
                rows = 2:(nrow(eif_sheet) + 1), type = "list",
                value = paste0('"', paste(EIF_CLASSES, collapse = ","), '"'))
+# R9 addendum 4 usability: grey out not-applicable cells so the sheet's
+# visual state mirrors the validation logic
+grey <- createStyle(bgFill = "#D9D9D9")
+col_letter <- function(nm) int2col(which(names(inst_sheet) == nm))
+n_i <- nrow(inst_sheet) + 1
+conditionalFormatting(wb, "instruments",
+                      cols = which(names(inst_sheet) == "k_required"),
+                      rows = 2:n_i, style = grey,
+                      rule = paste0("$", col_letter("rat_type"), "2<>2"))
+for (cc in c("deadline_days", "deadline_anchor"))
+  conditionalFormatting(wb, "instruments",
+                        cols = which(names(inst_sheet) == cc),
+                        rows = 2:n_i, style = grey,
+                        rule = paste0("$", col_letter("deadline_type"),
+                                      '2="none"'))
 saveWorkbook(wb, "data/hp_time_inputs_template.xlsx", overwrite = TRUE)
 logit(sprintf("R9: HP template written to data/hp_time_inputs_template.xlsx (%d instruments; %d anomalous dyads).",
               nrow(inst_sheet), nrow(dyad_sheet)))
@@ -659,9 +694,11 @@ cb <- tribble(
   ~column, ~level, ~source, ~description,
   "instrument", "instrument", "existing", "Instrument ID, numeric as stored in Excel. Collides 61.10 with 61.1 and 61.20 with 61.2; superseded by instrument_id.",
   "instrument_id", "instrument", "derived (R0a)", "Canonical text instrument ID; 61.10/61.20 relabeled from Excel-truncated duplicates (HP confirmation pending). Fractional IDs are protocols/sub-instruments of the integer parent (R8).",
-  "rat_type", "instrument", "existing", "Activation rule: 1 = unanimous; 2 = subset (k of members); 3 = participating states only. Auto-EIF instruments excluded by design.",
+  "rat_type", "instrument", "existing + HP recode (R9 addendum 5)", "Activation rule: 1 = unanimous; 2 = subset (k of members); 3 = participating states only; 4 = individual activation (EIF per state upon own deposit; no collective trigger -- HP recodes during the clause pass via rat_type_corrected). Auto-EIF instruments excluded by design.",
   "d_adopt", "instrument", "existing (t_doa, renamed)", "Date of adoption; propagated within instrument.",
-  "d_eif", "instrument", "existing (t_eif, renamed) + HP verification", "First-activation (entry-into-force) date. Under rat_type 2/3 EIF is rolling for later ratifiers: never a DV anchor.",
+  "d_eif", "instrument", "existing (t_eif, renamed); never overwritten", "Legacy first-activation (entry-into-force) date as recorded; under rat_type 2/3 EIF is rolling for later ratifiers (never a DV anchor); for rat_type 4 = first deposit date, documentation only. HP verification arrives via the d_eif_verified/eif_verify_flag pair (template); working value is d_eif_final.",
+  "d_eif_final", "instrument", "derived (R9 addendum 4)", "coalesce(d_eif_verified, d_eif); all downstream computations (eif_lag_obs, R6 audit, d_eif_state) use this. Equals d_eif until the filled template returns via 00c.",
+  "d_rat_final", "dyad", "derived (R9 addendum 4)", "coalesce(d_rat_verified, d_rat); working ratification date for all downstream computations. Verified dates may postdate the cutoff (censoring applied only in analysis); equals d_rat until 00c merges the Secretariat re-check.",
   "status", "dyad", "existing + R1/R4 repairs", "1 = ratified, 0 = censored at d_cutoff. R1 interim recodes flagged via flag_r1; R4 resolutions via flag_r4_status.",
   "polcat", "instrument", "existing + R4b master fill", "CAP major topic code; complete. 5 instruments (12, 12.1, 12.2, 12.3 -> 20; 43.12 -> 15) filled from legal_instrument_data.xlsx (flag_polcat_filled).",
   "polcat_master", "instrument", "master (R0c)", "Main-Policy Area from legal_instrument_data.xlsx; cross-check for polcat.",
