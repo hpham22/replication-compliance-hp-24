@@ -19,4 +19,4 @@ Downstream:
 - `output/scope_table.txt`: add an `external_pivots` count line.
 
 ## Implementation note (this repo)
-The instrument IDs 14.1/14.2/14.3 cited in the addendum do not exist in either data file (the master's "14" is a 1967 Declaration). The described instruments — TAC First/Second/Third Protocols, adopted 1987-12-15, 1998-07-25, 2010-07-23 — are **12.1, 12.2, 12.3** in this dataset's ID vintage (12 = the TAC itself, Treaty, 1976-02-24; the family's polcat was master-filled as CAP 20 and doc types are Protocol). All addendum-7 handling is implemented against 12.1/12.2/12.3, flagged for HP confirmation of the mapping.
+The instrument IDs 14.1/14.2/14.3 cited in the addendum do not exist in either data file (the master's "14" is a 1967 Declaration). The described instruments — TAC First/Second/Third Protocols, adopted 1987-12-15, 1998-07-25, 2010-07-23 — are **12.1, 12.2, 12.3** in this dataset's ID vintage (12 = the TAC itself, Treaty, 1976-02-24; the family's polcat was master-filled as CAP 20 and doc types are Protocol). All addendum-7 handling is implemented against 12.1/12.2/12.3. **Mapping confirmed by HP, 2026-07-23.**
