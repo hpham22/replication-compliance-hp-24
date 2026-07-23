@@ -1,2 +1,10 @@
-consent_act x rat_type x decade (R9 addendum 9A)
-consent_act not yet coded by HP (template pending).
+consent_act x rat_type x decade (R9 addendum 9A clustering check)
+If notification-type consent clusters by rule or era, it is an H2 confound;
+Model 4 controls for it.
+
+  consent_act rat_type 2010s 2000s
+        mixed        1     2     0
+ notification        1     2     0
+ ratification        1     0     1
+ ratification        2     2     2
+ ratification        4     1     0

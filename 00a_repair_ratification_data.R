@@ -756,10 +756,13 @@ build_template_wb <- function() {
   wb
 }
 
+# the code baseline is ALWAYS the pure spec workbook (prefills included,
+# fills excluded) -- regenerated every run so 00c can diff HP work against
+# it; it must never be copied from the live file, which may carry HP fills
+saveWorkbook(build_template_wb(), BASELINE_PATH, overwrite = TRUE)
 if (!file.exists(TEMPLATE_PATH)) {
   saveWorkbook(build_template_wb(), TEMPLATE_PATH, overwrite = TRUE)
-  file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
-  logit(sprintf("R9 (bootstrap): HP template generated at %s (%d instruments; %d anomalous dyads); code baseline snapshotted.",
+  logit(sprintf("R9 (bootstrap): HP template generated at %s (%d instruments; %d anomalous dyads); code baseline written from spec.",
                 TEMPLATE_PATH, nrow(inst_sheet), nrow(dyad_sheet)))
 } else {
   spec <- list(instruments = inst_sheet, anomalous_dyads = dyad_sheet,
@@ -778,10 +781,6 @@ if (!file.exists(TEMPLATE_PATH)) {
   readme_new <- readme_sheet %>% filter(!field %in% live_readme$field)
   if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0) {
     logit("R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.")
-    if (!file.exists(BASELINE_PATH)) {
-      file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
-      logit("R9 addendum 10B: code baseline initialized from the current authoritative copy (retroactive reconciliation).")
-    }
   } else {
     snap <- file.path(SNAP_DIR, paste0(
       "pre_update_", format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), ".xlsx"))
@@ -826,8 +825,7 @@ if (!file.exists(TEMPLATE_PATH)) {
       writeLines(log_lines, "output/repair_log.txt")
       stop("Template update would alter filled cells; snapshot restored, nothing changed.")
     }
-    file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
-    logit(sprintf("R9 addendum 10B: in-place template update applied -- %d column(s) appended (%s), %d README row(s); snapshot %s; cell-level diff: 0 previously filled cells altered; code baseline refreshed.",
+    logit(sprintf("R9 addendum 10B: in-place template update applied -- %d column(s) appended (%s), %d README row(s); snapshot %s; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.",
                   n_added,
                   paste(unlist(missing_cols), collapse = ", "),
                   nrow(readme_new), basename(snap)))

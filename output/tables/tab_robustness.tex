@@ -1,29 +1,35 @@
 \begin{table}[!htbp]\centering
 \caption{Robustness of the H2 interaction (Model 3 spec)}
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccccc}
 \hline\hline
- & baseline & incl. accession & time-varying & deadline subset \\ \hline
-KOF econ. divergence (adoption yr) & 1.413$^{*}$ & 1.412$^{*}$ &  & 1.017 \\
- & (0.182) & (0.181) &  & (0.055) \\
-Unanimous rule & 1.358 & 1.333 & 1.295 &  \\
- & (0.263) & (0.261) & (0.277) &  \\
-Subset rule (k of n) & 1.180 & 1.182 & 1.198 &  \\
- & (0.266) & (0.264) & (0.285) &  \\
-Divergence x unanimous & 0.742 & 0.760 &  &  \\
- & (0.186) & (0.186) &  &  \\
-Divergence x subset & 0.830 & 0.829 &  &  \\
- & (0.198) & (0.197) &  &  \\
-KOF econ. divergence (lagged yr, tv) &  &  & 1.389$^{*}$ &  \\
- &  &  & (0.193) &  \\
-Divergence(tv) x unanimous &  &  & 0.712$^{*}$ &  \\
- &  &  & (0.198) &  \\
-Divergence(tv) x subset &  &  & 0.825 &  \\
- &  &  & (0.211) &  \\
+ & baseline & incl. accession & time-varying & deadline subset & excl. external & pool rt3+4 & acc. kept rt4 \\ \hline
+KOF econ. divergence (adoption yr) & 1.446 & 1.446 &  & 1.424$^{*}$$^{*}$ & 1.444 & 1.379 & 1.446 \\
+ & (0.360) & (0.359) &  & (0.146) & (0.359) & (0.269) & (0.360) \\
+Unanimous rule & 2.049 & 2.005 & 1.623 &  & 2.019 & 1.844$^{*}$ & 2.049 \\
+ & (0.534) & (0.532) & (0.509) &  & (0.535) & (0.372) & (0.534) \\
+Subset rule (k of n) & 1.846 & 1.841 & 1.534 &  & 1.853 & 1.661 & 1.846 \\
+ & (0.535) & (0.534) & (0.513) &  & (0.535) & (0.371) & (0.535) \\
+rat\_type\_findividual & 1.377 & 1.371 & 0.916 &  & 1.382 &  & 1.377 \\
+ & (0.537) & (0.536) & (0.566) &  & (0.537) &  & (0.537) \\
+Divergence x unanimous & 0.725 & 0.742 &  &  & 0.723 & 0.761 & 0.725 \\
+ & (0.363) & (0.362) &  &  & (0.362) & (0.272) & (0.363) \\
+Divergence x subset & 0.831 & 0.830 &  &  & 0.831 & 0.872 & 0.831 \\
+ & (0.368) & (0.367) &  &  & (0.367) & (0.279) & (0.368) \\
+zkofecgi\_adopt:rat\_type\_findividual & 0.856 & 0.856 &  &  & 0.855 &  & 0.856 \\
+ & (0.364) & (0.364) &  &  & (0.363) &  & (0.364) \\
+KOF econ. divergence (lagged yr, tv) &  &  & 1.619 &  &  &  &  \\
+ &  &  & (0.362) &  &  &  &  \\
+Divergence(tv) x unanimous &  &  & 0.611 &  &  &  &  \\
+ &  &  & (0.365) &  &  &  &  \\
+Divergence(tv) x subset &  &  & 0.721 &  &  &  &  \\
+ &  &  & (0.371) &  &  &  &  \\
+zkofecgi\_tv:rat\_type\_findividual &  &  & 0.587 &  &  &  &  \\
+ &  &  & (0.368) &  &  &  &  \\
 \hline
-N & 3,967 & 4,080 & 3,918 & 1,416 \\
-Events & 842 & 843 & 758 & 369 \\
-Log-likelihood & -5077.4 & -5094.8 & -4537.2 & -1857.2 \\
-Wald chi2 & 17.6 & 18.0 & 12.0 & 0.1 \\
+N & 3,967 & 4,080 & 3,918 & 73 & 3,934 & 3,967 & 3,967 \\
+Events & 842 & 843 & 758 & 30 & 824 & 842 & 842 \\
+Log-likelihood & -5073.2 & -5090.7 & -4534.2 & -73.4 & -4951.2 & -5073.7 & -5073.2 \\
+Wald chi2 & 100.5 & 99.8 & 18.8 & 5.8 & 98.0 & 18.4 & 100.5 \\
 \hline\hline
 \end{tabular}
 \begin{minipage}{0.95\linewidth}\footnotesize
@@ -31,9 +37,11 @@ Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument un
 flag\_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;
 'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag\_r1 recodes) as the informative with/without comparison.
 'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
-'deadline subset' keeps dyads with legacy\_no\_dl = 0 -- an interim proxy for the draft's Table 1 deadline replication until HP supplies d\_deadline/deadline\_type (R9 addendum: the final rule filters deadline\_type = 'hard' only).
-In the legacy-proxy variant the flag exists only for unanimous instruments, so rule terms cannot be estimated in that column (no rule variation);
-it reads as the divergence effect among deadline-bearing unanimous instruments.
+'deadline subset' keeps the 3 instruments with deadline\_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
+All hard-deadline instruments share one activation rule, so rule terms are inestimable in that column; it reads as the divergence effect within the hard-deadline subset.
+'excl. external' drops externally-pivotal instruments (addendum 7): the activating pool includes non-ASEAN states, diluting the mutual-pivotality environment the theory models.
+'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).
+'acc. kept rt4' retains accession dyads for rat\_type 4 instruments only (behaviorally identical to ratifications; nobody pivotal).
 Discrete-time cloglog cross-check reported in output/robustness\_notes.txt.
 \end{minipage}
 \end{table}

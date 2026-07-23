@@ -1,3 +1,18 @@
-Exploratory: deadline-as-pivotality-patch test (R9 addendum 2) -- NOT YET ACTIVE
-deadline_type not yet supplied by HP (template pending).
-The check activates automatically after 00c merges the filled template.
+Exploratory: deadline-as-pivotality-patch test (R9 addendum 2)
+Within unanimous-activation (rat_type 1) instruments: does a hard ratification
+deadline substitute for the missing pivotality pressure? EXPLORATORY -- deadline
+clauses are drafted with the instrument (assignment endogenous); descriptive
+pattern check only, not hypothesis-testing.
+
+Instruments: 3 hard-deadline vs 8 no-deadline (presumptive excluded).
+ hard_dl median_months n_ratified
+       0           9.2         60
+       1          12.9         30
+Log-rank chi2 = 3.7, p = 0.053.
+
+Cox (counting process, cluster-robust by instrument; divergence as control):
+                     coef exp(coef) se(coef) robust se         z  Pr(>|z|)
+hard_dl        0.48782533  1.628770 0.247679 0.2154185 2.2645469 0.0235405
+zkofecgi_adopt 0.03066156  1.031136 0.123429 0.1144170 0.2679808 0.7887141
+
+KM figure: output/figures/fig_km_deadline_rt1.pdf

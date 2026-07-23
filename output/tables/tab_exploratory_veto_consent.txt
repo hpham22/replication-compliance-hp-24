@@ -1,2 +1,19 @@
 PARKED exploratory (addendum 9A): veto-player proxy x consent_act
-consent_act not yet coded by HP (template pending); activates after 00c merges it.
+Hurdle-binding test: polity2 (rough veto-player stand-in; lagged) should
+dampen hazards under ratification-type consent, not under notification.
+EXPLORATORY -- consent type is drafted with the instrument.
+
+                                     coef exp(coef)   se(coef)  robust se
+polity2                        0.01362054 1.0137137 0.02814194 0.01297989
+consent_fmixed                 1.70818603 5.5189412 0.33856943 0.47451829
+consent_fnotification          1.54460044 4.6860989 0.33105406 0.44527396
+zkofecgi_adopt                 0.05921938 1.0610080 0.13133551 0.11957907
+polity2:consent_fmixed        -0.06686329 0.9353231 0.04407393 0.02253503
+polity2:consent_fnotification -0.03431036 0.9662716 0.04379551 0.01543688
+                                      z     Pr(>|z|)
+polity2                        1.049357 0.2940137633
+consent_fmixed                 3.599832 0.0003184231
+consent_fnotification          3.468877 0.0005226393
+zkofecgi_adopt                 0.495232 0.6204363860
+polity2:consent_fmixed        -2.967082 0.0030064114
+polity2:consent_fnotification -2.222623 0.0262412237

@@ -3,32 +3,32 @@ Transparency exhibit for the identification section: activation rules
 are not randomly assigned; this shows what predicts them.
 CAP groups: commerce_finance={15}; transport={10}; gov_ops={20}; else other.
 
--- All instruments (N = 120 instruments; ref. outcome: participating) --
+-- All instruments (N = 118 instruments; ref. outcome: participating) --
   outcome unanimous:
-    (Intercept)                  RRR 162268928.774*** (SE log-RRR 0.811)
-    polcat_grpgov_ops            RRR    0.478    (SE log-RRR 1.392)
-    polcat_grpother              RRR    0.179    (SE log-RRR 1.348)
-    polcat_grptransport          RRR    0.029*** (SE log-RRR 1.029)
-    decade1980s                  RRR  817.145*** (SE log-RRR 0.000)
-    decade1990s                  RRR  226.752*** (SE log-RRR 0.434)
-    decade2000s                  RRR    0.000*** (SE log-RRR 0.665)
-    decade2010s                  RRR    0.000*** (SE log-RRR 0.503)
-    decade2020s                  RRR   12.114*** (SE log-RRR 0.000)
-    doc_type2                    RRR    0.699    (SE log-RRR 0.966)
-    doc_type3                    RRR    0.249    (SE log-RRR 1.266)
+    (Intercept)                  RRR 106415595.141*** (SE log-RRR 0.946)
+    polcat_grpgov_ops            RRR    0.553    (SE log-RRR 1.430)
+    polcat_grpother              RRR 8023971.564*** (SE log-RRR 0.471)
+    polcat_grptransport          RRR    0.117*   (SE log-RRR 1.194)
+    decade1980s                  RRR    3.881*** (SE log-RRR 0.000)
+    decade1990s                  RRR   16.212*** (SE log-RRR 0.439)
+    decade2000s                  RRR    0.000*** (SE log-RRR 0.755)
+    decade2010s                  RRR    0.000*** (SE log-RRR 0.643)
+    decade2020s                  RRR   28.815*** (SE log-RRR 0.000)
+    doc_type2                    RRR    0.660    (SE log-RRR 1.313)
+    doc_type3                    RRR    0.135    (SE log-RRR 1.621)
   outcome subset:
-    (Intercept)                  RRR    3.711    (SE log-RRR 0.847)
-    polcat_grpgov_ops            RRR    0.282    (SE log-RRR 1.740)
-    polcat_grpother              RRR    0.429    (SE log-RRR 1.473)
-    polcat_grptransport          RRR    0.340    (SE log-RRR 1.051)
-    decade1980s                  RRR    0.259*** (SE log-RRR 0.000)
-    decade1990s                  RRR 184930066.812*** (SE log-RRR 0.434)
-    decade2000s                  RRR    4.574**  (SE log-RRR 0.663)
-    decade2010s                  RRR    0.578    (SE log-RRR 0.539)
-    decade2020s                  RRR    0.308*** (SE log-RRR 0.000)
-    doc_type2                    RRR    0.773    (SE log-RRR 0.973)
-    doc_type3                    RRR    0.497    (SE log-RRR 1.409)
-  AIC 181.1
+    (Intercept)                  RRR    0.413    (SE log-RRR 0.986)
+    polcat_grpgov_ops            RRR    0.344    (SE log-RRR 1.753)
+    polcat_grpother              RRR 22992165.039*** (SE log-RRR 0.471)
+    polcat_grptransport          RRR    2.096    (SE log-RRR 1.201)
+    decade1980s                  RRR    0.826*** (SE log-RRR 0.000)
+    decade1990s                  RRR 54780881.336*** (SE log-RRR 0.439)
+    decade2000s                  RRR   14.468*** (SE log-RRR 0.773)
+    decade2010s                  RRR    9.318*** (SE log-RRR 0.669)
+    decade2020s                  RRR    0.251*** (SE log-RRR 0.000)
+    doc_type2                    RRR    0.789    (SE log-RRR 1.328)
+    doc_type3                    RRR    0.247    (SE log-RRR 1.782)
+  AIC 164.2
 
 -- avzcomplex subsample (delegation-coded) (N = 35 instruments; ref. outcome: participating) --
   outcome unanimous:
