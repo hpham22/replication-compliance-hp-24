@@ -16,6 +16,13 @@ All analysis in R. Run scripts in order from the repository root:
 | `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addenda, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them | `output/tables/tab_robustness*.txt`, `output/robustness_notes.txt` |
 | `05_exploratory.R` | Deadline-as-pivotality-patch test (R9 addendum 2): within rat_type 1, hard-deadline vs no-deadline hazards; exploratory only; activates after 00c merges `deadline_type` | `output/tables/tab_exploratory_deadline_rt1.txt`, `output/figures/fig_km_deadline_rt1.pdf` |
 
+`docs/case_illustrations.md` is the case-illustrations log (R9 addendum 8):
+manuscript-side vignettes surfaced during the clause pass and repairs, kept
+out of `eif_note` and commit messages. Any vignette-grade observation from
+repair logs, review-list resolutions, or the clause pass gets an entry at
+discovery time, tagged pending until dates are checked. No analysis script
+depends on it.
+
 `_helpers.R` holds shared table/figure conventions (stargazer/modelsummary
 unavailable in the build environment; hazard-ratio tables are formatted there).
 
