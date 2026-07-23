@@ -43,7 +43,12 @@ variant via `eif_trigger` and the `consent_act` coding per addendum 9,
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`
-(instrument master), and the refreshed censoring cutoff. The master resolves the R4 polcat fills, confirms document
+(instrument master), and the refreshed censoring cutoff. **Template
+continuity (addendum 10B,** `docs/R9_addendum10_late_lag_template_continuity.md`**):**
+the repo's template copy is authoritative and is only ever modified in
+place (snapshots in `data/template_snapshots/`, cell-level diff guard;
+`code_baseline.xlsx` lets `00c` distinguish HP work from code prefills) —
+never regenerated. The master resolves the R4 polcat fills, confirms document
 types (`type`: 1 = Agreement, 2 = Protocol, 3 = other), and independently
 confirms the truncated-ID relabels (61.10, 61.20, 52.10).
 

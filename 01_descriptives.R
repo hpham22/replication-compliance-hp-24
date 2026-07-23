@@ -160,6 +160,13 @@ writeLines(c(
   "",
   "Months between collective EIF and post-EIF deposits:",
   capture.output(print(as.data.frame(post_gap), row.names = FALSE)),
+  if ("eif_state_basis" %in% names(main)) {
+    bs <- main %>%
+      filter(rat_type %in% c(2, 3), !is.na(d_eif), !is.na(d_rat), d_rat > d_eif) %>%
+      count(eif_state_basis)
+    sprintf("Basis of post-EIF member EIF dates (addendum 10A): %s. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.",
+            paste(sprintf("%s = %d", bs$eif_state_basis, bs$n), collapse = ", "))
+  },
   "",
   sprintf("HEADLINE (theory section): across rat_type 2/3 instruments, on average %.0f%% of pivotal-set members ratify only after the instrument is already in force.",
           100 * headline),

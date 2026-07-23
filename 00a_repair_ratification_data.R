@@ -500,6 +500,15 @@ d <- d %>%
     is.na(d_eif_final) ~ as.Date(NA),
     d_rat_final <= d_eif_final ~ d_eif_final,
     TRUE ~ d_rat_final
+  ),
+  # addendum 10A: post-collective-EIF depositors under rt2/3 bind at
+  # d_rat + eif_lag_late where the clause specifies it (00c, once HP codes
+  # it); until then their dates are convention-based (= d_rat) and flagged
+  eif_state_basis = case_when(
+    is.na(d_eif_state) ~ NA_character_,
+    rat_type %in% c(2, 3) & !is.na(d_eif_final) &
+      d_rat_final > d_eif_final ~ "convention",
+    TRUE ~ "clause"
   ))
 # rat_type 1 pivotal set: d_eif_state == d_eif by construction; violations
 # are post-EIF deposits under a nominally unanimous rule = the R6 survivors
@@ -556,6 +565,8 @@ inst_sheet <- d %>%
     n_external        = NA_integer_,   # addendum 7: count of non-ASEAN states
                                        # in the pool; iff external_pivots = 1
     rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
+    eif_lag_late      = NA_integer_,   # addendum 10A: late-ratifier lag (rt2/3;
+                                       # 0 = immediate, blank = unspecified)
     consent_act       = NA_character_, # addendum 9A: ratification / notification / mixed
     eif_trigger       = NA_character_, # addendum 9B: rat_type 4 only --
                                        # deposit_individual / fixed_date_individual
@@ -632,7 +643,7 @@ readme_sheet <- tibble(field = c(
   "eif_lag_clause_days", "k_required",
   "n_signatories / signatory_defined",
   "external_pivots / n_external", "rat_type_corrected",
-  "consent_act", "eif_trigger",
+  "consent_act", "eif_trigger", "eif_lag_late",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -655,6 +666,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 5: recode the instrument's activation rule here where the clause pass shows the stored rat_type is wrong -- notably rat_type 4 = individual activation (EIF for each state upon deposit of its own instrument; no collective trigger). For rat_type 4: k_required blank; eif_lag_clause_days = 0; eif_note convention on the eif_class_master sheet: 'individual EIF; d_eif = first deposit date'.",
     "R9 addendum 9A. The consent act the EIF/ratification sentence requires: ratification (instruments of ratification/approval/acceptance), notification (notification of completed internal procedures, no ratification instrument), mixed (clause permits either, e.g. have notified or, where necessary, deposited instruments of ratification). Explicit value for ALL in-sample instruments per the blank-vs-zero convention. d_rat semantics generalize to the date of the consent act the clause requires.",
     "R9 addendum 9B, rat_type 4 only (blank for rat_type 1-3): deposit_individual = EIF for each state on its own deposit (existing class); fixed_date_individual = EIF on a clause-specified calendar date for states that have deposited by then, on deposit thereafter (explicit inter se scope). For fixed_date_individual: record the clause-fixed date via the d_eif_verified pair with an eif_note marking it clause-fixed; leave eif_lag_clause_days BLANK (exempt from lag validation); deadline_type = none -- the date is a commencement floor with self-borne cost only, never code deadline_days off it.",
+    "R9 addendum 10A. Days between a POST-threshold deposit and entry into force for that depositor, where the clause specifies it. rat_type 2 and 3 only; blank for rat_type 1/4 and wherever the clause is silent (blank = unspecified; 0 is substantive = immediate effect on deposit). Known settings: counter-terrorism convention family = 0; the earlier k = 2 and k = 3 instruments = blank (silent); the new k = 2 clause = 30 (each late ratifier's EIF = own deposit + 30).",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -692,44 +704,137 @@ logit(sprintf("R9 addendum 3B: eif_class sheet covers %d master instruments (%d 
               nrow(eif_sheet), sum(eif_sheet$in_ratification_sample),
               nrow(master)))
 
-wb <- createWorkbook()
-addWorksheet(wb, "README"); writeData(wb, "README", readme_sheet)
-addWorksheet(wb, "instruments"); writeData(wb, "instruments", inst_sheet)
-addWorksheet(wb, "anomalous_dyads"); writeData(wb, "anomalous_dyads", dyad_sheet)
-addWorksheet(wb, "eif_class_master"); writeData(wb, "eif_class_master", eif_sheet)
-dataValidation(wb, "eif_class_master",
-               col = which(names(eif_sheet) == "eif_class"),
-               rows = 2:(nrow(eif_sheet) + 1), type = "list",
-               value = paste0('"', paste(EIF_CLASSES, collapse = ","), '"'))
-# R9 addendum 9 dropdowns on the instruments sheet
-dataValidation(wb, "instruments",
-               col = which(names(inst_sheet) == "consent_act"),
-               rows = 2:(nrow(inst_sheet) + 1), type = "list",
-               value = '"ratification,notification,mixed"')
-dataValidation(wb, "instruments",
-               col = which(names(inst_sheet) == "eif_trigger"),
-               rows = 2:(nrow(inst_sheet) + 1), type = "list",
-               value = '"deposit_individual,fixed_date_individual"')
-# R9 addendum 4 usability: grey out not-applicable cells so the sheet's
-# visual state mirrors the validation logic
-grey <- createStyle(bgFill = "#D9D9D9")
-col_letter <- function(nm) int2col(which(names(inst_sheet) == nm))
-n_i <- nrow(inst_sheet) + 1
-conditionalFormatting(wb, "instruments",
-                      cols = which(names(inst_sheet) == "k_required"),
-                      rows = 2:n_i, style = grey,
-                      rule = paste0("$", col_letter("rat_type"), "2<>2"))
-for (cc in c("deadline_days", "deadline_anchor"))
+# --- R9 addendum 10B: template continuity ----------------------------------
+# The authoritative template is the copy in the repo (HP's working copy).
+# It is generated ONCE (bootstrap, when absent); afterwards every schema
+# change is applied IN PLACE: append missing columns/README rows, never
+# regenerate, never touch a filled cell. Before modifying, the file is
+# snapshotted to data/template_snapshots/; after modifying, a cell-level
+# diff must show zero changes to previously filled values or the update
+# hard-fails and the snapshot is restored. data/template_snapshots/
+# code_baseline.xlsx records the template as last written by code -- 00c
+# detects HP work as divergence from this baseline (so code prefills are
+# never mistaken for HP input).
+TEMPLATE_PATH <- "data/hp_time_inputs_template.xlsx"
+SNAP_DIR      <- "data/template_snapshots"
+BASELINE_PATH <- file.path(SNAP_DIR, "code_baseline.xlsx")
+dir.create(SNAP_DIR, showWarnings = FALSE)
+norm_cells <- function(x) {
+  x <- trimws(as.character(x)); x[!nzchar(x) | is.na(x)] <- NA_character_; x
+}
+build_template_wb <- function() {
+  wb <- createWorkbook()
+  addWorksheet(wb, "README"); writeData(wb, "README", readme_sheet)
+  addWorksheet(wb, "instruments"); writeData(wb, "instruments", inst_sheet)
+  addWorksheet(wb, "anomalous_dyads"); writeData(wb, "anomalous_dyads", dyad_sheet)
+  addWorksheet(wb, "eif_class_master"); writeData(wb, "eif_class_master", eif_sheet)
+  dataValidation(wb, "eif_class_master",
+                 col = which(names(eif_sheet) == "eif_class"),
+                 rows = 2:(nrow(eif_sheet) + 1), type = "list",
+                 value = paste0('"', paste(EIF_CLASSES, collapse = ","), '"'))
+  dataValidation(wb, "instruments",
+                 col = which(names(inst_sheet) == "consent_act"),
+                 rows = 2:(nrow(inst_sheet) + 1), type = "list",
+                 value = '"ratification,notification,mixed"')
+  dataValidation(wb, "instruments",
+                 col = which(names(inst_sheet) == "eif_trigger"),
+                 rows = 2:(nrow(inst_sheet) + 1), type = "list",
+                 value = '"deposit_individual,fixed_date_individual"')
+  grey <- createStyle(bgFill = "#D9D9D9")
+  col_letter <- function(nm) int2col(which(names(inst_sheet) == nm))
+  n_i <- nrow(inst_sheet) + 1
   conditionalFormatting(wb, "instruments",
-                        cols = which(names(inst_sheet) == cc),
+                        cols = which(names(inst_sheet) == "k_required"),
                         rows = 2:n_i, style = grey,
-                        rule = paste0("$", col_letter("deadline_type"),
-                                      '2="none"'))
-saveWorkbook(wb, "data/hp_time_inputs_template.xlsx", overwrite = TRUE)
-logit(sprintf("R9: HP template written to data/hp_time_inputs_template.xlsx (%d instruments; %d anomalous dyads).",
-              nrow(inst_sheet), nrow(dyad_sheet)))
-check("R9: template emitted with instrument + anomalous-dyad sheets",
-      file.exists("data/hp_time_inputs_template.xlsx") &&
+                        rule = paste0("$", col_letter("rat_type"), "2<>2"))
+  for (cc in c("deadline_days", "deadline_anchor"))
+    conditionalFormatting(wb, "instruments",
+                          cols = which(names(inst_sheet) == cc),
+                          rows = 2:n_i, style = grey,
+                          rule = paste0("$", col_letter("deadline_type"),
+                                        '2="none"'))
+  wb
+}
+
+if (!file.exists(TEMPLATE_PATH)) {
+  saveWorkbook(build_template_wb(), TEMPLATE_PATH, overwrite = TRUE)
+  file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
+  logit(sprintf("R9 (bootstrap): HP template generated at %s (%d instruments; %d anomalous dyads); code baseline snapshotted.",
+                TEMPLATE_PATH, nrow(inst_sheet), nrow(dyad_sheet)))
+} else {
+  spec <- list(instruments = inst_sheet, anomalous_dyads = dyad_sheet,
+               eif_class_master = eif_sheet)
+  keyfun <- list(
+    instruments = function(df) norm_cells(df$instrument_id),
+    anomalous_dyads = function(df) paste(norm_cells(df$instrument_id),
+                                         norm_cells(df$member)),
+    eif_class_master = function(df) norm_cells(df$instrument_id))
+  live <- lapply(names(spec), function(sn) readWorkbook(TEMPLATE_PATH, sheet = sn))
+  names(live) <- names(spec)
+  live_readme <- readWorkbook(TEMPLATE_PATH, sheet = "README")
+  missing_cols <- lapply(names(spec), function(sn)
+    setdiff(names(spec[[sn]]), names(live[[sn]])))
+  names(missing_cols) <- names(spec)
+  readme_new <- readme_sheet %>% filter(!field %in% live_readme$field)
+  if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0) {
+    logit("R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.")
+    if (!file.exists(BASELINE_PATH)) {
+      file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
+      logit("R9 addendum 10B: code baseline initialized from the current authoritative copy (retroactive reconciliation).")
+    }
+  } else {
+    snap <- file.path(SNAP_DIR, paste0(
+      "pre_update_", format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), ".xlsx"))
+    file.copy(TEMPLATE_PATH, snap, overwrite = TRUE)
+    wb <- loadWorkbook(TEMPLATE_PATH)
+    n_added <- 0L
+    for (sn in names(spec)) {
+      mcs <- missing_cols[[sn]]
+      if (!length(mcs)) next
+      lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
+      for (i in seq_along(mcs)) {
+        vals <- spec[[sn]][[mcs[i]]][match(lk, sk)]
+        writeData(wb, sn,
+                  setNames(data.frame(v = vals, stringsAsFactors = FALSE), mcs[i]),
+                  startCol = ncol(live[[sn]]) + i, startRow = 1)
+        n_added <- n_added + 1L
+      }
+      # registry hook: dropdowns/formatting for newly added columns go here
+      # (eif_lag_late needs none)
+    }
+    if (nrow(readme_new) > 0)
+      writeData(wb, "README", readme_new,
+                startRow = nrow(live_readme) + 2, colNames = FALSE)
+    saveWorkbook(wb, TEMPLATE_PATH, overwrite = TRUE)
+    # cell-level diff guard: no previously present cell may change
+    altered <- character(0)
+    for (sn in names(spec)) {
+      post <- readWorkbook(TEMPLATE_PATH, sheet = sn)
+      for (cc in names(live[[sn]])) {
+        pre_v <- norm_cells(live[[sn]][[cc]])
+        post_v <- norm_cells(post[[cc]])[seq_along(pre_v)]
+        bad <- which(!is.na(pre_v) & (is.na(post_v) | pre_v != post_v))
+        if (length(bad))
+          altered <- c(altered, sprintf("%s!%s rows %s", sn, cc,
+                                        paste(bad, collapse = ",")))
+      }
+    }
+    if (length(altered)) {
+      file.copy(snap, TEMPLATE_PATH, overwrite = TRUE)
+      logit(paste("R9 addendum 10B: HARD FAIL -- in-place update altered filled cells:",
+                  paste(altered, collapse = "; "), "-- snapshot restored."))
+      writeLines(log_lines, "output/repair_log.txt")
+      stop("Template update would alter filled cells; snapshot restored, nothing changed.")
+    }
+    file.copy(TEMPLATE_PATH, BASELINE_PATH, overwrite = TRUE)
+    logit(sprintf("R9 addendum 10B: in-place template update applied -- %d column(s) appended (%s), %d README row(s); snapshot %s; cell-level diff: 0 previously filled cells altered; code baseline refreshed.",
+                  n_added,
+                  paste(unlist(missing_cols), collapse = ", "),
+                  nrow(readme_new), basename(snap)))
+  }
+}
+check("R9: authoritative template present with instrument + anomalous-dyad sheets",
+      file.exists(TEMPLATE_PATH) &&
         nrow(dyad_sheet) == length(r1_rows) + nrow(r5) + nrow(rat_at_cutoff))
 
 # --- Post-repair state ------------------------------------------------------
@@ -829,7 +934,8 @@ cb <- tribble(
   "dur_deadline", "dyad", "derived (R9)", "(d_end - d_deadline)/30.44; NA until HP d_deadline arrives.",
   "dur_eif_legacy", "dyad", "derived (R9)", "(d_rat - d_eif)/30.44; legacy EIF-anchored measure, documentation only, never modeled.",
   "eif_lag_obs", "instrument", "derived (R9, addendum 3A)", "d_eif minus the ACTIVATING deposit: last pivotal-set deposit (rat_type 1; complete deposits only) or k_required-th earliest pivotal deposit (rat_type 2, derived in 00c). Post-EIF deposits under rat_type 2/3 are zero-lag by clause design and never lag discrepancies. Cross-check against eif_lag_clause; discrepancies feed R6 review.",
-  "d_eif_state", "dyad", "derived (R9 addendum 3A)", "Date the instrument enters into force for that member: collective d_eif where d_rat <= d_eif (window deposits bind on the collective date); own d_rat where deposited after collective EIF; NA if no deposit. rat_type 1 pivotal set equals d_eif by construction (violations -> R6 review). Documentation/descriptives only; never a DV anchor."
+  "d_eif_state", "dyad", "derived (R9 addendum 3A, amended 10A)", "Date the instrument enters into force for that member: collective d_eif where d_rat <= d_eif (window deposits bind on the collective date); d_rat + eif_lag_late for post-collective-EIF depositors where the clause specifies the lag (00c), else d_rat by convention; d_rat under rat_type 4 (max(d_rat, floor) for the fixed-date variant). NA if no deposit. rat_type 1 pivotal set equals d_eif by construction (violations -> R6 review). Documentation/descriptives only; never a DV anchor.",
+  "eif_state_basis", "dyad", "derived (R9 addendum 10A)", "clause = d_eif_state follows the clause (collective date, specified late-ratifier lag, or individual-activation semantics); convention = post-collective-EIF depositor under rt2/3 with a silent clause, d_eif_state = d_rat by convention. Cite wherever post-EIF timing statistics are quoted."
 )
 stopifnot(all(cb$column %in% names(d)))
 missing_cb <- setdiff(names(d), cb$column)

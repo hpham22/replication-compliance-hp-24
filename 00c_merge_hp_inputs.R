@@ -126,32 +126,64 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "eif_lag_clause_days", "k_required", "n_signatories",
                 "signatory_defined", "external_pivots", "n_external",
                 "rat_type_corrected", "consent_act", "eif_trigger",
+                "eif_lag_late",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
 
 filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
-n_in <- c(name = sum(filled(ti$instrument_name)),
-          sign = sum(filled(ti$d_sign_if_different)),
-          dl_days = sum(filled(ti$deadline_days)),
-          dl_anchor = sum(filled(ti$deadline_anchor)),
-          dl_type = sum(filled(ti$deadline_type)),
-          eiflag = sum(filled(ti$eif_lag_clause_days)),
-          k = sum(filled(ti$k_required)),
-          n_sig = sum(filled(ti$n_signatories)),
-          ext = sum(filled(ti$external_pivots)),
-          eifver = sum(filled(ti$eif_verify_flag)),
-          rt_corr = sum(filled(ti$rat_type_corrected)),
-          consent = sum(filled(ti$consent_act)),
-          eif_trig = sum(filled(ti$eif_trigger)),
-          adoptc = sum(filled(ti$d_adopt_confirmed)),
-          ratver = sum(filled(td$rat_verify_flag)),
+# R9 addendum 10B: HP work = divergence from the code-emitted baseline
+# snapshot, so code prefills (12.x pool facts, instrument-23 note, eif_class
+# rat_type mapping, ...) are never mistaken for HP input.
+BASELINE_PATH <- "data/template_snapshots/code_baseline.xlsx"
+norm_cells <- function(x) {
+  x <- trimws(as.character(x)); x[!nzchar(x) | is.na(x)] <- NA_character_; x
+}
+bl_ti <- bl_td <- bl_te <- NULL
+if (file.exists(BASELINE_PATH)) {
+  bl_ti <- openxlsx::readWorkbook(BASELINE_PATH, sheet = "instruments")
+  bl_td <- openxlsx::readWorkbook(BASELINE_PATH, sheet = "anomalous_dyads")
+  bl_te <- tryCatch(openxlsx::readWorkbook(BASELINE_PATH, sheet = "eif_class_master"),
+                    error = function(e) NULL)
+} else {
+  logit("WARNING: code baseline missing (data/template_snapshots/code_baseline.xlsx); falling back to any-filled-cell detection -- re-run 00a to establish the baseline.")
+}
+hp_n <- function(live_df, base_df, col, live_key, base_key) {
+  lv <- norm_cells(live_df[[col]])
+  if (is.null(base_df) || !col %in% names(base_df)) return(sum(!is.na(lv)))
+  bv <- norm_cells(base_df[[col]])[match(live_key, base_key)]
+  sum(!is.na(lv) & (is.na(bv) | lv != bv))
+}
+ti_key <- norm_cells(ti$instrument_id)
+bl_ti_key <- if (!is.null(bl_ti)) norm_cells(bl_ti$instrument_id) else NULL
+td_key <- paste(norm_cells(td$instrument_id), norm_cells(td$member))
+bl_td_key <- if (!is.null(bl_td))
+  paste(norm_cells(bl_td$instrument_id), norm_cells(bl_td$member)) else NULL
+hti <- function(col) hp_n(ti, bl_ti, col, ti_key, bl_ti_key)
+n_in <- c(name = hti("instrument_name"),
+          sign = hti("d_sign_if_different"),
+          dl_days = hti("deadline_days"),
+          dl_anchor = hti("deadline_anchor"),
+          dl_type = hti("deadline_type"),
+          eiflag = hti("eif_lag_clause_days"),
+          k = hti("k_required"),
+          n_sig = hti("n_signatories"),
+          ext = hti("external_pivots"),
+          lag_late = hti("eif_lag_late"),
+          eifver = hti("eif_verify_flag"),
+          rt_corr = hti("rat_type_corrected"),
+          consent = hti("consent_act"),
+          eif_trig = hti("eif_trigger"),
+          adoptc = hti("d_adopt_confirmed"),
+          ratver = hp_n(td, bl_td, "rat_verify_flag", td_key, bl_td_key),
           eif_class_hp = if (is.null(te)) 0L else
-            sum(!is.na(te$eif_class[!te$instrument_id %in% in_sample_ids])))
-logit(paste("Filled HP inputs found:",
+            hp_n(te, bl_te, "eif_class",
+                 norm_cells(te$instrument_id),
+                 if (!is.null(bl_te)) norm_cells(bl_te$instrument_id) else NULL))
+logit(paste("HP inputs beyond the code baseline:",
             paste(sprintf("%s=%d", names(n_in), n_in), collapse = ", ")))
 if (sum(n_in) == 0)
-  logit("Template is still blank -- nothing to merge; the checks below report the outstanding items.")
+  logit("No HP input beyond the code baseline -- nothing to merge; the checks below report the outstanding items.")
 
 # --- instrument-level merges ------------------------------------------------
 ti2 <- ti %>%
@@ -171,6 +203,7 @@ ti2 <- ti %>%
             hp_ext        = suppressWarnings(as.integer(external_pivots)),
             hp_n_ext      = suppressWarnings(as.integer(n_external)),
             hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
+            hp_lag_late   = suppressWarnings(as.integer(eif_lag_late)),
             hp_consent    = if_else(filled(consent_act),
                                     tolower(trimws(consent_act)), NA_character_),
             hp_eif_trig   = if_else(filled(eif_trigger),
@@ -204,6 +237,7 @@ d <- d %>%
     rat_type = coalesce(hp_rt_corr, rat_type),
     consent_act = hp_consent,
     eif_trigger = hp_eif_trig,
+    eif_lag_late = hp_lag_late,
     # addendum 4 verified pair: legacy d_eif is NEVER overwritten by hand;
     # d_eif_orig preserves it, d_eif_final = coalesce(verified, legacy), and
     # the working d_eif is set to d_eif_final so every downstream consumer
@@ -249,7 +283,8 @@ d <- d %>%
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
-         -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
+         -hp_lag_late, -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver,
+         -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
                 n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
@@ -416,7 +451,16 @@ d <- d %>%
     rat_type == 4 ~ d_rat,               # deposit_individual (addendum 5)
     is.na(d_eif) ~ as.Date(NA),
     d_rat <= d_eif ~ d_eif,
+    # addendum 10A: post-collective-EIF depositor binds at d_rat +
+    # eif_lag_late where the clause specifies it, else d_rat by convention
+    !is.na(eif_lag_late) ~ d_rat + eif_lag_late,
     TRUE ~ d_rat
+  ),
+  eif_state_basis = case_when(
+    is.na(d_eif_state) ~ NA_character_,
+    rat_type %in% c(2, 3) & !is.na(d_eif) & d_rat > d_eif &
+      is.na(eif_lag_late) ~ "convention",
+    TRUE ~ "clause"
   ))
 
 # --- R9 consistency validation (plan section 1) -----------------------------
@@ -551,6 +595,18 @@ rt4_state_viol <- d %>%
   distinct(instrument_id)
 vcheck("addendum 5/9B: d_eif_state == d_rat (deposit) / max(d_rat, floor) (fixed-date) for rat_type 4 (violations -> review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(rt4_state_viol)))
+# addendum 10A: eif_lag_late only on rat_type 2/3 (violations -> review)
+lag_late_stray <- inst %>%
+  filter(!is.na(eif_lag_late), !rat_type %in% c(2, 3))
+vcheck("addendum 10A: eif_lag_late only where rat_type in {2, 3} (violations -> review)",
+       TRUE, sprintf("%d violation(s); %d value(s) coded",
+                     nrow(lag_late_stray), sum(!is.na(inst$eif_lag_late))))
+lag_late_neg <- inst %>% filter(!is.na(eif_lag_late), eif_lag_late < 0)
+vcheck("addendum 10A: eif_lag_late >= 0 where present (0 = immediate)",
+       nrow(lag_late_neg) == 0,
+       if (nrow(lag_late_neg)) paste("violations:",
+         paste(lag_late_neg$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
 # addendum 9A: consent_act
 bad_consent <- inst %>%
   filter(!is.na(consent_act),
@@ -786,7 +842,7 @@ vcheck("instrument_name coverage",
 
 # --- R9 addendum 3B: eif_class over the full master corpus ------------------
 eif_mismatch <- eif_stray <- eif_nonestated <- tibble(instrument_id = character(0))
-eifB_supplied <- !is.null(te) && n_in["eif_class_hp"] > 0
+eifB_supplied <- !is.null(te) && n_in[["eif_class_hp"]] > 0
 if (is.null(te)) {
   logit("R9-3B: template predates addendum 3 (no eif_class_master sheet) -- Part B skipped; regenerate via 00a.")
 } else {
@@ -910,6 +966,11 @@ review <- bind_rows(
            member = sig_posteif_dyads$member,
            detail = sprintf("d_rat %s > d_eif %s", sig_posteif_dyads$d_rat,
                             sig_posteif_dyads$d_eif)),
+  if (nrow(lag_late_stray) > 0)
+    tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
+           instrument_id = lag_late_stray$instrument_id, member = NA_character_,
+           detail = sprintf("rat_type %d; late-ratifier lag applies to rat_type 2/3 only",
+                            lag_late_stray$rat_type)),
   if (nrow(rt4_state_viol) > 0)
     tibble(item = "addendum 5: d_eif_state != d_rat under individual activation",
            instrument_id = rt4_state_viol$instrument_id, member = NA_character_,
@@ -952,12 +1013,23 @@ if (nrow(review) > 0) {
 
 # --- save -------------------------------------------------------------------
 logit("")
+drop_stale_final <- function(reason) {
+  stale <- c("data/ratification_final.rds", "data/ratification_final.csv")
+  stale <- stale[file.exists(stale)]
+  if (length(stale)) {
+    file.remove(stale)
+    logit(sprintf("Stale %s removed (%s) -- 00b reverts to the repaired file.",
+                  paste(basename(stale), collapse = " + "), reason))
+  }
+}
 if (sum(n_in) == 0) {
-  logit("Blank template: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).")
+  logit("No HP input beyond the code baseline: data/ratification_final.rds NOT written (00b keeps using the repaired file until HP inputs arrive).")
+  drop_stale_final("no HP input beyond baseline")
 } else if (length(hard_fails) > 0) {
   logit(sprintf("%d HARD consistency check(s) FAILED -- data/ratification_final.rds NOT written; fix the template (see review list) and re-run:",
                 length(hard_fails)))
   for (h in hard_fails) logit(paste("  -", h))
+  drop_stale_final("hard consistency failure")
   writeLines(log_lines, "output/hp_merge_log.txt")
   stop("R9 consistency validation failed; final dataset not written.")
 } else {
