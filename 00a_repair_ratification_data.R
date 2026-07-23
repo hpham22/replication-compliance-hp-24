@@ -590,6 +590,7 @@ inst_sheet <- inst_sheet %>%
       instrument_id == "12.1" ~ sprintf(tac_note, 1L, "pool = 6, all ASEAN; external_pivots = 0"),
       instrument_id == "12.2" ~ sprintf(tac_note, 2L, "pool = 11 (10 + PNG); n_external = 1"),
       instrument_id == "12.3" ~ sprintf(tac_note, 3L, "pool ~ 27-28; n_signatories and n_external PENDING verification from the signature block; note the Canada/Turkey same-day-accession edge case -- resolve from the block and record the decision in eif_note"),
+      instrument_id == "23" ~ "case-illustrations entry 9 (likely MNP Agreement, Phnom Penh 2012-11-19): recorded d_eif = 2013-05-18 is EXACTLY signing + 180 days -- the clause cap, not the actual EIF (all ten deposits postdate it; last PHL 2016-06-14). Verify d_eif via the verified pair; expect consent_act = mixed and deadline_type/days per the 180-day clause.",
       TRUE ~ notes))
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 

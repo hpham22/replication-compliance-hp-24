@@ -98,3 +98,41 @@ exactly 60 days — consistent with k = 6 and a 60-day clause lag (feeds R7's
 Dyad-level `transition_exempt` dummy for member-differentiated carve-outs —
 within-instrument discretion test; instrument-level confounders drop out.
 **Slot:** future-research note; record only. **Status:** not for this round.
+
+## 9. Hard-capped unanimity, cap blown
+
+**Instrument:** TBC — adopted 19 Nov 2012, Phnom Penh; likely ASEAN Agreement
+on the Movement of Natural Persons. *(Dataset candidate: instrument 23 — see
+cross-check.)*
+Clause requires all ten members to notify or deposit within 180 days of
+signing (deadline ≈ 18 May 2013; `consent_act = mixed`, the addendum 9 anchor
+case). Entry into force came approximately three years past the cap (mid-2016
+if MNP — confirm from `d_eif`). Starkest instance of imperfect obligation in
+the corpus: a drafted deadline inside a unanimous-activation clause,
+collectively missed by ~30 months with no consequence. Direct evidence for
+the deadline-as-pivotality-patch exploratory test (addendum 2): the patch
+failed here, suggesting deadlines restore little of the hazard unanimity
+suppresses when nothing enforces the cap — the exploratory comparison across
+rat_type 1 instruments can quantify this beyond the anecdote.
+**Slot:** theory (imperfect obligation; deadline-patch discussion) and
+exploratory results.
+**Pending:** instrument identity confirmation; `d_eif` verification;
+per-member deposit order — the overshoot's anatomy matters: one laggard
+holding nine ready states hostage versus a general crawl are different
+stories about where the waiting equilibrium bites, and the deposit sequence
+distinguishes them.
+**Source:** clause text (HP pass); EIF and deposit order via CIL/R10.
+*Dataset cross-check (supports all three pending items, CIL confirmation
+still owed):* instrument **23** matches — adopted 2012-11-19, rat_type 1,
+polcat 9 (immigration, consistent with MNP). Its recorded `d_eif` is
+**2013-05-18 = signing + 180 days exactly**: the file stored the clause cap
+as the EIF, not the actual entry into force — which is why 23 was the
+extreme case in the R6 audit (zero deposits at or before its recorded EIF;
+`eif_review_flag` pre-filled 1). All ten deposits postdate the cap: MYS
+2013-06-17 (one month over), then THA, SGP, MMR, VNM, BRN by Sep 2013 —
+six members within ~4 months of the cap — KHM 2014-02, IDN 2015-07,
+LAO 2016-01, PHL 2016-06-14 (last; implies actual EIF ≈ mid-2016,
+~37 months past the cap). Anatomy: not a single holdout — a general crawl
+past the cap with a straggling three-member tail (IDN/LAO/PHL, 2–3 years
+over), i.e. the waiting equilibrium bites in the tail, not at one veto
+point.
