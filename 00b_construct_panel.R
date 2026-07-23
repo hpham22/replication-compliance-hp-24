@@ -115,14 +115,51 @@ gate("member-year harvest internally consistent outside documented polity2 confl
 logit("NOTE (BLOCKED-adjacent): coverage limited to years observed in the source file; full member-year covariate refresh from original sources is an HP/external item.")
 
 # --- 2. Dyad-level file -----------------------------------------------------
+# R9 addendum 11A: structurally ineligible dyads (gated instrument, member
+# never ratified the parent) carry no risk interval -- excluded from the
+# risk set entirely and tallied separately from censored dyads.
+if (!"ineligible" %in% names(d)) d$ineligible <- 0L
+if (!"d_parent_rat" %in% names(d)) d$d_parent_rat <- as.Date(NA)
+inelig <- d %>% filter(ineligible == 1)
+saveRDS(inelig, "data/ineligible_dyads.rds")
+if (nrow(inelig) > 0)
+  logit(sprintf("Addendum 11A: %d structurally ineligible dyad(s) excluded from the risk set (never ratified the gating parent): %s. Tallied separately -- NOT censored laggards.",
+                nrow(inelig),
+                paste(sprintf("%s/%s", inelig$instrument_id, inelig$member),
+                      collapse = ", ")))
 dyads <- d %>%
-  filter(flag_r5 == 0) %>%              # negative durations await HP (R5)
+  filter(flag_r5 == 0, ineligible == 0) %>%
   mutate(
+    # gated dyads enter the risk set at max(adoption, own parent-ratification)
+    d_entry = pmax(d_adopt,
+                   if_else(!is.na(parent_instrument) & !is.na(d_parent_rat),
+                           d_parent_rat, d_adopt)),
     dur = pmax(dur_adopt, ONE_DAY),     # same-day ratifications -> 1 day
     flag_zero_dur = as.integer(dur_adopt <= 0),
     event = status,
     adopt_year = year(d_adopt)
   )
+# Same-day family deposits (member ratifies parent and gated protocol on
+# one day) are legitimate instant risk: floor to a one-day interval, like
+# same-day ratifications. Only GATED dyads whose entry strictly postdates
+# their endpoint (parent ratified after the cutoff, or the 00c-reviewed
+# consent-before-parent inconsistency) carry no risk interval.
+dyads <- dyads %>%
+  mutate(d_entry = if_else(!is.na(parent_instrument) & event == 1 &
+                             !is.na(d_parent_rat) & d_parent_rat == d_rat,
+                           pmax(d_adopt, d_end - 1), d_entry))
+entry_after_end <- dyads %>%
+  filter(!is.na(parent_instrument), d_entry >= d_end)
+if (nrow(entry_after_end) > 0) {
+  logit(sprintf("Addendum 11A: %d gated dyad(s) with risk entry at/after their endpoint excluded (parent ratified after cutoff, or consent-before-parent under 00c review): %s.",
+                nrow(entry_after_end),
+                paste(sprintf("%s/%s", entry_after_end$instrument_id,
+                              entry_after_end$member), collapse = ", ")))
+  saveRDS(bind_rows(inelig, entry_after_end %>% mutate(ineligible = 2L)),
+          "data/ineligible_dyads.rds")
+  dyads <- dyads %>%
+    filter(is.na(parent_instrument) | d_entry < d_end)
+}
 n_zero <- sum(dyads$flag_zero_dur)
 logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratifications floored at one day.",
               nrow(dyads), sum(d$flag_r5), n_zero))
@@ -151,22 +188,26 @@ panel <- dyads %>%
   select(instrument_id, member, d_adopt, d_end, dur, event, adopt_year,
          rat_type, polcat, type, avzcomplex, delms, k_required, k_share,
          members_at_adoption, legacy_no_dl, clmv, accession,
+         d_entry,
          any_of(c("d_deadline", "deadline_days", "deadline_anchor",
                   "deadline_type", "has_deadline", "hard_deadline",
                   "dur_deadline", "instrument_name",
                   "flag_sign_diff", "dur_sign", "hp_rat_fix",
                   "n_signatories", "signatory_defined", "external_pivots",
                   "n_external", "activating_set_n", "asean_share",
-                  "consent_act", "eif_trigger")),
+                  "consent_act", "eif_trigger", "eif_lag_late",
+                  "eif_state_basis", "parent_instrument", "d_parent_rat",
+                  "threshold_composite")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
-  mutate(end_year = pmax(year(d_end), adopt_year)) %>%
+  mutate(end_year = pmax(year(d_end), adopt_year),
+         entry_year = pmax(year(d_entry), adopt_year)) %>%
   rowwise() %>%
-  mutate(ivl = list(tibble(cal_year = adopt_year:end_year))) %>%
+  mutate(ivl = list(tibble(cal_year = entry_year:end_year))) %>%
   ungroup() %>%
   unnest(ivl) %>%
   mutate(
-    ivl_start_date = pmax(d_adopt, as.Date(paste0(cal_year, "-01-01"))),
+    ivl_start_date = pmax(d_entry, d_adopt, as.Date(paste0(cal_year, "-01-01"))),
     ivl_end_date   = pmin(d_adopt + dur * MONTH,
                           as.Date(paste0(cal_year + 1, "-01-01"))),
     t_start = as.numeric(ivl_start_date - d_adopt) / MONTH,

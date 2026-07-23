@@ -567,6 +567,11 @@ inst_sheet <- d %>%
     rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
     eif_lag_late      = NA_integer_,   # addendum 10A: late-ratifier lag (rt2/3;
                                        # 0 = immediate, blank = unspecified)
+    parent_instrument = NA_character_, # addendum 11A: clause-stated eligibility
+                                       # gate on a parent instrument
+    threshold_composite = NA_integer_, # addendum 11B: distribution requirement
+                                       # beyond a count (0/1)
+    threshold_composite_note = NA_character_,
     consent_act       = NA_character_, # addendum 9A: ratification / notification / mixed
     eif_trigger       = NA_character_, # addendum 9B: rat_type 4 only --
                                        # deposit_individual / fixed_date_individual
@@ -603,6 +608,40 @@ inst_sheet <- inst_sheet %>%
       instrument_id == "12.3" ~ sprintf(tac_note, 3L, "pool ~ 27-28; n_signatories and n_external PENDING verification from the signature block; note the Canada/Turkey same-day-accession edge case -- resolve from the block and record the decision in eif_note"),
       instrument_id == "23" ~ "case-illustrations entry 9 (likely MNP Agreement, Phnom Penh 2012-11-19): recorded d_eif = 2013-05-18 is EXACTLY signing + 180 days -- the clause cap, not the actual EIF (all ten deposits postdate it; last PHL 2016-06-14). Verify d_eif via the verified pair; expect consent_act = mixed and deadline_type/days per the 180-day clause.",
       TRUE ~ notes))
+# R9 addendum 11C: MAAS family prefills (30-family in this vintage: all
+# adopted 2009-05-20, Manila; mapping 30.x = Protocol x ASSUMED -- HP
+# confirms against their file via the notes cells). Applied to the live
+# template as empty-cell patches only; HP fills always win.
+maas_caveat <- "MAAS family (addendum 11C; 30.x = Px mapping assumed -- confirm against HP file)"
+inst_sheet <- inst_sheet %>%
+  mutate(
+    k_required = case_when(instrument_id %in% c("30", "30.3", "30.4", "30.5", "30.6") ~ 3L,
+                           TRUE ~ k_required),
+    eif_lag_clause_days = case_when(
+      instrument_id %in% c("30", "30.1", "30.2", "30.3", "30.4", "30.5", "30.6") ~ 0L,
+      TRUE ~ eif_lag_clause_days),
+    consent_act = case_when(instrument_id == "30" ~ "ratification",
+                            TRUE ~ consent_act),
+    rat_type_corrected = case_when(instrument_id %in% c("30.1", "30.2") ~ 4L,
+                                   instrument_id == "30.3" ~ 2L,
+                                   TRUE ~ rat_type_corrected),
+    eif_trigger = case_when(instrument_id %in% c("30.1", "30.2") ~ "deposit_individual",
+                            TRUE ~ eif_trigger),
+    parent_instrument = case_when(instrument_id %in% c("30.1", "30.2") ~ "30",
+                                  TRUE ~ parent_instrument),
+    threshold_composite = case_when(instrument_id %in% c("30.3", "30.4") ~ 1L,
+                                    TRUE ~ threshold_composite),
+    threshold_composite_note = case_when(
+      instrument_id %in% c("30.3", "30.4") ~
+        "3rd instrument must come from >= 2 different ASEAN Sub-regions (BIMP / CLMV+T groupings per the MAAS annexes -- record the mapping used when verifying d_eif)",
+      TRUE ~ threshold_composite_note),
+    notes = case_when(
+      instrument_id == "30" ~ paste0(maas_caveat, ": parent (MAAS); rat_type 2 k=3, lag 0, inter se, eif_lag_late silent, consent ratification."),
+      instrument_id %in% c("30.1", "30.2") ~ paste0(maas_caveat, ": P1/P2 -- individual activation, eligibility gated on parent ratification (parent_instrument = 30)."),
+      instrument_id %in% c("30.3", "30.4") ~ paste0(maas_caveat, ": P3/P4 -- composite threshold (>= 2 sub-regions); d_eif verified manually under the composite rule; parent_instrument NOT prefilled -- fill = 30 only if the FULL text contains P1/P2-style eligibility language (excerpts do not)."),
+      instrument_id %in% c("30.5", "30.6") ~ paste0(maas_caveat, ": P5/P6 -- plain k=3; same parent-linkage verification caveat as P3/P4."),
+      TRUE ~ notes))
+logit("R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.")
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 
 # immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
@@ -644,6 +683,7 @@ readme_sheet <- tibble(field = c(
   "n_signatories / signatory_defined",
   "external_pivots / n_external", "rat_type_corrected",
   "consent_act", "eif_trigger", "eif_lag_late",
+  "parent_instrument", "threshold_composite / threshold_composite_note",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -667,6 +707,8 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 9A. The consent act the EIF/ratification sentence requires: ratification (instruments of ratification/approval/acceptance), notification (notification of completed internal procedures, no ratification instrument), mixed (clause permits either, e.g. have notified or, where necessary, deposited instruments of ratification). Explicit value for ALL in-sample instruments per the blank-vs-zero convention. d_rat semantics generalize to the date of the consent act the clause requires.",
     "R9 addendum 9B, rat_type 4 only (blank for rat_type 1-3): deposit_individual = EIF for each state on its own deposit (existing class); fixed_date_individual = EIF on a clause-specified calendar date for states that have deposited by then, on deposit thereafter (explicit inter se scope). For fixed_date_individual: record the clause-fixed date via the d_eif_verified pair with an eif_note marking it clause-fixed; leave eif_lag_clause_days BLANK (exempt from lag validation); deadline_type = none -- the date is a commencement floor with self-borne cost only, never code deadline_days off it.",
     "R9 addendum 10A. Days between a POST-threshold deposit and entry into force for that depositor, where the clause specifies it. rat_type 2 and 3 only; blank for rat_type 1/4 and wherever the clause is silent (blank = unspecified; 0 is substantive = immediate effect on deposit). Known settings: counter-terrorism convention family = 0; the earlier k = 2 and k = 3 instruments = blank (silent); the new k = 2 clause = 30 (each late ratifier's EIF = own deposit + 30).",
+    "R9 addendum 11A. The parent instrument whose ratification is a clause-stated PRECONDITION for consenting to this instrument (e.g. subject to ratification by the Contracting Parties who have ratified the Agreement). Blank where no precondition exists -- mere family membership does NOT fill this column. Supersedes fractional-ID inference (R8) as the authoritative dependency graph. Panel effect: gated dyads enter the risk set at max(adoption, own parent-ratification date); members that never ratified the parent are structurally ineligible (excluded, tallied separately -- not censored laggards).",
+    "R9 addendum 11B. threshold_composite = 1 where the activation threshold includes a distribution requirement beyond a count (e.g. third instrument from at least two different ASEAN Sub-regions); state the requirement (and any grouping used) in threshold_composite_note. Composite instruments are exempt from the automatic kth-deposit EIF-lag derivation/validation -- verify d_eif manually against the deposit sequence plus the grouping. k_required still carries the count component.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -779,7 +821,18 @@ if (!file.exists(TEMPLATE_PATH)) {
     setdiff(names(spec[[sn]]), names(live[[sn]])))
   names(missing_cols) <- names(spec)
   readme_new <- readme_sheet %>% filter(!field %in% live_readme$field)
-  if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0) {
+  pending_patches <- 0L
+  for (sn in c("instruments", "eif_class_master")) {
+    lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
+    for (cc in setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
+                       "instrument_id")) {
+      sv <- norm_cells(spec[[sn]][[cc]][match(lk, sk)])
+      lv <- norm_cells(live[[sn]][[cc]])
+      pending_patches <- pending_patches + sum(!is.na(sv) & is.na(lv))
+    }
+  }
+  if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0 &&
+      pending_patches == 0) {
     logit("R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.")
   } else {
     snap <- file.path(SNAP_DIR, paste0(
@@ -804,6 +857,29 @@ if (!file.exists(TEMPLATE_PATH)) {
     if (nrow(readme_new) > 0)
       writeData(wb, "README", readme_new,
                 startRow = nrow(live_readme) + 2, colNames = FALSE)
+    # empty-cell prefill patches: spec values (e.g. MAAS facts) written only
+    # where the live cell is EMPTY -- HP fills always win; every patch is
+    # itself checked by the cell diff below (empty -> value is permitted)
+    n_patched <- 0L
+    for (sn in c("instruments", "eif_class_master")) {
+      lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
+      common <- setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
+                        c("instrument_id"))
+      for (cc in common) {
+        sv <- spec[[sn]][[cc]][match(lk, sk)]
+        lv <- norm_cells(live[[sn]][[cc]])
+        idx <- which(!is.na(norm_cells(sv)) & is.na(lv))
+        for (i in idx) {
+          writeData(wb, sn, sv[i],
+                    startCol = match(cc, names(live[[sn]])), startRow = i + 1,
+                    colNames = FALSE)
+          n_patched <- n_patched + 1L
+        }
+      }
+    }
+    if (n_patched > 0)
+      logit(sprintf("R9 addendum 10B/11C: %d empty cell(s) patched with spec prefills (HP fills untouched).",
+                    n_patched))
     saveWorkbook(wb, TEMPLATE_PATH, overwrite = TRUE)
     # cell-level diff guard: no previously present cell may change
     altered <- character(0)

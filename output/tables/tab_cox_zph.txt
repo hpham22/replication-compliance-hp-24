@@ -2,24 +2,24 @@ Grambsch-Therneau PH tests (on unclustered refits)
 
 Model 3:
                              chisq df            p
-zkofecgi_adopt            16.07248  1 6.096346e-05
-rat_type_f                61.24256  3 3.189624e-13
-zkofecgi_adopt:rat_type_f 21.19089  3 9.609050e-05
-GLOBAL                    93.81313  7 2.034725e-17
+zkofecgi_adopt            15.49210  1 8.285078e-05
+rat_type_f                41.90655  3 4.199561e-09
+zkofecgi_adopt:rat_type_f 23.30651  3 3.485744e-05
+GLOBAL                    76.54935  7 6.946361e-14
 
 Model 4:
                                chisq df            p
-zkofecgi_adopt             3.6897843  1 0.0547466970
-rat_type_f                 2.7008227  2 0.2591336385
-ge_wgi                     5.6255796  1 0.0177002116
-polity2                    0.6801581  1 0.4095322961
-W4                         0.5787113  1 0.4468178899
-ln_gdppc                   5.2498713  1 0.0219483944
-trade_open                 2.6430642  1 0.1040027743
-polcat_f                   9.5008012  2 0.0086482299
-decade                     7.2259401  1 0.0071857532
-consent_f                  0.2577960  1 0.6116383818
-zkofecgi_adopt:rat_type_f  3.8503139  2 0.1458528648
-GLOBAL                    40.6549710 14 0.0002015166
+zkofecgi_adopt             6.5628045  1 0.0104132127
+rat_type_f                 1.0735286  2 0.5846368907
+ge_wgi                    10.1655345  1 0.0014309043
+polity2                    0.8030692  1 0.3701773063
+W4                         0.7900443  1 0.3740867195
+ln_gdppc                   8.4203588  1 0.0037104257
+trade_open                 6.4036372  1 0.0113886808
+polcat_f                  13.7025279  2 0.0010581174
+decade                    15.0259983  1 0.0001060402
+consent_f                  1.4163875  1 0.2339989114
+zkofecgi_adopt:rat_type_f  6.4706310  2 0.0393477882
+GLOBAL                    42.2259579 14 0.0001138250
 
-Preferences term does not violate PH at 5%; no ln(t) interaction added.
+zkofecgi_adopt violates PH (p < 0.05): Model 4 re-estimated with zkofecgi_adopt x ln(t) (draft's handling; panel is episode-split). Its main effect then reads at ln(t) = 0, i.e. one month after adoption.

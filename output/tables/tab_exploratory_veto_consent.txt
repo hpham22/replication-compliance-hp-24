@@ -4,16 +4,16 @@ dampen hazards under ratification-type consent, not under notification.
 EXPLORATORY -- consent type is drafted with the instrument.
 
                                      coef exp(coef)   se(coef)  robust se
-polity2                        0.01362054 1.0137137 0.02814194 0.01297989
-consent_fmixed                 1.70818603 5.5189412 0.33856943 0.47451829
-consent_fnotification          1.54460044 4.6860989 0.33105406 0.44527396
-zkofecgi_adopt                 0.05921938 1.0610080 0.13133551 0.11957907
-polity2:consent_fmixed        -0.06686329 0.9353231 0.04407393 0.02253503
-polity2:consent_fnotification -0.03431036 0.9662716 0.04379551 0.01543688
-                                      z     Pr(>|z|)
-polity2                        1.049357 0.2940137633
-consent_fmixed                 3.599832 0.0003184231
-consent_fnotification          3.468877 0.0005226393
-zkofecgi_adopt                 0.495232 0.6204363860
-polity2:consent_fmixed        -2.967082 0.0030064114
-polity2:consent_fnotification -2.222623 0.0262412237
+polity2                        0.00622388 1.0062433 0.02441926 0.01244799
+consent_fmixed                 1.26474310 3.5421826 0.30384423 0.48671035
+consent_fnotification          1.12503303 3.0803186 0.29819358 0.46169031
+zkofecgi_adopt                 0.04869565 1.0499008 0.12171022 0.10350353
+polity2:consent_fmixed        -0.05303779 0.9483442 0.04173722 0.02102747
+polity2:consent_fnotification -0.02443703 0.9758591 0.04165802 0.01511152
+                                       z    Pr(>|z|)
+polity2                        0.4999909 0.617081495
+consent_fmixed                 2.5985539 0.009361733
+consent_fnotification          2.4367698 0.014819108
+zkofecgi_adopt                 0.4704734 0.638016863
+polity2:consent_fmixed        -2.5223097 0.011658701
+polity2:consent_fnotification -1.6171125 0.105854005

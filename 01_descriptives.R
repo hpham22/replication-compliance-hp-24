@@ -279,6 +279,20 @@ if (nrow(fdi) > 0) {
   cat("Fixed-date launch-cohort exhibit saved.\n")
 }
 
+# --- Structurally ineligible dyads (R9 addendum 11A) ------------------------
+inel_f <- "data/ineligible_dyads.rds"
+inel <- if (file.exists(inel_f)) readRDS(inel_f) else NULL
+cat(sprintf("Ineligible dyads (addendum 11A): %d excluded from the risk set (not censored laggards).\n",
+            if (is.null(inel)) 0L else nrow(inel)))
+write(if (!is.null(inel) && nrow(inel) > 0) c(
+  "",
+  sprintf("Structurally ineligible dyads (addendum 11A): %d -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2). Excluded from the risk set; NOT censored laggards:",
+          nrow(inel)),
+  capture.output(print(inel %>% count(instrument_id, ineligible) %>%
+                         as.data.frame(), row.names = FALSE))
+) else c("", "Structurally ineligible dyads (addendum 11A): none."),
+  file = "output/descriptives_summary.txt", append = TRUE)
+
 # --- Accession footnote (R6 descriptive) ------------------------------------
 acc <- dyads %>% filter(accession == 1)
 writeLines(c(

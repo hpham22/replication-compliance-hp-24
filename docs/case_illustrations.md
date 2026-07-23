@@ -136,3 +136,28 @@ LAO 2016-01, PHL 2016-06-14 (last; implies actual EIF ≈ mid-2016,
 past the cap with a straggling three-member tail (IDN/LAO/PHL, 2–3 years
 over), i.e. the waiting equilibrium bites in the tail, not at one veto
 point.
+
+## 10. MAAS family: one signing day, three activation designs
+
+**Instruments:** MAAS parent + P1–P6; dataset candidates 30 and 30.1–30.6
+(all adopted 2009-05-20, Manila; polcat 10; mapping 30.x = Px assumed,
+pending HP's file).
+Individual activation for intra-sub-region rights (no coordination needed),
+composite threshold for inter-sub-region rights (the rule encodes the
+geography that makes the good valuable), plain k = 3 for capital-city and
+parent instruments (mass without composition). Activation design tracks the
+network structure of the traffic rights within a single family — the
+strongest rules-are-chosen exhibit in the corpus, surpassing the Bali
+contrast.
+**Slot:** theory (selection discussion) and the selection-model
+interpretation.
+**Pending:** adoption date and IDs from HP's file; P3/P4 EIF verification
+under the composite rule; confirmation of eligibility language in P3–P6
+full texts.
+**Source:** clause texts (HP pass).
+*Dataset cross-check:* the 30-family is the only seven-instrument family
+adopted on one day (2009-05-20, matching the MAAS signing at Manila), all
+transportation (polcat 10) — Agreement + six Protocols. Current file coding
+already differentiates within the family (rat_type 2 vs 3 mix), consistent
+with heterogeneous activation designs; prefills per addendum 11C staged on
+these IDs with the mapping caveat in every notes cell.

@@ -126,7 +126,8 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "eif_lag_clause_days", "k_required", "n_signatories",
                 "signatory_defined", "external_pivots", "n_external",
                 "rat_type_corrected", "consent_act", "eif_trigger",
-                "eif_lag_late",
+                "eif_lag_late", "parent_instrument", "threshold_composite",
+                "threshold_composite_note",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
@@ -170,6 +171,8 @@ n_in <- c(name = hti("instrument_name"),
           n_sig = hti("n_signatories"),
           ext = hti("external_pivots"),
           lag_late = hti("eif_lag_late"),
+          parent = hti("parent_instrument"),
+          composite = hti("threshold_composite"),
           eifver = hti("eif_verify_flag"),
           rt_corr = hti("rat_type_corrected"),
           consent = hti("consent_act"),
@@ -204,6 +207,12 @@ ti2 <- ti %>%
             hp_n_ext      = suppressWarnings(as.integer(n_external)),
             hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
             hp_lag_late   = suppressWarnings(as.integer(eif_lag_late)),
+            hp_parent     = if_else(filled(parent_instrument),
+                                    trimws(as.character(parent_instrument)),
+                                    NA_character_),
+            hp_composite  = suppressWarnings(as.integer(threshold_composite)),
+            hp_comp_note  = if_else(filled(threshold_composite_note),
+                                    trimws(threshold_composite_note), NA_character_),
             hp_consent    = if_else(filled(consent_act),
                                     tolower(trimws(consent_act)), NA_character_),
             hp_eif_trig   = if_else(filled(eif_trigger),
@@ -238,6 +247,9 @@ d <- d %>%
     consent_act = hp_consent,
     eif_trigger = hp_eif_trig,
     eif_lag_late = hp_lag_late,
+    parent_instrument = hp_parent,
+    threshold_composite = hp_composite,
+    threshold_composite_note = hp_comp_note,
     # addendum 4 verified pair: legacy d_eif is NEVER overwritten by hand;
     # d_eif_orig preserves it, d_eif_final = coalesce(verified, legacy), and
     # the working d_eif is set to d_eif_final so every downstream consumer
@@ -283,8 +295,8 @@ d <- d %>%
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
-         -hp_lag_late, -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver,
-         -hp_d_adopt)
+         -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
+         -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
                 n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
@@ -408,6 +420,24 @@ if (n_beyond > 0)
   logit(sprintf("CENSORING DISCIPLINE: %d verified deposit date(s) postdate the cutoff -- recorded but censored in analysis. Refresh the cutoff in ONE uniform sweep for all instruments (never selectively) to admit them.",
                 n_beyond))
 
+# --- R9 addendum 11A: parent-conditioned eligibility ------------------------
+# d_parent_rat = the member's ratification date on the gating parent;
+# ineligible = gated instrument & member never ratified the parent
+# (structurally not at risk -- excluded from the risk set in 00b, tallied
+# separately from censored dyads).
+parent_tbl <- d %>%
+  select(parent_instrument2 = instrument_id, member,
+         d_parent_rat = d_rat, parent_status = status)
+d <- d %>%
+  left_join(parent_tbl,
+            by = c("parent_instrument" = "parent_instrument2", "member")) %>%
+  mutate(ineligible = as.integer(!is.na(parent_instrument) &
+                                   !(parent_status %in% 1)))
+n_gated <- n_distinct(d$instrument_id[!is.na(d$parent_instrument)])
+if (n_gated > 0)
+  logit(sprintf("Addendum 11A: %d gated instrument(s); %d structurally ineligible dyad(s) (never ratified the parent) -- excluded from the risk set in 00b, tallied separately.",
+                n_gated, sum(d$ineligible)))
+
 # --- re-derive downstream columns ------------------------------------------
 d <- d %>%
   mutate(
@@ -430,7 +460,8 @@ eif_obs <- d %>%
       dep <- sort(d_rat[!is.na(d_rat)])
       # addendum 6: for signatory-defined clauses the activating set is the
       # signatory list; the activating deposit is the n_signatories-th
-      if (rt == 1 && sig && !is.na(ns) && length(dep) >= ns)
+      if (isTRUE(first(threshold_composite) == 1)) NA_real_   # addendum 11B
+      else if (rt == 1 && sig && !is.na(ns) && length(dep) >= ns)
         as.numeric(first(d_eif) - dep[ns])
       else if (rt == 1 && !sig && length(dep) == n())
         as.numeric(first(d_eif) - max(dep))
@@ -558,7 +589,8 @@ vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-de
 # +/- 7 days recording tolerance -> k must fall between the strict and loose
 # boundary counts
 k_at_eif <- d %>%
-  filter(rat_type == 2, accession == 0, !external_pivots %in% 1) %>%
+  filter(rat_type == 2, accession == 0, !external_pivots %in% 1,
+         !threshold_composite %in% 1) %>%
   group_by(instrument_id) %>%
   summarise(k = first(k_required), lag = first(eif_lag_clause),
             boundary = first(d_eif) - first(coalesce(eif_lag_clause, NA_integer_)),
@@ -607,6 +639,56 @@ vcheck("addendum 10A: eif_lag_late >= 0 where present (0 = immediate)",
        if (nrow(lag_late_neg)) paste("violations:",
          paste(lag_late_neg$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
+# addendum 11A: parent_instrument
+parent_bad_ref <- inst %>%
+  filter(!is.na(parent_instrument),
+         !parent_instrument %in% in_sample_ids)
+vcheck("addendum 11A: parent_instrument references an in-corpus ID",
+       nrow(parent_bad_ref) == 0,
+       if (nrow(parent_bad_ref)) paste("violations:",
+         paste(sprintf("%s -> %s", parent_bad_ref$instrument_id,
+                       parent_bad_ref$parent_instrument), collapse = ", ")) else "",
+       hard = TRUE)
+# cycle check: walk the dependency graph from every gated instrument
+pmap <- setNames(inst$parent_instrument, inst$instrument_id)
+has_cycle <- function(id) {
+  seen <- character(0)
+  while (!is.na(id) && !is.null(id)) {
+    if (id %in% seen) return(TRUE)
+    seen <- c(seen, id)
+    id <- unname(pmap[id])
+    if (is.null(id)) id <- NA_character_
+  }
+  FALSE
+}
+cyc <- names(pmap)[!is.na(pmap)]
+cyc <- cyc[vapply(cyc, has_cycle, logical(1))]
+vcheck("addendum 11A: no cycles in the parent dependency graph",
+       length(cyc) == 0,
+       if (length(cyc)) paste("cycle through:", paste(cyc, collapse = ", "))
+       else sprintf("%d gated instrument(s)", sum(!is.na(inst$parent_instrument))),
+       hard = TRUE)
+consent_before_parent <- d %>%
+  filter(!is.na(parent_instrument), !is.na(d_rat), !is.na(d_parent_rat),
+         d_rat < d_parent_rat) %>%
+  select(instrument_id, member, d_rat, d_parent_rat)
+vcheck("addendum 11A: consent on a gated instrument >= own parent-ratification date (violations -> review)",
+       TRUE, sprintf("%d violation(s)", nrow(consent_before_parent)))
+# addendum 11B: threshold_composite
+comp_bad <- inst %>%
+  filter(!is.na(threshold_composite), !threshold_composite %in% c(0, 1))
+vcheck("addendum 11B: threshold_composite in {0, 1}",
+       nrow(comp_bad) == 0,
+       if (nrow(comp_bad)) paste("violations:",
+         paste(comp_bad$instrument_id, collapse = ", ")) else "", hard = TRUE)
+vcheck("addendum 11B: threshold_composite_note present where composite = 1",
+       all(!is.na(inst$threshold_composite_note[inst$threshold_composite %in% 1])),
+       sprintf("%d of %d noted",
+               sum(!is.na(inst$threshold_composite_note[inst$threshold_composite %in% 1])),
+               sum(inst$threshold_composite %in% 1)))
+if (any(inst$threshold_composite %in% 1))
+  logit(sprintf("addendum 11B: %d composite-threshold instrument(s) exempt from the kth-deposit eif_lag_obs derivation and boundary check; d_eif verified manually. Machine-readable sub-region grouping not yet coded -- the informational recompute is skipped (add the grouping to enable it).",
+                sum(inst$threshold_composite %in% 1)))
 # addendum 9A: consent_act
 bad_consent <- inst %>%
   filter(!is.na(consent_act),
@@ -966,6 +1048,13 @@ review <- bind_rows(
            member = sig_posteif_dyads$member,
            detail = sprintf("d_rat %s > d_eif %s", sig_posteif_dyads$d_rat,
                             sig_posteif_dyads$d_eif)),
+  if (nrow(consent_before_parent) > 0)
+    tibble(item = "addendum 11A: consent precedes own parent ratification",
+           instrument_id = consent_before_parent$instrument_id,
+           member = consent_before_parent$member,
+           detail = sprintf("d_rat %s < parent d_rat %s",
+                            consent_before_parent$d_rat,
+                            consent_before_parent$d_parent_rat)),
   if (nrow(lag_late_stray) > 0)
     tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
            instrument_id = lag_late_stray$instrument_id, member = NA_character_,

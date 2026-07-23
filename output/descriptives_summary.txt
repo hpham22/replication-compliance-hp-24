@@ -4,17 +4,21 @@ Pivotal-set members with d_rat > collective d_eif, per instrument.
 By rule (rat_type 1 = structural zero by construction; rat_type 4 = share undefined, every deposit self-activating; both shown for contrast):
                     rule instruments mean_share median_share
                Unanimous          84      0.000          0.0
-         Subset (k of n)          29      0.489          0.5
-      Participating only           5      0.260          0.3
- Individual (rat_type 4)           2         NA           NA
+         Subset (k of n)          29      0.482          0.5
+      Participating only           3      0.100          0.0
+ Individual (rat_type 4)           4         NA           NA
 rat_type 4: post-collective-EIF share undefined (no collective trigger); per-state immediacy -- each deposit activates the instrument for that state on the deposit date.
 
 Months between collective EIF and post-EIF deposits:
                rule n_deposits mean_months median_months
-    Subset (k of n)        141        24.5          16.2
- Participating only         13        19.4          14.8
-Basis of post-EIF member EIF dates (addendum 10A): convention = 154. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.
+    Subset (k of n)        139        24.0          16.2
+ Participating only          3        44.1          56.4
+Basis of post-EIF member EIF dates (addendum 10A): convention = 142. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.
 
-HEADLINE (theory section): across rat_type 2/3 instruments, on average 46% of pivotal-set members ratify only after the instrument is already in force.
+HEADLINE (theory section): across rat_type 2/3 instruments, on average 45% of pivotal-set members ratify only after the instrument is already in force.
 Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.
 Dot plot: output/figures/fig_freeride_dotplot.pdf
+
+Structurally ineligible dyads (addendum 11A): 1 -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2). Excluded from the risk set; NOT censored laggards:
+ instrument_id ineligible n
+          30.2          2 1

@@ -1,16 +1,17 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-HP inputs beyond the code baseline: name=35, sign=0, dl_days=3, dl_anchor=3, dl_type=12, eiflag=31, k=11, n_sig=7, ext=6, lag_late=0, eifver=4, rt_corr=7, consent=10, eif_trig=1, adoptc=120, ratver=0, eif_class_hp=2
+HP inputs beyond the code baseline: name=35, sign=0, dl_days=3, dl_anchor=3, dl_type=12, eiflag=31, k=11, n_sig=7, ext=6, lag_late=0, parent=0, composite=0, eifver=4, rt_corr=7, consent=10, eif_trig=1, adoptc=120, ratver=0, eif_class_hp=2
 [PASS] rat_type_corrected values in {1,2,3,4} (addendum 5)
 [PASS] d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)
-Addendum 5: rat_type recoded for 7 instrument(s): 9 (3 -> 4), 21 (3 -> 4), 26 (3 -> 2), 26.1 (3 -> 2), 26.2 (3 -> 2), 26.3 (3 -> 2), 26.4 (3 -> 2).
+Addendum 5: rat_type recoded for 10 instrument(s): 9 (3 -> 4), 21 (3 -> 4), 26 (3 -> 2), 26.1 (3 -> 2), 26.2 (3 -> 2), 26.3 (3 -> 2), 26.4 (3 -> 2), 30.1 (2 -> 4), 30.2 (3 -> 4), 30.3 (3 -> 2).
 EIF verification coverage (addendum 4): 4 checked-changed / 0 checked-confirmed / 116 unchecked.
-Instrument merges: 3 adoption-date overrides, 4 EIF verifications, 0 signature exceptions, 3 deadline periods, 11 k values, 35 names.
+Instrument merges: 3 adoption-date overrides, 4 EIF verifications, 0 signature exceptions, 3 deadline periods, 16 k values, 35 names.
 [PASS] pre-derivation: d_sign <= d_adopt (required before deadline derivation)
 d_deadline derived for 3 instrument(s) (anchor sign/adopt); 0 awaiting manual review (anchor other).
 [PASS] d_rat_verified requires rat_verify_flag = 1 (addendum 4)
 Ratification verification coverage (addendum 4, anomalous dyads): 0 checked-changed / 0 checked-confirmed / 65 unchecked.
+Addendum 11A: 2 gated instrument(s); 0 structurally ineligible dyad(s) (never ratified the parent) -- excluded from the risk set in 00b, tallied separately.
 
 --- R9 consistency validation ---
 [PASS] d_sign <= d_adopt for all instruments
@@ -24,16 +25,22 @@ Ratification verification coverage (addendum 4, anomalous dyads): 0 checked-chan
 R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [OUTSTANDING] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- exceptions: 11
 [PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 31 instrument(s) violate
-[PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 11 comparable; 2 violation(s) -> review list
-[PASS] addendum 5/9B: eif_lag_clause = 0 for deposit_individual, BLANK for fixed_date_individual -- 2 rat_type 4 instrument(s)
+[PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 14 comparable; 3 violation(s) -> review list
+[PASS] addendum 5/9B: eif_lag_clause = 0 for deposit_individual, BLANK for fixed_date_individual -- 4 rat_type 4 instrument(s)
 [PASS] addendum 5/9B: d_eif_state == d_rat (deposit) / max(d_rat, floor) (fixed-date) for rat_type 4 (violations -> review) -- 0 instrument(s) violate
 [PASS] addendum 10A: eif_lag_late only where rat_type in {2, 3} (violations -> review) -- 0 violation(s); 0 value(s) coded
 [PASS] addendum 10A: eif_lag_late >= 0 where present (0 = immediate)
+[PASS] addendum 11A: parent_instrument references an in-corpus ID
+[PASS] addendum 11A: no cycles in the parent dependency graph -- 2 gated instrument(s)
+[PASS] addendum 11A: consent on a gated instrument >= own parent-ratification date (violations -> review) -- 1 violation(s)
+[PASS] addendum 11B: threshold_composite in {0, 1}
+[PASS] addendum 11B: threshold_composite_note present where composite = 1 -- 2 of 2 noted
+addendum 11B: 2 composite-threshold instrument(s) exempt from the kth-deposit eif_lag_obs derivation and boundary check; d_eif verified manually. Machine-readable sub-region grouping not yet coded -- the informational recompute is skipped (add the grouping to enable it).
 [PASS] addendum 9A: consent_act vocabulary is {ratification, notification, mixed}
-[OUTSTANDING] addendum 9A: consent_act explicitly coded for every in-sample instrument -- 10 of 120 coded
+[OUTSTANDING] addendum 9A: consent_act explicitly coded for every in-sample instrument -- 11 of 120 coded
 [PASS] addendum 9B: eif_trigger vocabulary is {deposit_individual, fixed_date_individual}
 [PASS] addendum 9B: eif_trigger only on rat_type 4 instruments
-[OUTSTANDING] addendum 9B: eif_trigger coded for every rat_type 4 instrument -- 1 of 2 coded
+[OUTSTANDING] addendum 9B: eif_trigger coded for every rat_type 4 instrument -- 3 of 4 coded
 [PASS] addendum 9B: fixed_date_individual carries deadline_type = none (commencement floor, not an obligation)
 [PASS] addendum 6: signatory_defined in {0, 1}
 [PASS] addendum 6: n_signatories >= 1 where present
@@ -51,18 +58,18 @@ addendum 7 (informational): instrument 12.2 ASEAN-side gap: d_eif minus last ASE
 addendum 7 (informational): instrument 12.3 ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = +192 days (activating deposit may be a non-ASEAN state; not a discrepancy).
 [PASS] addendum 7: no phantom dyads on pool-defined instruments (violations -> review) -- 14 phantom dyad(s), of which 11 carry ratification records
 [PASS] addendum 4: eif_lag_clause only on deposit_* instruments
-[OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 31 of 119 filled
+[OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 38 of 119 filled
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
-[OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 11 of 24 filled
-[PASS] k_required within [2, members_at_adoption] where present -- 11 k values in range
+[OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 16 of 24 filled
+[PASS] k_required within [2, members_at_adoption] where present -- 16 k values in range
 [PASS] no rows with status = 1 and missing d_rat (R1) -- 61 flag_r1 dyads still censored-at-cutoff
 [OUTSTANDING] instrument_name coverage -- 35 of 120 named
 [PASS] R9-3B: eif_class vocabulary
-[PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 7 mismatch(es)
+[PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 10 mismatch(es)
 [PASS] R9-3B: no deposit_* class outside the ratification sample (candidate omissions -> review) -- 0 candidate omission(s)
 [OUTSTANDING] R9-3B: eif_class coverage over the master corpus -- 120 of 245 classified
 R9-3B: master eif_class saved to data/eif_class_master.rds (120 classified of 245) -- consumed by 01's scope table.
-Review list persisted to output/hp_review_list.csv (63 items).
+Review list persisted to output/hp_review_list.csv (68 items).
 
-Saved data/ratification_final.rds (.csv) -- 1200 rows x 97 cols.
+Saved data/ratification_final.rds (.csv) -- 1200 rows x 103 cols.
 Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).
