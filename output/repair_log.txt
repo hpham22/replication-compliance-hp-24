@@ -125,8 +125,8 @@ R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14
 R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
 [PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
 R9 addendum 3B: eif_class sheet covers 245 master instruments (120 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
-R9 addendum 10B/11C: 26 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 3 column(s) appended (parent_instrument, threshold_composite, threshold_composite_note), 2 README row(s); snapshot pre_update_20260723T170749Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+R9 addendum 10B/11C: 18 empty cell(s) patched with spec prefills (HP fills untouched).
+R9 addendum 10B: in-place template update applied -- 3 column(s) appended (parent_instrument, threshold_composite, threshold_composite_note), 2 README row(s); snapshot pre_update_20260723T171505Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
 [PASS] R9: authoritative template present with instrument + anomalous-dyad sheets
 
 --- Post-repair state ---

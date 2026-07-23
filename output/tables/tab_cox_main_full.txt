@@ -3,70 +3,70 @@ Full Model 4 summary (incl. polcat/decade FE):
 Call:
 coxph(formula = surv_lhs(f4_final), data = panel4, cluster = instrument_id)
 
-  n= 322, number of events= 76 
+  n= 382, number of events= 100 
 
                                          coef exp(coef)  se(coef) robust se
-zkofecgi_adopt                       1.874337  6.516495  0.697546  0.717325
-rat_type_fsubset                    -1.304930  0.271191  0.464900  0.502720
-rat_type_findividual                -1.470962  0.229704  0.563029  0.294894
-ge_wgi                              -0.322508  0.724330  0.522176  0.498211
-polity2                              0.106458  1.112331  0.061610  0.044132
-W4                                  -3.408190  0.033101  1.449995  1.023694
-ln_gdppc                             0.090644  1.094879  0.458303  0.550572
-trade_open                           0.003739  1.003746  0.003815  0.003146
-polcat_fgov_ops                     -0.968148  0.379786  0.690323  0.578131
-polcat_fother                       -0.875603  0.416611  0.717129  0.597593
+zkofecgi_adopt                       2.371692 10.715508  0.621838  0.658030
+rat_type_fsubset                    -0.856205  0.424771  0.415241  0.380179
+rat_type_findividual                -1.208608  0.298613  0.554228  0.208010
+ge_wgi                              -0.048894  0.952282  0.471257  0.381904
+polity2                              0.127730  1.136246  0.056551  0.040256
+W4                                  -3.941005  0.019429  1.280589  0.860958
+ln_gdppc                            -0.145625  0.864482  0.408973  0.423055
+trade_open                           0.002543  1.002547  0.003545  0.003905
+polcat_fgov_ops                     -0.412655  0.661891  0.652520  0.417309
+polcat_fother                       -0.336752  0.714086  0.673405  0.437447
 polcat_ftransport                          NA        NA  0.000000  0.000000
-decade2010s                          1.147691  3.150908  0.551278  0.752617
-consent_fmixed                      -0.007222  0.992804  0.338461  0.122765
+decade2010s                          0.299522  1.349213  0.491150  0.492901
+consent_fmixed                      -0.011325  0.988739  0.337641  0.125680
 consent_fnotification                      NA        NA  0.000000  0.000000
-zkofecgi_adopt:rat_type_fsubset      0.237759  1.268404  0.291812  0.237199
-zkofecgi_adopt:rat_type_findividual  0.646328  1.908519  0.517199  0.138683
-zkofecgi_adopt:ln_t                 -0.615269  0.540495  0.196091  0.176017
+zkofecgi_adopt:rat_type_fsubset      0.422430  1.525665  0.239494  0.151166
+zkofecgi_adopt:rat_type_findividual  0.587897  1.800198  0.489997  0.117655
+zkofecgi_adopt:ln_t                 -0.792727  0.452609  0.157607  0.128716
                                          z Pr(>|z|)    
-zkofecgi_adopt                       2.613 0.008976 ** 
-rat_type_fsubset                    -2.596 0.009439 ** 
-rat_type_findividual                -4.988 6.10e-07 ***
-ge_wgi                              -0.647 0.517418    
-polity2                              2.412 0.015855 *  
-W4                                  -3.329 0.000871 ***
-ln_gdppc                             0.165 0.869230    
-trade_open                           1.188 0.234745    
-polcat_fgov_ops                     -1.675 0.094009 .  
-polcat_fother                       -1.465 0.142862    
+zkofecgi_adopt                       3.604 0.000313 ***
+rat_type_fsubset                    -2.252 0.024315 *  
+rat_type_findividual                -5.810 6.23e-09 ***
+ge_wgi                              -0.128 0.898128    
+polity2                              3.173 0.001509 ** 
+W4                                  -4.577 4.71e-06 ***
+ln_gdppc                            -0.344 0.730680    
+trade_open                           0.651 0.514837    
+polcat_fgov_ops                     -0.989 0.322737    
+polcat_fother                       -0.770 0.441411    
 polcat_ftransport                       NA       NA    
-decade2010s                          1.525 0.127276    
-consent_fmixed                      -0.059 0.953090    
+decade2010s                          0.608 0.543406    
+consent_fmixed                      -0.090 0.928198    
 consent_fnotification                   NA       NA    
-zkofecgi_adopt:rat_type_fsubset      1.002 0.316168    
-zkofecgi_adopt:rat_type_findividual  4.660 3.15e-06 ***
-zkofecgi_adopt:ln_t                 -3.496 0.000473 ***
+zkofecgi_adopt:rat_type_fsubset      2.794 0.005198 ** 
+zkofecgi_adopt:rat_type_findividual  4.997 5.83e-07 ***
+zkofecgi_adopt:ln_t                 -6.159 7.33e-10 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
                                     exp(coef) exp(-coef) lower .95 upper .95
-zkofecgi_adopt                         6.5165     0.1535  1.597445   26.5829
-rat_type_fsubset                       0.2712     3.6874  0.101242    0.7264
-rat_type_findividual                   0.2297     4.3534  0.128871    0.4094
-ge_wgi                                 0.7243     1.3806  0.272809    1.9232
-polity2                                1.1123     0.8990  1.020160    1.2128
-W4                                     0.0331    30.2105  0.004451    0.2462
-ln_gdppc                               1.0949     0.9133  0.372150    3.2212
-trade_open                             1.0037     0.9963  0.997575    1.0100
-polcat_fgov_ops                        0.3798     2.6331  0.122302    1.1794
-polcat_fother                          0.4166     2.4003  0.129139    1.3440
+zkofecgi_adopt                       10.71551    0.09332  2.950508   38.9160
+rat_type_fsubset                      0.42477    2.35421  0.201626    0.8949
+rat_type_findividual                  0.29861    3.34882  0.198632    0.4489
+ge_wgi                                0.95228    1.05011  0.450493    2.0130
+polity2                               1.13625    0.88009  1.050042    1.2295
+W4                                    0.01943   51.47031  0.003594    0.1050
+ln_gdppc                              0.86448    1.15676  0.377269    1.9809
+trade_open                            1.00255    0.99746  0.994903    1.0102
+polcat_fgov_ops                       0.66189    1.51082  0.292127    1.4997
+polcat_fother                         0.71409    1.40039  0.302967    1.6831
 polcat_ftransport                          NA         NA        NA        NA
-decade2010s                            3.1509     0.3174  0.720787   13.7741
-consent_fmixed                         0.9928     1.0072  0.780487    1.2629
+decade2010s                           1.34921    0.74117  0.513479    3.5452
+consent_fmixed                        0.98874    1.01139  0.772863    1.2649
 consent_fnotification                      NA         NA        NA        NA
-zkofecgi_adopt:rat_type_fsubset        1.2684     0.7884  0.796808    2.0191
-zkofecgi_adopt:rat_type_findividual    1.9085     0.5240  1.454284    2.5046
-zkofecgi_adopt:ln_t                    0.5405     1.8502  0.382795    0.7632
+zkofecgi_adopt:rat_type_fsubset       1.52566    0.65545  1.134452    2.0518
+zkofecgi_adopt:rat_type_findividual   1.80020    0.55549  1.429460    2.2671
+zkofecgi_adopt:ln_t                   0.45261    2.20941  0.351690    0.5825
 
-Concordance= 0.707  (se = 0.041 )
-Likelihood ratio test= 43.16  on 15 df,   p=1e-04
-Wald test            = 19421  on 15 df,   p=<2e-16
-Score (logrank) test = 41.89  on 15 df,   p=2e-04,   Robust = 10  p=0.8
+Concordance= 0.685  (se = 0.021 )
+Likelihood ratio test= 52.8  on 15 df,   p=4e-06
+Wald test            = 4412587  on 15 df,   p=<2e-16
+Score (logrank) test = 55.33  on 15 df,   p=2e-06,   Robust = 13  p=0.6
 
   (Note: the likelihood ratio and score tests assume independence of
      observations within a cluster, the Wald and robust score tests do not).
@@ -77,50 +77,50 @@ Call:
 coxph(formula = update(surv_lhs(f4_final), . ~ . + frailty(member, 
     distribution = "gamma")), data = panel4)
 
-  n= 322, number of events= 76 
+  n= 382, number of events= 100 
 
-                          coef      se(coef) se2      Chisq DF p     
-zkofecgi_adopt             1.874337 0.697547 0.697547 7.22  1  0.0072
-rat_type_fsubset          -1.304930 0.464900 0.464900 7.88  1  0.0050
-rat_type_findividual      -1.470962 0.563029 0.563029 6.83  1  0.0090
-ge_wgi                    -0.322508 0.522176 0.522175 0.38  1  0.5400
-polity2                    0.106458 0.061610 0.061610 2.99  1  0.0840
-W4                        -3.408191 1.449996 1.449994 5.52  1  0.0190
-ln_gdppc                   0.090645 0.458303 0.458303 0.04  1  0.8400
-trade_open                 0.003739 0.003815 0.003815 0.96  1  0.3300
-polcat_fgov_ops           -0.968148 0.690323 0.690323 1.97  1  0.1600
-polcat_fother             -0.875602 0.717129 0.717129 1.49  1  0.2200
-polcat_ftransport                   0.000000 0.000000       1        
-decade2010s                1.147690 0.551278 0.551278 4.33  1  0.0370
-consent_fmixed            -0.007221 0.338461 0.338461 0.00  1  0.9800
-consent_fnotification               0.000000 0.000000       1        
-frailty(member, distribut                             0.00  0  0.9400
-zkofecgi_adopt:rat_type_f  0.237759 0.291812 0.291812 0.66  1  0.4200
-zkofecgi_adopt:rat_type_f  0.646328 0.517199 0.517199 1.56  1  0.2100
-zkofecgi_adopt:ln_t       -0.615269 0.196091 0.196091 9.84  1  0.0017
+                          coef      se(coef) se2      Chisq DF p      
+zkofecgi_adopt             2.371693 0.621838 0.621838 14.55 1  1.4e-04
+rat_type_fsubset          -0.856205 0.415241 0.415241  4.25 1  3.9e-02
+rat_type_findividual      -1.208608 0.554228 0.554228  4.76 1  2.9e-02
+ge_wgi                    -0.048895 0.471257 0.471256  0.01 1  9.2e-01
+polity2                    0.127730 0.056551 0.056551  5.10 1  2.4e-02
+W4                        -3.941007 1.280590 1.280588  9.47 1  2.1e-03
+ln_gdppc                  -0.145623 0.408973 0.408972  0.13 1  7.2e-01
+trade_open                 0.002543 0.003545 0.003545  0.51 1  4.7e-01
+polcat_fgov_ops           -0.412654 0.652521 0.652520  0.40 1  5.3e-01
+polcat_fother             -0.336751 0.673405 0.673405  0.25 1  6.2e-01
+polcat_ftransport                   0.000000 0.000000       1         
+decade2010s                0.299521 0.491150 0.491150  0.37 1  5.4e-01
+consent_fmixed            -0.011325 0.337641 0.337641  0.00 1  9.7e-01
+consent_fnotification               0.000000 0.000000       1         
+frailty(member, distribut                              0.00 0  9.3e-01
+zkofecgi_adopt:rat_type_f  0.422430 0.239494 0.239494  3.11 1  7.8e-02
+zkofecgi_adopt:rat_type_f  0.587897 0.489997 0.489997  1.44 1  2.3e-01
+zkofecgi_adopt:ln_t       -0.792727 0.157607 0.157607 25.30 1  4.9e-07
 
                           exp(coef) exp(-coef) lower .95 upper .95
-zkofecgi_adopt               6.5165     0.1535   1.66059   25.5721
-rat_type_fsubset             0.2712     3.6874   0.10903    0.6745
-rat_type_findividual         0.2297     4.3534   0.07619    0.6925
-ge_wgi                       0.7243     1.3806   0.26029    2.0156
-polity2                      1.1123     0.8990   0.98581    1.2551
-W4                           0.0331    30.2105   0.00193    0.5676
-ln_gdppc                     1.0949     0.9133   0.44592    2.6883
-trade_open                   1.0037     0.9963   0.99627    1.0113
-polcat_fgov_ops              0.3798     2.6331   0.09816    1.4694
-polcat_fother                0.4166     2.4003   0.10217    1.6988
+zkofecgi_adopt             10.71552    0.09332  3.167403   36.2512
+rat_type_fsubset            0.42477    2.35421  0.188236    0.9585
+rat_type_findividual        0.29861    3.34882  0.100774    0.8848
+ge_wgi                      0.95228    1.05011  0.378120    2.3983
+polity2                     1.13625    0.88009  1.017036    1.2694
+W4                          0.01943   51.47041  0.001579    0.2390
+ln_gdppc                    0.86448    1.15676  0.387827    1.9270
+trade_open                  1.00255    0.99746  0.995604    1.0095
+polcat_fgov_ops             0.66189    1.51082  0.184230    2.3780
+polcat_fother               0.71409    1.40039  0.190786    2.6727
 polcat_ftransport                NA         NA        NA        NA
-decade2010s                  3.1509     0.3174   1.06952    9.2829
-consent_fmixed               0.9928     1.0072   0.51141    1.9274
+decade2010s                 1.34921    0.74117  0.515244    3.5330
+consent_fmixed              0.98874    1.01139  0.510131    1.9164
 consent_fnotification            NA         NA        NA        NA
-zkofecgi_adopt:rat_type_f    1.2684     0.7884   0.71592    2.2472
-zkofecgi_adopt:rat_type_f    1.9085     0.5240   0.69256    5.2594
-zkofecgi_adopt:ln_t          0.5405     1.8502   0.36803    0.7938
+zkofecgi_adopt:rat_type_f   1.52566    0.65545  0.954116    2.4396
+zkofecgi_adopt:rat_type_f   1.80020    0.55549  0.689024    4.7033
+zkofecgi_adopt:ln_t         0.45261    2.20941  0.332329    0.6164
 
-Iterations: 6 outer, 52 Newton-Raphson
-     Variance of random effect= 5e-07   I-likelihood = -252.2 
+Iterations: 6 outer, 43 Newton-Raphson
+     Variance of random effect= 5e-07   I-likelihood = -356.5 
 Degrees of freedom for terms= 1 2 1 1 1 1 1 2 1 1 0 2 1 
-Concordance= 0.707  (se = 0.035 )
-Likelihood ratio test= 43.16  on 15 df,   p=1e-04
+Concordance= 0.685  (se = 0.033 )
+Likelihood ratio test= 52.8  on 15 df,   p=4e-06
 

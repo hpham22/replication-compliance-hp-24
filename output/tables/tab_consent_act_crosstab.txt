@@ -6,5 +6,5 @@ Model 4 controls for it.
         mixed        1     2     0
  notification        1     2     0
  ratification        1     0     1
- ratification        2     2     3
+ ratification        2     2     6
  ratification        4     1     0

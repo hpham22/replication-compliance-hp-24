@@ -13,7 +13,7 @@ Months between collective EIF and post-EIF deposits:
                rule n_deposits mean_months median_months
     Subset (k of n)        139        24.0          16.2
  Participating only          3        44.1          56.4
-Basis of post-EIF member EIF dates (addendum 10A): convention = 142. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.
+Basis of post-EIF member EIF dates (addendum 10A): clause = 9, convention = 133. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.
 
 HEADLINE (theory section): across rat_type 2/3 instruments, on average 45% of pivotal-set members ratify only after the instrument is already in force.
 Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.
