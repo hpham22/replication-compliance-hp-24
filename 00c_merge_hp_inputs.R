@@ -125,7 +125,7 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "deadline_days", "deadline_anchor", "deadline_type",
                 "eif_lag_clause_days", "k_required", "n_signatories",
                 "signatory_defined", "external_pivots", "n_external",
-                "rat_type_corrected",
+                "rat_type_corrected", "consent_act", "eif_trigger",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
@@ -142,6 +142,8 @@ n_in <- c(name = sum(filled(ti$instrument_name)),
           ext = sum(filled(ti$external_pivots)),
           eifver = sum(filled(ti$eif_verify_flag)),
           rt_corr = sum(filled(ti$rat_type_corrected)),
+          consent = sum(filled(ti$consent_act)),
+          eif_trig = sum(filled(ti$eif_trigger)),
           adoptc = sum(filled(ti$d_adopt_confirmed)),
           ratver = sum(filled(td$rat_verify_flag)),
           eif_class_hp = if (is.null(te)) 0L else
@@ -169,6 +171,10 @@ ti2 <- ti %>%
             hp_ext        = suppressWarnings(as.integer(external_pivots)),
             hp_n_ext      = suppressWarnings(as.integer(n_external)),
             hp_rt_corr    = suppressWarnings(as.integer(rat_type_corrected)),
+            hp_consent    = if_else(filled(consent_act),
+                                    tolower(trimws(consent_act)), NA_character_),
+            hp_eif_trig   = if_else(filled(eif_trigger),
+                                    tolower(trimws(eif_trigger)), NA_character_),
             hp_eif_vflag  = suppressWarnings(as.integer(eif_verify_flag)),
             hp_d_eif_ver  = as_date_flex(d_eif_verified),
             hp_d_adopt    = as_date_flex(d_adopt_confirmed))
@@ -196,6 +202,8 @@ d <- d %>%
     # addendum 5: rat_type recodes from the clause pass (original retained)
     rat_type_orig = rat_type,
     rat_type = coalesce(hp_rt_corr, rat_type),
+    consent_act = hp_consent,
+    eif_trigger = hp_eif_trig,
     # addendum 4 verified pair: legacy d_eif is NEVER overwritten by hand;
     # d_eif_orig preserves it, d_eif_final = coalesce(verified, legacy), and
     # the working d_eif is set to d_eif_final so every downstream consumer
@@ -241,7 +249,7 @@ d <- d %>%
   ) %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
-         -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
+         -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
                 n_distinct(d$instrument_id[d$rat_type != d$rat_type_orig]),
@@ -401,7 +409,11 @@ d <- d %>% select(-any_of("eif_lag_obs")) %>% left_join(eif_obs, by = "instrumen
 d <- d %>%
   mutate(d_eif_state = case_when(
     is.na(d_rat) ~ as.Date(NA),
-    rat_type == 4 ~ d_rat,               # individual activation (addendum 5)
+    # addendum 9B: fixed-date variant of individual activation -- states
+    # depositing before the clause-fixed floor are bound only at the floor
+    rat_type == 4 & eif_trigger %in% "fixed_date_individual" & !is.na(d_eif) ~
+      pmax(d_rat, d_eif),
+    rat_type == 4 ~ d_rat,               # deposit_individual (addendum 5)
     is.na(d_eif) ~ as.Date(NA),
     d_rat <= d_eif ~ d_eif,
     TRUE ~ d_rat
@@ -520,8 +532,11 @@ vcheck("R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/-
 # validation above (no activating deposit exists); instead every deposit is
 # self-activating: d_eif_state == d_rat.
 rt4_lag_bad <- inst %>%
-  filter(rat_type == 4, !is.na(eif_lag_clause), eif_lag_clause != 0)
-vcheck("addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics)",
+  filter(rat_type == 4,
+         (!eif_trigger %in% "fixed_date_individual" &
+            !is.na(eif_lag_clause) & eif_lag_clause != 0) |
+           (eif_trigger %in% "fixed_date_individual" & !is.na(eif_lag_clause)))
+vcheck("addendum 5/9B: eif_lag_clause = 0 for deposit_individual, BLANK for fixed_date_individual",
        nrow(rt4_lag_bad) == 0,
        if (nrow(rt4_lag_bad)) paste("violations:",
          paste(sprintf("%s (lag=%d)", rt4_lag_bad$instrument_id,
@@ -529,10 +544,66 @@ vcheck("addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics)",
        else sprintf("%d rat_type 4 instrument(s)",
                     sum(inst$rat_type == 4)), hard = TRUE)
 rt4_state_viol <- d %>%
-  filter(rat_type == 4, !is.na(d_eif_state), d_eif_state != d_rat) %>%
+  filter(rat_type == 4, !is.na(d_eif_state),
+         (eif_trigger %in% "fixed_date_individual" &
+            d_eif_state != pmax(d_rat, d_eif)) |
+           (!eif_trigger %in% "fixed_date_individual" & d_eif_state != d_rat)) %>%
   distinct(instrument_id)
-vcheck("addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review)",
+vcheck("addendum 5/9B: d_eif_state == d_rat (deposit) / max(d_rat, floor) (fixed-date) for rat_type 4 (violations -> review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(rt4_state_viol)))
+# addendum 9A: consent_act
+bad_consent <- inst %>%
+  filter(!is.na(consent_act),
+         !consent_act %in% c("ratification", "notification", "mixed"))
+vcheck("addendum 9A: consent_act vocabulary is {ratification, notification, mixed}",
+       nrow(bad_consent) == 0,
+       if (nrow(bad_consent)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", bad_consent$instrument_id,
+                       bad_consent$consent_act), collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 9A: consent_act explicitly coded for every in-sample instrument",
+       all(!is.na(inst$consent_act)),
+       sprintf("%d of %d coded", sum(!is.na(inst$consent_act)), nrow(inst)))
+# addendum 9B: eif_trigger
+bad_trig <- inst %>%
+  filter(!is.na(eif_trigger),
+         !eif_trigger %in% c("deposit_individual", "fixed_date_individual"))
+vcheck("addendum 9B: eif_trigger vocabulary is {deposit_individual, fixed_date_individual}",
+       nrow(bad_trig) == 0,
+       if (nrow(bad_trig)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", bad_trig$instrument_id, bad_trig$eif_trigger),
+               collapse = ", ")) else "", hard = TRUE)
+trig_stray <- inst %>% filter(!is.na(eif_trigger), rat_type != 4)
+vcheck("addendum 9B: eif_trigger only on rat_type 4 instruments",
+       nrow(trig_stray) == 0,
+       if (nrow(trig_stray)) paste("violations:",
+         paste(trig_stray$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 9B: eif_trigger coded for every rat_type 4 instrument",
+       all(!is.na(inst$eif_trigger[inst$rat_type == 4])),
+       sprintf("%d of %d coded",
+               sum(!is.na(inst$eif_trigger[inst$rat_type == 4])),
+               sum(inst$rat_type == 4)))
+fixed_dl_bad <- inst %>%
+  filter(eif_trigger %in% "fixed_date_individual",
+         deadline_type %in% c("hard", "presumptive"))
+vcheck("addendum 9B: fixed_date_individual carries deadline_type = none (commencement floor, not an obligation)",
+       nrow(fixed_dl_bad) == 0,
+       if (nrow(fixed_dl_bad)) paste("violations:",
+         paste(fixed_dl_bad$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+# launch cohort per fixed-date instrument: deposits at/before the floor
+launch <- d %>%
+  filter(rat_type == 4, eif_trigger %in% "fixed_date_individual",
+         !is.na(d_eif)) %>%
+  group_by(instrument_id) %>%
+  summarise(floor_date = first(d_eif),
+            launch_cohort = sum(!is.na(d_rat) & d_rat <= first(d_eif)),
+            later = sum(!is.na(d_rat) & d_rat > first(d_eif)), .groups = "drop")
+for (i in seq_len(nrow(launch)))
+  logit(sprintf("addendum 9B: instrument %s launch cohort = %d member(s) deposited at/before the clause-fixed floor %s (%d thereafter).",
+                launch$instrument_id[i], launch$launch_cohort[i],
+                launch$floor_date[i], launch$later[i]))
 # --- R9 addendum 6: signatory-denominator validations -----------------------
 sig_bad_flag <- inst %>%
   filter(!is.na(signatory_defined), !signatory_defined %in% c(0, 1))

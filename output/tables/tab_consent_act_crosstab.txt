@@ -1,0 +1,2 @@
+consent_act x rat_type x decade (R9 addendum 9A)
+consent_act not yet coded by HP (template pending).

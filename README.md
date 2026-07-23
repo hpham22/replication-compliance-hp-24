@@ -37,7 +37,9 @@ rule and verified-column pairs per addendum 4,
 `docs/R9_addendum4_template_conventions.md`: legacy dates never overwritten;
 `*_verified` + `*_flag` pairs with coalesced `*_final` working columns),
 `eif_class` over the full master corpus and rat_type 4 recodes (individual
-activation, addendum 5, `docs/R9_addendum5_rat_type4.md`),
+activation, addendum 5, `docs/R9_addendum5_rat_type4.md`; the fixed-date
+variant via `eif_trigger` and the `consent_act` coding per addendum 9,
+`docs/R9_addendum9_consent_act.md`),
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`

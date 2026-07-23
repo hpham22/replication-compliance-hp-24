@@ -212,6 +212,66 @@ writeLines(c(
   "output/scope_table.txt")
 cat(sprintf("Scope table saved (%s).\n", scope_src))
 
+# --- consent_act x rat_type x decade cross-tab (R9 addendum 9A) -------------
+# Clustering check: if notification-type consent concentrates in particular
+# rules or eras, it is a live H2 confound and the Model-4 control matters.
+if ("consent_act" %in% names(dyads) && any(!is.na(dyads$consent_act))) {
+  ct <- dyads %>%
+    distinct(instrument_id, .keep_all = TRUE) %>%
+    filter(!is.na(consent_act)) %>%
+    mutate(decade = paste0(10 * (adopt_year %/% 10), "s")) %>%
+    count(consent_act, rat_type, decade)
+  writeLines(c(
+    "consent_act x rat_type x decade (R9 addendum 9A clustering check)",
+    "If notification-type consent clusters by rule or era, it is an H2 confound;",
+    "Model 4 controls for it.", "",
+    capture.output(print(tidyr::pivot_wider(ct, names_from = decade,
+                                            values_from = n, values_fill = 0) %>%
+                           arrange(consent_act, rat_type) %>% as.data.frame(),
+                         row.names = FALSE))),
+    "output/tables/tab_consent_act_crosstab.txt")
+  cat("consent_act cross-tab saved.\n")
+} else {
+  writeLines(c("consent_act x rat_type x decade (R9 addendum 9A)",
+               "consent_act not yet coded by HP (template pending)."),
+             "output/tables/tab_consent_act_crosstab.txt")
+}
+
+# --- fixed-date launch cohorts (R9 addendum 9B) -----------------------------
+# Coordination-focal-point check: deposits should cluster just before the
+# clause-fixed commencement floor among willing states. Feeds
+# docs/case_illustrations.md if the clustering materializes.
+fdi <- if ("eif_trigger" %in% names(dyads)) {
+  dyads %>% filter(eif_trigger %in% "fixed_date_individual", !is.na(d_eif))
+} else dyads[0, ]
+if (nrow(fdi) > 0) {
+  lc <- fdi %>%
+    group_by(instrument_id) %>%
+    summarise(floor_date = first(d_eif),
+              launch_cohort = sum(!is.na(d_rat) & d_rat <= first(d_eif)),
+              later = sum(!is.na(d_rat) & d_rat > first(d_eif)), .groups = "drop")
+  hist_d <- fdi %>%
+    filter(!is.na(d_rat)) %>%
+    mutate(months_from_floor = as.numeric(d_rat - d_eif) / 30.44)
+  p_fd <- ggplot(hist_d, aes(months_from_floor)) +
+    geom_histogram(binwidth = 3, fill = "grey40", colour = "black") +
+    geom_vline(xintercept = 0, linetype = "dashed") +
+    facet_wrap(~ instrument_id, scales = "free_y") +
+    labs(x = "Deposit timing, months from clause-fixed floor (0 = floor date)",
+         y = "Deposits",
+         caption = "Fixed-date individual-activation instruments (addendum 9B); negative = launch cohort.") +
+    theme_paper()
+  ggsave("output/figures/fig_fixed_date_launch.pdf", p_fd,
+         width = 6.5, height = 4.5, device = pdf)
+  writeLines(c(
+    "Fixed-date individual activation: launch cohorts (R9 addendum 9B)",
+    capture.output(print(as.data.frame(lc), row.names = FALSE)),
+    "Histogram: output/figures/fig_fixed_date_launch.pdf",
+    "Pre-date clustering among willing states = coordination-focal-point pattern; add to docs/case_illustrations.md if it materializes."),
+    "output/tables/tab_fixed_date_launch.txt")
+  cat("Fixed-date launch-cohort exhibit saved.\n")
+}
+
 # --- Accession footnote (R6 descriptive) ------------------------------------
 acc <- dyads %>% filter(accession == 1)
 writeLines(c(

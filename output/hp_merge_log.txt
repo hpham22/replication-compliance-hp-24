@@ -1,7 +1,7 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, n_sig=2, ext=3, eifver=0, rt_corr=0, adoptc=0, ratver=0, eif_class_hp=0
+Filled HP inputs found: name=0, sign=0, dl_days=0, dl_anchor=0, dl_type=0, eiflag=0, k=0, n_sig=2, ext=3, eifver=0, rt_corr=0, consent=0, eif_trig=0, adoptc=0, ratver=0, eif_class_hp=0
 [PASS] rat_type_corrected values in {1,2,3,4} (addendum 5)
 [PASS] d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)
 EIF verification coverage (addendum 4): 0 checked-changed / 0 checked-confirmed / 120 unchecked.
@@ -24,8 +24,14 @@ R9 addendum: no presumptive-deadline instruments inside the ratification sample.
 [PASS] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- 0 comparable instruments
 [PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 35 instrument(s) violate
 [PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 0 comparable; 0 violation(s) -> review list
-[PASS] addendum 5: eif_lag_clause = 0 for rat_type 4 (per-state semantics) -- 0 rat_type 4 instrument(s)
-[PASS] addendum 5: d_eif_state == d_rat for all rat_type 4 rows (violations -> review) -- 0 instrument(s) violate
+[PASS] addendum 5/9B: eif_lag_clause = 0 for deposit_individual, BLANK for fixed_date_individual -- 0 rat_type 4 instrument(s)
+[PASS] addendum 5/9B: d_eif_state == d_rat (deposit) / max(d_rat, floor) (fixed-date) for rat_type 4 (violations -> review) -- 0 instrument(s) violate
+[PASS] addendum 9A: consent_act vocabulary is {ratification, notification, mixed}
+[OUTSTANDING] addendum 9A: consent_act explicitly coded for every in-sample instrument -- 0 of 120 coded
+[PASS] addendum 9B: eif_trigger vocabulary is {deposit_individual, fixed_date_individual}
+[PASS] addendum 9B: eif_trigger only on rat_type 4 instruments
+[PASS] addendum 9B: eif_trigger coded for every rat_type 4 instrument -- 0 of 0 coded
+[PASS] addendum 9B: fixed_date_individual carries deadline_type = none (commencement floor, not an obligation)
 [PASS] addendum 6: signatory_defined in {0, 1}
 [PASS] addendum 6: n_signatories >= 1 where present
 [OUTSTANDING] addendum 6: n_signatories present for every signatory-defined instrument (mandatory) -- 2 of 3 filled
@@ -54,5 +60,5 @@ addendum 7 (informational): instrument 12.3 ASEAN-side gap: d_eif minus last ASE
 R9-3B: only the in-sample prefill is present (no out-of-sample classifications yet) -- eif_class not merged; awaiting HP.
 Review list persisted to output/hp_review_list.csv (44 items).
 
-Saved data/ratification_final.rds (.csv) -- 1200 rows x 91 cols.
+Saved data/ratification_final.rds (.csv) -- 1200 rows x 93 cols.
 Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).

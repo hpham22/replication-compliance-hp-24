@@ -37,13 +37,24 @@ f2 <- update(f1, . ~ . + rat_type_f)
 f3 <- update(f2, . ~ . + zkofecgi_adopt:rat_type_f)
 f4 <- update(f3, . ~ . + ge_wgi + polity2 + W4 + ln_gdppc + trade_open +
                polcat_f + decade)
+# addendum 9A: consent_act as an instrument-level control once HP codes it
+# (notification-type consent plausibly accelerates timing through
+# executive-only completion -- an H2 confound if it clusters by rule or era)
+consent_avail <- "consent_act" %in% names(panel) &&
+  n_distinct(na.omit(panel$consent_act)) > 1
+if (consent_avail) {
+  panel <- panel %>% mutate(consent_f = relevel(factor(consent_act),
+                                                ref = "ratification"))
+  f4 <- update(f4, . ~ . + consent_f)
+}
 surv_lhs <- function(f) update(f, Surv(t_start, t_stop, event_ivl) ~ .)
 
 # complete-case frame for Model 4 with unsupported factor levels dropped,
 # so no NA coefficients appear
 vars4 <- c("t_start", "t_stop", "event_ivl", "zkofecgi_adopt", "rat_type_f",
            "ge_wgi", "polity2", "W4", "ln_gdppc", "trade_open", "polcat_f",
-           "decade", "member", "instrument_id")
+           "decade", "member", "instrument_id",
+           if (consent_avail) "consent_f")
 panel4 <- panel %>% select(all_of(vars4)) %>% na.omit() %>% droplevels()
 
 m1 <- coxph(surv_lhs(f1), data = panel, cluster = instrument_id)
@@ -71,10 +82,19 @@ if (pref_viol) {
 }
 writeLines(zph_out, "output/tables/tab_cox_zph.txt")
 
-# frailty spec mirrors the final Model 4 formula for comparability
-m4f <- coxph(update(surv_lhs(f4_final),
-                    . ~ . + frailty(member, distribution = "gamma")),
-             data = panel4)
+# frailty spec mirrors the final Model 4 formula for comparability.
+# frailty.brent can fail on a flat profile likelihood ("Ties for max(y)");
+# the frailty variant is then dropped from the table with a note rather
+# than crashing the script.
+m4f <- tryCatch(
+  coxph(update(surv_lhs(f4_final),
+               . ~ . + frailty(member, distribution = "gamma")),
+        data = panel4),
+  error = function(e) {
+    cat(sprintf("NOTE: gamma-frailty variant failed to converge (%s); column omitted.\n",
+                conditionMessage(e)))
+    NULL
+  })
 
 term_labels <- c(
   zkofecgi_adopt = "KOF econ. divergence (adoption yr)",
@@ -82,28 +102,36 @@ term_labels <- c(
   "rat_type_fsubset" = "Subset rule (k of n)",
   "zkofecgi_adopt:rat_type_funanimous" = "Divergence x unanimous",
   "zkofecgi_adopt:rat_type_fsubset" = "Divergence x subset",
+  consent_fnotification = "Consent by notification",
+  consent_fmixed = "Consent mixed (either)",
   ge_wgi = "Govt effectiveness (WGI)",
   polity2 = "Polity2", W4 = "Winning coalition (W4)",
   ln_gdppc = "ln GDP per capita", trade_open = "Trade openness",
   "zkofecgi_adopt:ln_t" = "Divergence x ln(t)")
+main_models <- list(m1, m2, m3, m4)
+main_labels <- c("(1)", "(2)", "(3) H2", "(4)")
+if (!is.null(m4f)) { main_models <- c(main_models, list(m4f)); main_labels <- c(main_labels, "(4f) frailty") }
 write_hr_table(
-  list(m1, m2, m3, m4, m4f),
-  c("(1)", "(2)", "(3) H2", "(4)", "(4f) frailty"),
+  main_models, main_labels,
   "output/tables/tab_cox_main",
   "Time-varying Cox models of ratification hazard (pivotal set)",
   notes = c(
     "Counting-process panel, yearly episodes; covariates lagged one year.",
     "Reference activation rule: participating-only, so unanimity coefficients read as the flattening (H2).",
-    "Models 1-4: cluster-robust SEs by instrument. Model 4f: gamma shared frailty by member, model-based SEs.",
+    if (!is.null(m4f)) "Models 1-4: cluster-robust SEs by instrument. Model 4f: gamma shared frailty by member, model-based SEs."
+    else "Models 1-4: cluster-robust SEs by instrument. The gamma-frailty variant failed to converge on this sample and is omitted.",
     "Models 4/4f include polcat and decade FE (coefficients suppressed in text table; full dump below).",
+    if (consent_avail) "Models 4/4f control for consent_act (addendum 9A; reference: ratification-type consent)." else "consent_act control (addendum 9A) enters Models 4/4f once HP codes it; not yet available.",
     "Estimation sample excludes accession dyads (R6), flag_r5 rows, and rows missing merged covariates (listwise); MI comparison in 04_robustness."),
   term_labels = term_labels)
 
 # full coefficient dump for the appendix
 writeLines(c("Full Model 4 summary (incl. polcat/decade FE):", "",
              capture.output(print(summary(m4))),
-             "", "Full Model 4f (frailty) summary:", "",
-             capture.output(print(summary(m4f)))),
+             "",
+             if (!is.null(m4f)) c("Full Model 4f (frailty) summary:", "",
+                                  capture.output(print(summary(m4f))))
+             else "Gamma-frailty variant failed to converge on this sample; omitted."),
            "output/tables/tab_cox_main_full.txt")
 
 cat("Cox main table saved. Headline (Model 3) interaction terms:\n")

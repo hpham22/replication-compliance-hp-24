@@ -45,4 +45,5 @@ Counting-process panel, yearly episodes; covariates lagged one year.
 Reference activation rule: participating-only, so unanimity coefficients read as the flattening (H2).
 Models 1-4: cluster-robust SEs by instrument. Model 4f: gamma shared frailty by member, model-based SEs.
 Models 4/4f include polcat and decade FE (coefficients suppressed in text table; full dump below).
+consent_act control (addendum 9A) enters Models 4/4f once HP codes it; not yet available.
 Estimation sample excludes accession dyads (R6), flag_r5 rows, and rows missing merged covariates (listwise); MI comparison in 04_robustness.

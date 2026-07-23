@@ -556,6 +556,9 @@ inst_sheet <- d %>%
     n_external        = NA_integer_,   # addendum 7: count of non-ASEAN states
                                        # in the pool; iff external_pivots = 1
     rat_type_corrected = NA_integer_,  # addendum 5: recode to 4 during clause pass
+    consent_act       = NA_character_, # addendum 9A: ratification / notification / mixed
+    eif_trigger       = NA_character_, # addendum 9B: rat_type 4 only --
+                                       # deposit_individual / fixed_date_individual
     eif_review_flag   = as.integer(instrument_id %in% survivors$instrument_id),
     eif_verify_flag   = NA_integer_,   # addendum 4: 1 = checked (HP output)
     d_eif_verified    = NA_character_,
@@ -628,6 +631,7 @@ readme_sheet <- tibble(field = c(
   "eif_lag_clause_days", "k_required",
   "n_signatories / signatory_defined",
   "external_pivots / n_external", "rat_type_corrected",
+  "consent_act", "eif_trigger",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -648,6 +652,8 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 6. n_signatories = count of states in the signature block of the instrument text; fill for all in-sample instruments where feasible, MANDATORY where the EIF clause defines the activating set by signature ('all signatory governments/States', 'the signatory States that have deposited...') rather than by membership -- mark those with signatory_defined = 1 (0/blank = membership-defined). Classification rule for signatory-unanimous clauses: rat_type 1 iff n_signatories = members_at_adoption, rat_type 3 otherwise (unanimity within the participating club) -- recode via rat_type_corrected; the validator suggests these. Subset thresholds stay rat_type 2 regardless; k_share is then computed against n_signatories where signatory_defined = 1.",
     "R9 addendum 7. external_pivots: 1 where the activating pool defined by the EIF clause includes states OUTSIDE the dyad universe (non-ASEAN parties, e.g. protocols activating on the last instrument of ratification of the High Contracting Parties where the HCP roster exceeds ASEAN membership); enter an EXPLICIT 0 for every other in-sample instrument (blank = not yet coded, per the blank-vs-zero convention). n_external: count of non-ASEAN states in the pool, filled iff external_pivots = 1. Known TAC-protocol cases prefilled on 12.1/12.2/12.3 (the addendum cites them as 14.1-14.3 under a different ID vintage; mapping confirmed by HP 2026-07-23); for 12.3 the pool count awaits your reading of the signature block (Canada/Turkey same-day accession -- record the decision in eif_note). External instruments are exempt from the EIF-lag cross-checks (the activating deposit may be a non-ASEAN state generating no dyad); the ASEAN-side gap is reported informationally.",
     "R9 addendum 5: recode the instrument's activation rule here where the clause pass shows the stored rat_type is wrong -- notably rat_type 4 = individual activation (EIF for each state upon deposit of its own instrument; no collective trigger). For rat_type 4: k_required blank; eif_lag_clause_days = 0; eif_note convention on the eif_class_master sheet: 'individual EIF; d_eif = first deposit date'.",
+    "R9 addendum 9A. The consent act the EIF/ratification sentence requires: ratification (instruments of ratification/approval/acceptance), notification (notification of completed internal procedures, no ratification instrument), mixed (clause permits either, e.g. have notified or, where necessary, deposited instruments of ratification). Explicit value for ALL in-sample instruments per the blank-vs-zero convention. d_rat semantics generalize to the date of the consent act the clause requires.",
+    "R9 addendum 9B, rat_type 4 only (blank for rat_type 1-3): deposit_individual = EIF for each state on its own deposit (existing class); fixed_date_individual = EIF on a clause-specified calendar date for states that have deposited by then, on deposit thereafter (explicit inter se scope). For fixed_date_individual: record the clause-fixed date via the d_eif_verified pair with an eif_note marking it clause-fixed; leave eif_lag_clause_days BLANK (exempt from lag validation); deadline_type = none -- the date is a commencement floor with self-borne cost only, never code deadline_days off it.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -694,6 +700,15 @@ dataValidation(wb, "eif_class_master",
                col = which(names(eif_sheet) == "eif_class"),
                rows = 2:(nrow(eif_sheet) + 1), type = "list",
                value = paste0('"', paste(EIF_CLASSES, collapse = ","), '"'))
+# R9 addendum 9 dropdowns on the instruments sheet
+dataValidation(wb, "instruments",
+               col = which(names(inst_sheet) == "consent_act"),
+               rows = 2:(nrow(inst_sheet) + 1), type = "list",
+               value = '"ratification,notification,mixed"')
+dataValidation(wb, "instruments",
+               col = which(names(inst_sheet) == "eif_trigger"),
+               rows = 2:(nrow(inst_sheet) + 1), type = "list",
+               value = '"deposit_individual,fixed_date_individual"')
 # R9 addendum 4 usability: grey out not-applicable cells so the sheet's
 # visual state mirrors the validation logic
 grey <- createStyle(bgFill = "#D9D9D9")
@@ -758,7 +773,7 @@ cb <- tribble(
   "d_adopt_master", "instrument", "master (R0c)", "Adoption date per legal_instrument_data.xlsx; mismatches vs d_adopt flow to the HP template (d_adopt_confirmed).",
   "flag_polcat_filled", "instrument", "derived (R4b)", "1 = polcat was missing in the primary file and filled from the master.",
   "member", "dyad", "existing", "ISO3 member-state code.",
-  "d_rat", "dyad", "existing (t_delay, renamed) + R0b/HP fixes", "Ratification/deposit date per member (the misnamed t_delay). Cutoff-filler values on censored rows nulled (flag_cutoff_filler).",
+  "d_rat", "dyad", "existing (t_delay, renamed) + R0b/HP fixes", "Date of the consent act the clause requires (addendum 9A): instrument of ratification/approval/acceptance or notification of completed internal procedures, per consent_act. Cutoff-filler values on censored rows nulled (flag_cutoff_filler).",
   "legacy_n_months", "dyad", "existing (n_months, renamed)", "Legacy DV: (d_rat - d_eif)/30.44. Mechanically <= 0 under unanimity. Documentation only; never modeled.",
   "polity2", "member-year", "existing", "Polity2 score at `year`. Heavy missingness: Brunei, pre-1990.",
   "e_boix_regime", "member-year", "existing", "Boix-Miller-Rosato dichotomous regime indicator.",

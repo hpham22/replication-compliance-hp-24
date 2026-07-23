@@ -1,0 +1,2 @@
+PARKED exploratory (addendum 9A): veto-player proxy x consent_act
+consent_act not yet coded by HP (template pending); activates after 00c merges it.

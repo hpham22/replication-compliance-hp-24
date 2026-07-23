@@ -97,3 +97,33 @@ if (!dl_supplied || n_hard == 0 || n_none == 0) {
   cat(sprintf("Exploratory deadline test: %d hard vs %d none instruments; table + figure written.\n",
               n_hard, n_none))
 }
+
+
+# --- PARKED exploratory (R9 addendum 9A): veto-player proxy x consent_act ---
+# Haftel-Thompson mechanism, scope-conditioned: domestic ratification hurdles
+# should bind under ratification-type consent and not under notification-type.
+# polity2 (lagged) stands in for a dedicated veto-player measure until one is
+# merged; EXPLORATORY, not hypothesis-testing.
+panel_c <- panel
+if ("consent_act" %in% names(panel_c) &&
+    n_distinct(na.omit(panel_c$consent_act)) > 1) {
+  panel_c <- panel_c %>%
+    mutate(consent_f = relevel(factor(consent_act), ref = "ratification"))
+  m_vp <- coxph(Surv(t_start, t_stop, event_ivl) ~
+                  polity2 * consent_f + zkofecgi_adopt,
+                data = panel_c, cluster = instrument_id)
+  writeLines(c(
+    "PARKED exploratory (addendum 9A): veto-player proxy x consent_act",
+    "Hurdle-binding test: polity2 (rough veto-player stand-in; lagged) should",
+    "dampen hazards under ratification-type consent, not under notification.",
+    "EXPLORATORY -- consent type is drafted with the instrument.",
+    "",
+    capture.output(print(summary(m_vp)$coefficients))),
+    "output/tables/tab_exploratory_veto_consent.txt")
+  cat("Veto-proxy x consent_act exploratory saved.\n")
+} else {
+  writeLines(c("PARKED exploratory (addendum 9A): veto-player proxy x consent_act",
+               "consent_act not yet coded by HP (template pending); activates after 00c merges it."),
+             "output/tables/tab_exploratory_veto_consent.txt")
+  cat("Veto-consent exploratory: placeholder written.\n")
+}
