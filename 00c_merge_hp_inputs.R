@@ -128,6 +128,9 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "rat_type_corrected", "consent_act", "eif_trigger",
                 "eif_lag_late", "parent_instrument", "threshold_composite",
                 "threshold_composite_note",
+                "inst_status", "d_terminated", "inst_status_source",
+                "term_verify_flag", "inst_status_verified",
+                "d_terminated_verified",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
                 "d_adopt_confirmed") %in% names(ti)))
 stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
@@ -173,6 +176,9 @@ n_in <- c(name = hti("instrument_name"),
           lag_late = hti("eif_lag_late"),
           parent = hti("parent_instrument"),
           composite = hti("threshold_composite"),
+          status = hti("inst_status"),
+          d_term = hti("d_terminated"),
+          termver = hti("term_verify_flag"),
           eifver = hti("eif_verify_flag"),
           rt_corr = hti("rat_type_corrected"),
           consent = hti("consent_act"),
@@ -213,6 +219,16 @@ ti2 <- ti %>%
             hp_composite  = suppressWarnings(as.integer(threshold_composite)),
             hp_comp_note  = if_else(filled(threshold_composite_note),
                                     trimws(threshold_composite_note), NA_character_),
+            hp_status     = if_else(filled(inst_status),
+                                    tolower(trimws(inst_status)), NA_character_),
+            hp_d_term     = as_date_flex(d_terminated),
+            hp_status_src = if_else(filled(inst_status_source),
+                                    trimws(inst_status_source), NA_character_),
+            hp_term_vflag = suppressWarnings(as.integer(term_verify_flag)),
+            hp_status_ver = if_else(filled(inst_status_verified),
+                                    tolower(trimws(inst_status_verified)),
+                                    NA_character_),
+            hp_d_term_ver = as_date_flex(d_terminated_verified),
             hp_consent    = if_else(filled(consent_act),
                                     tolower(trimws(consent_act)), NA_character_),
             hp_eif_trig   = if_else(filled(eif_trigger),
@@ -235,6 +251,16 @@ vcheck("d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)",
        if (nrow(eif_pair_viol)) paste("violations:",
          paste(eif_pair_viol$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
+# addendum 12 verified pair: an override value (status or date) requires the
+# checked flag, and a checked flag requires at least one override value
+term_pair_viol <- ti2 %>%
+  filter(xor(!is.na(hp_status_ver) | !is.na(hp_d_term_ver),
+             hp_term_vflag %in% 1))
+vcheck("inst_status_verified / d_terminated_verified non-missing iff term_verify_flag = 1 (addendum 12)",
+       nrow(term_pair_viol) == 0,
+       if (nrow(term_pair_viol)) paste("violations:",
+         paste(term_pair_viol$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
 d <- d %>%
   select(-any_of("instrument_name")) %>%
   left_join(ti2, by = "instrument_id") %>%
@@ -250,6 +276,14 @@ d <- d %>%
     parent_instrument = hp_parent,
     threshold_composite = hp_composite,
     threshold_composite_note = hp_comp_note,
+    # addendum 12: working values = coalesce(HP-verified override, base);
+    # the base column is the portal-scrape/prefill channel (R10)
+    inst_status_base = hp_status,
+    inst_status = coalesce(hp_status_ver, hp_status),
+    inst_status_source = hp_status_src,
+    term_verify_flag = coalesce(hp_term_vflag, 0L),
+    d_terminated_base = hp_d_term,
+    d_terminated = coalesce(hp_d_term_ver, hp_d_term),
     # addendum 4 verified pair: legacy d_eif is NEVER overwritten by hand;
     # d_eif_orig preserves it, d_eif_final = coalesce(verified, legacy), and
     # the working d_eif is set to d_eif_final so every downstream consumer
@@ -296,6 +330,8 @@ d <- d %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
          -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
+         -hp_status, -hp_d_term, -hp_status_src, -hp_term_vflag,
+         -hp_status_ver, -hp_d_term_ver,
          -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
 if (any(d$rat_type != d$rat_type_orig))
   logit(sprintf("Addendum 5: rat_type recoded for %d instrument(s): %s.",
@@ -438,15 +474,62 @@ if (n_gated > 0)
   logit(sprintf("Addendum 11A: %d gated instrument(s); %d structurally ineligible dyad(s) (never ratified the parent) -- excluded from the risk set in 00b, tallied separately.",
                 n_gated, sum(d$ineligible)))
 
+# --- R9 addendum 12: participants-only club (instrument 32.1) ---------------
+# The pilot MoU's participating-state definition covers the original three
+# signatories plus accessions -- dyads for participants only. Members that
+# never joined are structurally outside the instrument's universe
+# (ineligible = 3), not censored laggards. The roster is observed from the
+# deposit records pending HP's CIL accession-sequence verification (review).
+PARTICIPANT_ONLY <- c("32.1")
+d <- d %>%
+  mutate(ineligible = if_else(instrument_id %in% PARTICIPANT_ONLY &
+                                !(status %in% 1), 3L, ineligible))
+po_excl <- d %>% filter(ineligible == 3)
+if (nrow(po_excl) > 0)
+  logit(sprintf("Addendum 12: participants-only instrument(s) %s -- %d non-participant dyad(s) excluded from the risk set (never joined the club): %s.",
+                paste(PARTICIPANT_ONLY, collapse = ", "), nrow(po_excl),
+                paste(sprintf("%s/%s", po_excl$instrument_id, po_excl$member),
+                      collapse = ", ")))
+
 # --- re-derive downstream columns ------------------------------------------
+# addendum 12: risk intervals close at min(d_rat, d_terminated, cutoff).
+# Termination binds UNRATIFIED dyads only (window closed -- ratification
+# legally impossible thereafter); ratified dyads are untouched, deposits
+# predating termination are completed events regardless of later status
+# (a deposit AFTER termination is a review-listed error, event kept as
+# recorded pending resolution -- world-truth discipline, addendum 4).
 d <- d %>%
   mutate(
-    d_end = pmin(if_else(is.na(d_rat), d_cutoff, d_rat), d_cutoff),
+    d_end = pmin(if_else(is.na(d_rat),
+                         pmin(d_cutoff, coalesce(d_terminated, d_cutoff)),
+                         d_rat), d_cutoff),
+    censor_class = case_when(
+      status == 1 ~ NA_character_,
+      !is.na(d_terminated) & d_terminated <= d_cutoff ~ "window_closed",
+      TRUE ~ "cutoff"),
     dur_adopt = as.numeric(d_end - d_adopt) / 30.44,
     dur_sign = as.numeric(d_end - d_sign) / 30.44,
     dur_deadline = as.numeric(d_end - d_deadline) / 30.44,
     dur_eif_legacy = as.numeric(d_rat - d_eif) / 30.44
   )
+# addendum 12: reclassification report, instrument by instrument (the
+# censored-pair tallies shift legitimately; 00b re-baselines its gate on
+# the cutoff + window_closed partition)
+recl <- d %>%
+  filter(censor_class %in% "window_closed", ineligible == 0) %>%
+  count(instrument_id, d_terminated)
+term_inst <- d %>% distinct(instrument_id, inst_status, d_terminated) %>%
+  filter(inst_status %in% "terminated")
+if (nrow(term_inst) > 0) {
+  for (i in seq_len(nrow(recl)))
+    logit(sprintf("Addendum 12: instrument %s -- %d unratified dyad(s) reclassified cutoff-censored -> window-closed (administratively censored at termination %s).",
+                  recl$instrument_id[i], recl$n[i], recl$d_terminated[i]))
+  logit(sprintf("Addendum 12: %d terminated instrument(s); %d dyad(s) reclassified cutoff-censored -> window-closed%s.",
+                nrow(term_inst), sum(recl$n),
+                if (any(is.na(term_inst$d_terminated)))
+                  sprintf(" (%d terminated instrument(s) await d_terminated -- censoring inert for them until the date arrives; review list)",
+                          sum(is.na(term_inst$d_terminated))) else ""))
+}
 # eif_lag_obs: unanimous = last pivotal deposit; subset rule = kth pivotal
 # deposit once k_required is known
 eif_obs <- d %>%
@@ -689,6 +772,43 @@ vcheck("addendum 11B: threshold_composite_note present where composite = 1",
 if (any(inst$threshold_composite %in% 1))
   logit(sprintf("addendum 11B: %d composite-threshold instrument(s) exempt from the kth-deposit eif_lag_obs derivation and boundary check; d_eif verified manually. Machine-readable sub-region grouping not yet coded -- the informational recompute is skipped (add the grouping to enable it).",
                 sum(inst$threshold_composite %in% 1)))
+# addendum 12: instrument status & termination censoring
+bad_status <- inst %>%
+  filter(!is.na(inst_status),
+         !inst_status %in% c("in_force", "terminated", "not_yet_in_force"))
+vcheck("addendum 12: inst_status vocabulary is {in_force, terminated, not_yet_in_force}",
+       nrow(bad_status) == 0,
+       if (nrow(bad_status)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", bad_status$instrument_id,
+                       bad_status$inst_status), collapse = ", ")) else "",
+       hard = TRUE)
+term_date_stray <- inst %>%
+  filter(!is.na(d_terminated), !inst_status %in% "terminated")
+vcheck("addendum 12: d_terminated only where inst_status = terminated",
+       nrow(term_date_stray) == 0,
+       if (nrow(term_date_stray)) paste("violations:",
+         paste(term_date_stray$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+# status-without-date is NOT a hard failure: the addendum routes it to the
+# review list for HP's date hunt rather than guessing (censoring stays
+# inert for the instrument until the date arrives)
+term_date_missing <- inst %>%
+  filter(inst_status %in% "terminated", is.na(d_terminated))
+vcheck("addendum 12: d_terminated present for every terminated instrument (missing -> review, HP date hunt)",
+       TRUE, sprintf("%d of %d terminated instrument(s) dated",
+                     sum(inst$inst_status %in% "terminated" &
+                           !is.na(inst$d_terminated)),
+                     sum(inst$inst_status %in% "terminated")))
+dep_after_term <- d %>%
+  filter(!is.na(d_rat), !is.na(d_terminated), d_rat > d_terminated) %>%
+  select(instrument_id, member, d_rat, d_terminated)
+vcheck("addendum 12: no deposit postdates termination (violations -> review as data or supersession-date error)",
+       TRUE, sprintf("%d violation(s)", nrow(dep_after_term)))
+term_before_eif <- inst %>%
+  filter(!is.na(d_terminated), !is.na(d_eif), d_terminated < d_eif) %>%
+  select(instrument_id, d_terminated, d_eif)
+vcheck("addendum 12: d_terminated >= d_eif_final where both exist (violations -> review; genuine cases are candidate not_yet_in_force-then-abandoned, case-by-case)",
+       TRUE, sprintf("%d violation(s)", nrow(term_before_eif)))
 # addendum 9A: consent_act
 bad_consent <- inst %>%
   filter(!is.na(consent_act),
@@ -1055,6 +1175,28 @@ review <- bind_rows(
            detail = sprintf("d_rat %s < parent d_rat %s",
                             consent_before_parent$d_rat,
                             consent_before_parent$d_parent_rat)),
+  if (nrow(term_date_missing) > 0)
+    tibble(item = "addendum 12: terminated without d_terminated (HP date hunt)",
+           instrument_id = term_date_missing$instrument_id,
+           member = NA_character_,
+           detail = "status terminated but no termination/supersession date -- censoring inert until dated; never guessed"),
+  if (nrow(dep_after_term) > 0)
+    tibble(item = "addendum 12: deposit postdates termination",
+           instrument_id = dep_after_term$instrument_id,
+           member = dep_after_term$member,
+           detail = sprintf("d_rat %s > d_terminated %s -- data error or supersession-date error; event kept as recorded pending resolution",
+                            dep_after_term$d_rat, dep_after_term$d_terminated)),
+  if (nrow(term_before_eif) > 0)
+    tibble(item = "addendum 12: termination precedes entry into force",
+           instrument_id = term_before_eif$instrument_id,
+           member = NA_character_,
+           detail = sprintf("d_terminated %s < d_eif %s -- if genuine, candidate not_yet_in_force-then-abandoned handling (case-by-case)",
+                            term_before_eif$d_terminated,
+                            term_before_eif$d_eif)),
+  if (any(d$ineligible == 3))
+    tibble(item = "addendum 12: participants-only roster observed from deposits",
+           instrument_id = PARTICIPANT_ONLY, member = NA_character_,
+           detail = "club roster (original three + accessions) taken from the deposit records -- confirm the accession sequence from CIL; exact d_terminated (2020 supersession) pending portal/CIL"),
   if (nrow(lag_late_stray) > 0)
     tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
            instrument_id = lag_late_stray$instrument_id, member = NA_character_,

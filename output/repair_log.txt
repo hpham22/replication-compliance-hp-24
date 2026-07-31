@@ -121,12 +121,13 @@ R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_d
 [PASS] R9: dur_adopt defined for all non-flag_r5 dyads
 [PASS] R9: no negative dur_adopt outside flag_r5
 R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.
+R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.
 R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).
 R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
 [PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
 R9 addendum 3B: eif_class sheet covers 245 master instruments (120 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
-R9 addendum 10B/11C: 18 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 3 column(s) appended (parent_instrument, threshold_composite, threshold_composite_note), 2 README row(s); snapshot pre_update_20260723T171505Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+R9 addendum 10B/11C: 6 empty cell(s) patched with spec prefills (HP fills untouched).
+R9 addendum 10B: in-place template update applied -- 6 column(s) appended (inst_status, d_terminated, inst_status_source, term_verify_flag, inst_status_verified, d_terminated_verified), 1 README row(s); snapshot pre_update_20260731T050017Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
 [PASS] R9: authoritative template present with instrument + anomalous-dyad sheets
 
 --- Post-repair state ---

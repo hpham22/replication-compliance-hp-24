@@ -161,3 +161,27 @@ transportation (polcat 10) — Agreement + six Protocols. Current file coding
 already differentiates within the family (rat_type 2 vs 3 mix), consistent
 with heterogeneous activation designs; prefills per addendum 11C staged on
 these IDs with the mapping caveat in every notes cell.
+
+## 11. Pilot-to-termination as designed lifecycle (32.1)
+
+**Instrument:** Self-Certification Pilot MoU, Da Nang, 30 Aug 2010; dataset
+candidate 32.1 (MoU, adopted 2010-08-30, polcat 15 — matches).
+Three-state club instrument built to die into a full-membership successor:
+pilot → accessions → ASEAN-wide scheme → termination. The benign reading of
+low-threshold design — clubs as sequencing, not fragmentation —
+counterweight to the k=2/k=3 severability discussion.
+**Slot:** theory (club-design discussion) and conclusion.
+**Pending:** exact termination date (2020 ASEAN-wide self-certification
+scheme supersession; portal/CIL); accession sequence from CIL.
+**Source:** clause text (HP pass); portal status field at R10.
+*Dataset cross-check:* instrument **32.1** matches the lifecycle exactly —
+rat_type 3 (participating only), adopted 2010-08-30. The original three are
+visible as the launch club: MYS 2010-09-17, SGP 2010-10-11, BRN 2010-10-25,
+with recorded `d_eif` = 2010-10-25 = the third pilot state's letter of
+acceptance (56 days after signature; `eif_lag_clause` 0 consistent). The
+accession phase follows in the data: THA 2011-10-25, KHM 2015-07-07,
+MMR 2016-02-24 — six of ten members in, then the 2019 protocol family
+(32.4, adopted 2019-01-22, ratified by all ten in 2019–20) arrives as the
+full-membership successor track before the 2020 scheme. IDN/LAO/PHL/VNM
+never joined the pilot — under addendum 12 they are outside the club's dyad
+universe (participants only, `ineligible = 3`), not censored laggards.

@@ -118,14 +118,31 @@ logit("NOTE (BLOCKED-adjacent): coverage limited to years observed in the source
 # R9 addendum 11A: structurally ineligible dyads (gated instrument, member
 # never ratified the parent) carry no risk interval -- excluded from the
 # risk set entirely and tallied separately from censored dyads.
+# R9 addendum 12 adds: ineligible = 3 (participants-only club, member never
+# joined), plus termination censoring -- d_end from 00c already closes
+# unratified windows at d_terminated; censor_class partitions censored
+# dyads into cutoff vs window_closed.
 if (!"ineligible" %in% names(d)) d$ineligible <- 0L
 if (!"d_parent_rat" %in% names(d)) d$d_parent_rat <- as.Date(NA)
-inelig <- d %>% filter(ineligible == 1)
+if (!"d_terminated" %in% names(d)) d$d_terminated <- as.Date(NA)
+if (!"inst_status" %in% names(d)) d$inst_status <- NA_character_
+if (!"censor_class" %in% names(d))
+  d$censor_class <- if_else(d$status == 1, NA_character_, "cutoff")
+inelig <- d %>% filter(ineligible %in% c(1L, 3L))
 saveRDS(inelig, "data/ineligible_dyads.rds")
-if (nrow(inelig) > 0)
+if (any(inelig$ineligible == 1))
   logit(sprintf("Addendum 11A: %d structurally ineligible dyad(s) excluded from the risk set (never ratified the gating parent): %s. Tallied separately -- NOT censored laggards.",
-                nrow(inelig),
-                paste(sprintf("%s/%s", inelig$instrument_id, inelig$member),
+                sum(inelig$ineligible == 1),
+                paste(sprintf("%s/%s",
+                              inelig$instrument_id[inelig$ineligible == 1],
+                              inelig$member[inelig$ineligible == 1]),
+                      collapse = ", ")))
+if (any(inelig$ineligible == 3))
+  logit(sprintf("Addendum 12: %d club non-participant dyad(s) excluded from the risk set (participants-only instrument; member never joined): %s. Tallied separately -- NOT censored laggards.",
+                sum(inelig$ineligible == 3),
+                paste(sprintf("%s/%s",
+                              inelig$instrument_id[inelig$ineligible == 3],
+                              inelig$member[inelig$ineligible == 3]),
                       collapse = ", ")))
 dyads <- d %>%
   filter(flag_r5 == 0, ineligible == 0) %>%
@@ -164,6 +181,20 @@ n_zero <- sum(dyads$flag_zero_dur)
 logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratifications floored at one day.",
               nrow(dyads), sum(d$flag_r5), n_zero))
 
+# addendum 12: censored dyads partition into cutoff-censored ('still
+# pending') vs window-closed (terminated instrument -- ratification legally
+# impossible after d_terminated). This is the re-baselined censored-pair
+# identity: the old all-censored-at-cutoff count shifts legitimately as
+# termination dates arrive (reclassification reported instrument by
+# instrument in the 00c merge log).
+cens_cut <- sum(dyads$event == 0 & dyads$censor_class %in% "cutoff")
+cens_win <- sum(dyads$event == 0 & dyads$censor_class %in% "window_closed")
+logit(sprintf("Addendum 12 censoring tally: %d cutoff-censored; %d window-closed (administratively censored at d_terminated).",
+              cens_cut, cens_win))
+gate("addendum 12: censor_class partitions the censored dyads (cutoff + window_closed)",
+     cens_cut + cens_win == sum(dyads$event == 0),
+     sprintf("%d censored dyads total", sum(dyads$event == 0)))
+
 # Adoption-year preference divergence (fixed per dyad, as in the draft)
 adopt_z <- dyads %>%
   distinct(instrument_id, adopt_year) %>%
@@ -197,7 +228,8 @@ panel <- dyads %>%
                   "n_external", "activating_set_n", "asean_share",
                   "consent_act", "eif_trigger", "eif_lag_late",
                   "eif_state_basis", "parent_instrument", "d_parent_rat",
-                  "threshold_composite")),
+                  "threshold_composite", "inst_status", "d_terminated",
+                  "censor_class")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year),

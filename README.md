@@ -43,7 +43,14 @@ variant via `eif_trigger` and the `consent_act` coding per addendum 9,
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`
-(instrument master), and the refreshed censoring cutoff. **Template
+(instrument master), instrument status and termination dates (addendum 12,
+`docs/R9_addendum12_termination_censoring.md`: `inst_status` /
+`d_terminated` — wholesale harvest from the agreements portal is the R10
+scrape; HP overrides via the `term_verify_flag` pair; 32.1's exact 2020
+supersession date and CIL accession sequence pending; unratified dyads on
+terminated instruments are administratively censored at `d_terminated`,
+tallied as "window closed" separately from cutoff-censored),
+and the refreshed censoring cutoff. **Template
 continuity (addendum 10B,** `docs/R9_addendum10_late_lag_template_continuity.md`**):**
 the repo's template copy is authoritative and is only ever modified in
 place (snapshots in `data/template_snapshots/`, cell-level diff guard;

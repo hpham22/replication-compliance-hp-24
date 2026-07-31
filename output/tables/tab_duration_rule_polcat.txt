@@ -22,7 +22,7 @@ Pivotal set (accession excluded); cells: median (n dyads, events).
                  --
                  --
                  --
- 18.9 (n=20, ev=13)
+ 18.9 (n=16, ev=13)
                  --
                  --
                  --

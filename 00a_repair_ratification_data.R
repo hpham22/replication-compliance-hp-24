@@ -572,6 +572,18 @@ inst_sheet <- d %>%
     threshold_composite = NA_integer_, # addendum 11B: distribution requirement
                                        # beyond a count (0/1)
     threshold_composite_note = NA_character_,
+    inst_status       = NA_character_, # addendum 12: in_force / terminated /
+                                       # not_yet_in_force; harvested wholesale
+                                       # from the agreements portal at R10
+    d_terminated      = NA_character_, # addendum 12: termination or
+                                       # supersession-effective date; iff
+                                       # inst_status = terminated
+    inst_status_source = NA_character_, # addendum 12: provenance tag
+                                       # (portal_scrape at R10 / hp / code prefill)
+    term_verify_flag  = NA_integer_,   # addendum 12: HP override pair -- 1 =
+                                       # checked where the portal is wrong/stale
+    inst_status_verified = NA_character_,
+    d_terminated_verified = NA_character_,
     consent_act       = NA_character_, # addendum 9A: ratification / notification / mixed
     eif_trigger       = NA_character_, # addendum 9B: rat_type 4 only --
                                        # deposit_individual / fixed_date_individual
@@ -642,6 +654,31 @@ inst_sheet <- inst_sheet %>%
       instrument_id %in% c("30.5", "30.6") ~ paste0(maas_caveat, ": P5/P6 -- plain k=3; same parent-linkage verification caveat as P3/P4."),
       TRUE ~ notes))
 logit("R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.")
+# R9 addendum 12: instrument 32.1 (Self-Certification Pilot MoU, Da Nang
+# 2010-08-30 -- adoption date matches this vintage). Terminated by
+# supersession (2020 ASEAN-wide self-certification scheme); the EXACT
+# d_terminated is deliberately NOT prefilled (review-list, never guess).
+inst_sheet <- inst_sheet %>%
+  mutate(
+    eif_lag_clause_days = case_when(instrument_id == "32.1" ~ 0L,
+                                    TRUE ~ eif_lag_clause_days),
+    consent_act = case_when(instrument_id == "32.1" ~ "ratification",
+                            TRUE ~ consent_act),
+    deadline_type = case_when(instrument_id == "32.1" ~ "none",
+                              TRUE ~ deadline_type),
+    n_signatories = case_when(instrument_id == "32.1" ~ 3L,
+                              TRUE ~ n_signatories),
+    signatory_defined = case_when(instrument_id == "32.1" ~ 1L,
+                                  TRUE ~ signatory_defined),
+    inst_status = case_when(instrument_id == "32.1" ~ "terminated",
+                            TRUE ~ inst_status),
+    inst_status_source = case_when(
+      instrument_id == "32.1" ~ "code prefill (addendum 12; d_terminated pending portal/CIL)",
+      TRUE ~ inst_status_source),
+    notes = case_when(
+      instrument_id == "32.1" ~ "addendum 12 known case (Self-Certification Pilot MoU, Da Nang 2010-08-30): rat_type 3 club -- participating-state definition = original three (BRN/MYS/SGP) plus accessions; consent act = letters of acceptance (ratification-equivalent); n_signatories = 3 = roster at signing (dataset accessions: THA 2011, KHM 2015, MMR 2016 -- confirm sequence from CIL); dyads for participants only (IDN/LAO/PHL/VNM never joined -> excluded, not censored). inst_status = terminated by supersession into the 2020 ASEAN-wide self-certification scheme -- enter the exact d_terminated once verified from portal/CIL.",
+      TRUE ~ notes))
+logit("R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.")
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 
 # immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
@@ -684,6 +721,7 @@ readme_sheet <- tibble(field = c(
   "external_pivots / n_external", "rat_type_corrected",
   "consent_act", "eif_trigger", "eif_lag_late",
   "parent_instrument", "threshold_composite / threshold_composite_note",
+  "inst_status / d_terminated / inst_status_source (+ term verified pair)",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -709,6 +747,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 10A. Days between a POST-threshold deposit and entry into force for that depositor, where the clause specifies it. rat_type 2 and 3 only; blank for rat_type 1/4 and wherever the clause is silent (blank = unspecified; 0 is substantive = immediate effect on deposit). Known settings: counter-terrorism convention family = 0; the earlier k = 2 and k = 3 instruments = blank (silent); the new k = 2 clause = 30 (each late ratifier's EIF = own deposit + 30).",
     "R9 addendum 11A. The parent instrument whose ratification is a clause-stated PRECONDITION for consenting to this instrument (e.g. subject to ratification by the Contracting Parties who have ratified the Agreement). Blank where no precondition exists -- mere family membership does NOT fill this column. Supersedes fractional-ID inference (R8) as the authoritative dependency graph. Panel effect: gated dyads enter the risk set at max(adoption, own parent-ratification date); members that never ratified the parent are structurally ineligible (excluded, tallied separately -- not censored laggards).",
     "R9 addendum 11B. threshold_composite = 1 where the activation threshold includes a distribution requirement beyond a count (e.g. third instrument from at least two different ASEAN Sub-regions); state the requirement (and any grouping used) in threshold_composite_note. Composite instruments are exempt from the automatic kth-deposit EIF-lag derivation/validation -- verify d_eif manually against the deposit sequence plus the grouping. k_required still carries the count component.",
+    "R9 addendum 12. inst_status (dropdown): in_force / terminated / not_yet_in_force -- harvested wholesale from the agreements portal's status field during the R10 scrape (inst_status_source = portal_scrape); until then, fill only where known. Supersession counts as termination for risk purposes: where a successor closes the ratification window without formal termination language, code terminated with the successor's relevant date and an eif_note (eif_class_master sheet) naming the successor. d_terminated (YYYY-MM-DD) = termination or supersession-effective date, non-missing iff inst_status = terminated (greyed otherwise); where the portal shows status without a date the instrument is review-listed for your date hunt -- never guessed. Overrides of scraped values go through the verified pair (term_verify_flag = 1 + inst_status_verified / d_terminated_verified; code uses coalesce(verified, base)) -- only where the portal is wrong or stale. Panel effect: risk intervals close at min(d_rat, d_terminated, cutoff); unratified dyads on terminated instruments are administratively censored at d_terminated ('window closed', tallied separately from cutoff-censored); ratified dyads are untouched.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -782,6 +821,10 @@ build_template_wb <- function() {
                  col = which(names(inst_sheet) == "eif_trigger"),
                  rows = 2:(nrow(inst_sheet) + 1), type = "list",
                  value = '"deposit_individual,fixed_date_individual"')
+  dataValidation(wb, "instruments",
+                 col = which(names(inst_sheet) == "inst_status"),
+                 rows = 2:(nrow(inst_sheet) + 1), type = "list",
+                 value = '"in_force,terminated,not_yet_in_force"')
   grey <- createStyle(bgFill = "#D9D9D9")
   col_letter <- function(nm) int2col(which(names(inst_sheet) == nm))
   n_i <- nrow(inst_sheet) + 1
@@ -795,6 +838,12 @@ build_template_wb <- function() {
                           rows = 2:n_i, style = grey,
                           rule = paste0("$", col_letter("deadline_type"),
                                         '2="none"'))
+  # addendum 12: d_terminated conditional on inst_status = terminated
+  conditionalFormatting(wb, "instruments",
+                        cols = which(names(inst_sheet) == "d_terminated"),
+                        rows = 2:n_i, style = grey,
+                        rule = paste0("$", col_letter("inst_status"),
+                                      '2<>"terminated"'))
   wb
 }
 
@@ -853,6 +902,20 @@ if (!file.exists(TEMPLATE_PATH)) {
       }
       # registry hook: dropdowns/formatting for newly added columns go here
       # (eif_lag_late needs none)
+      if (sn == "instruments" && "inst_status" %in% mcs) {
+        pos_status <- ncol(live[[sn]]) + match("inst_status", mcs)
+        dataValidation(wb, sn, col = pos_status,
+                       rows = 2:(nrow(live[[sn]]) + 1), type = "list",
+                       value = '"in_force,terminated,not_yet_in_force"')
+        if ("d_terminated" %in% mcs) {
+          grey12 <- createStyle(bgFill = "#D9D9D9")
+          conditionalFormatting(wb, sn,
+                                cols = ncol(live[[sn]]) + match("d_terminated", mcs),
+                                rows = 2:(nrow(live[[sn]]) + 1), style = grey12,
+                                rule = paste0("$", int2col(pos_status),
+                                              '2<>"terminated"'))
+        }
+      }
     }
     if (nrow(readme_new) > 0)
       writeData(wb, "README", readme_new,

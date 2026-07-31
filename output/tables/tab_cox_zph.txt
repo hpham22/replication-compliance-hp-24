@@ -2,24 +2,24 @@ Grambsch-Therneau PH tests (on unclustered refits)
 
 Model 3:
                              chisq df            p
-zkofecgi_adopt            15.49210  1 8.285078e-05
-rat_type_f                41.90655  3 4.199561e-09
-zkofecgi_adopt:rat_type_f 23.30651  3 3.485744e-05
-GLOBAL                    76.54935  7 6.946361e-14
+zkofecgi_adopt            15.52484  1 8.142823e-05
+rat_type_f                41.21574  3 5.885255e-09
+zkofecgi_adopt:rat_type_f 23.31273  3 3.475336e-05
+GLOBAL                    75.74012  7 1.014489e-13
 
 Model 4:
                                chisq df            p
-zkofecgi_adopt            17.1860064  1 3.389238e-05
-rat_type_f                 9.9990587  2 6.741119e-03
-ge_wgi                    25.3676391  1 4.738000e-07
-polity2                    1.0260729  1 3.110828e-01
-W4                         0.5808813  1 4.459671e-01
-ln_gdppc                  21.9146108  1 2.850553e-06
-trade_open                20.7795817  1 5.152943e-06
-polcat_f                  21.9428888  2 1.718550e-05
-decade                    26.7386864  1 2.329114e-07
-consent_f                  4.5013227  1 3.386865e-02
-zkofecgi_adopt:rat_type_f 18.5886856  2 9.194290e-05
-GLOBAL                    64.1806451 14 2.141196e-08
+zkofecgi_adopt            19.8817749  1 8.238196e-06
+rat_type_f                11.2608439  3 1.039586e-02
+ge_wgi                    27.2059861  1 1.828915e-07
+polity2                    1.0609078  1 3.030082e-01
+W4                         0.7464927  1 3.875890e-01
+ln_gdppc                  22.9743473  1 1.641776e-06
+trade_open                21.6413575  1 3.286876e-06
+polcat_f                  23.7600299  2 6.927476e-06
+decade                    24.4291883  1 7.709180e-07
+consent_f                  5.0237980  1 2.500127e-02
+zkofecgi_adopt:rat_type_f 17.3690766  3 5.933555e-04
+GLOBAL                    78.3594484 16 3.282548e-10
 
 zkofecgi_adopt violates PH (p < 0.05): Model 4 re-estimated with zkofecgi_adopt x ln(t) (draft's handling; panel is episode-split). Its main effect then reads at ln(t) = 0, i.e. one month after adoption.

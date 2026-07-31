@@ -171,6 +171,14 @@ writeLines(c(
   sprintf("HEADLINE (theory section): across rat_type 2/3 instruments, on average %.0f%% of pivotal-set members ratify only after the instrument is already in force.",
           100 * headline),
   "Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.",
+  if ("inst_status" %in% names(main) &&
+        any(main$inst_status %in% "terminated" & main$rat_type %in% c(2, 3))) {
+    term_ids <- unique(main$instrument_id[main$inst_status %in% "terminated" &
+                                            main$rat_type %in% c(2, 3)])
+    sprintf("Terminated instruments (addendum 12): %s -- post-EIF shares are FINAL (ratification window closed), not still accumulating; all other shares accumulate until the cutoff.",
+            paste(term_ids, collapse = ", "))
+  } else
+    "Terminated instruments (addendum 12): none coded among rat_type 2/3 -- all post-EIF shares still accumulate until the cutoff.",
   "Dot plot: output/figures/fig_freeride_dotplot.pdf"),
   "output/descriptives_summary.txt")
 cat(sprintf("Free-riding exhibit saved (headline share %.0f%%).\n", 100 * headline))
@@ -205,9 +213,22 @@ ext_line <- sprintf(
   "External pivots (addendum 7, in-sample): %d externally-pivotal / %d internal / %d not yet coded.",
   sum(ti_ext$external_pivots %in% 1), sum(ti_ext$external_pivots %in% 0),
   sum(is.na(ti_ext$external_pivots)))
+# addendum 12: inst_status count line (working value = verified override
+# over base, per the pair discipline; base is the portal-scrape channel)
+status_line <- if ("inst_status" %in% names(ti_ext)) {
+  st <- tolower(trimws(dplyr::coalesce(
+    as.character(ti_ext$inst_status_verified),
+    as.character(ti_ext$inst_status))))
+  st[is.na(st) | st == ""] <- "not_yet_coded"
+  sprintf("Instrument status (addendum 12, in-sample): %d in_force / %d terminated / %d not_yet_in_force / %d not yet coded (wholesale harvest = R10 portal scrape).",
+          sum(st == "in_force"), sum(st == "terminated"),
+          sum(st == "not_yet_in_force"), sum(st == "not_yet_coded"))
+} else
+  "Instrument status (addendum 12): template predates the inst_status column -- re-run 00a."
 writeLines(c(
   sprintf("Scope table (R9 addendum 3B) -- %d master instruments by eif_class", nrow(ec)),
   ext_line,
+  status_line,
   sprintf("Classification source: %s.", scope_src),
   "Deposit_* classes are the ratification-mandating instruments (the estimation sample);",
   "the remaining classes are the scope-statement exclusions for the manuscript footnote.",
@@ -279,19 +300,36 @@ if (nrow(fdi) > 0) {
   cat("Fixed-date launch-cohort exhibit saved.\n")
 }
 
-# --- Structurally ineligible dyads (R9 addendum 11A) ------------------------
+# --- Structurally ineligible dyads (R9 addenda 11A / 12) --------------------
 inel_f <- "data/ineligible_dyads.rds"
 inel <- if (file.exists(inel_f)) readRDS(inel_f) else NULL
-cat(sprintf("Ineligible dyads (addendum 11A): %d excluded from the risk set (not censored laggards).\n",
+cat(sprintf("Ineligible dyads (addenda 11A/12): %d excluded from the risk set (not censored laggards).\n",
             if (is.null(inel)) 0L else nrow(inel)))
 write(if (!is.null(inel) && nrow(inel) > 0) c(
   "",
-  sprintf("Structurally ineligible dyads (addendum 11A): %d -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2). Excluded from the risk set; NOT censored laggards:",
+  sprintf("Structurally ineligible dyads (addenda 11A/12): %d -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2); participants-only clubs where the member never joined (= 3, addendum 12). Excluded from the risk set; NOT censored laggards:",
           nrow(inel)),
   capture.output(print(inel %>% count(instrument_id, ineligible) %>%
                          as.data.frame(), row.names = FALSE))
-) else c("", "Structurally ineligible dyads (addendum 11A): none."),
+) else c("", "Structurally ineligible dyads (addenda 11A/12): none."),
   file = "output/descriptives_summary.txt", append = TRUE)
+
+# --- Censoring classes (R9 addendum 12) -------------------------------------
+# Cutoff-censored dyads are 'still pending'; window-closed dyads sit on
+# terminated instruments where ratification became legally impossible at
+# d_terminated -- reported separately so the two are never conflated.
+if ("censor_class" %in% names(dyads)) {
+  cens <- dyads %>% filter(event == 0) %>% count(censor_class)
+  n_win <- sum(cens$n[cens$censor_class %in% "window_closed"])
+  cat(sprintf("Censoring classes (addendum 12): %d cutoff / %d window-closed.\n",
+              sum(cens$n[cens$censor_class %in% "cutoff"]), n_win))
+  write(c(
+    "",
+    sprintf("Censoring classes (addendum 12): %d cutoff-censored ('still pending') / %d window-closed (terminated instrument; administratively censored at d_terminated -- 'window closed', not still pending).%s",
+            sum(cens$n[cens$censor_class %in% "cutoff"]), n_win,
+            if (n_win == 0) " No termination dates coded yet (32.1's supersession date pending portal/CIL; wholesale status harvest = R10 portal scrape)." else "")),
+    file = "output/descriptives_summary.txt", append = TRUE)
+}
 
 # --- Accession footnote (R6 descriptive) ------------------------------------
 acc <- dyads %>% filter(accession == 1)
