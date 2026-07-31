@@ -1,12 +1,12 @@
-MI vs listwise: divergence x unanimous HR 0.769 (MI) vs 0.869 (listwise).
+MI vs listwise: divergence x unanimous HR 0.767 (MI) vs 0.869 (listwise).
 
 Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model-based SEs):
-  zkofecgi_adopt:rat_type_funanimous       exp(b) = 0.852, p = 0.673
-  zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.898, p = 0.778
-  zkofecgi_adopt:rat_type_findividual      exp(b) = 0.995, p = 0.991
+  zkofecgi_adopt:rat_type_funanimous       exp(b) = 0.852, p = 0.672
+  zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.888, p = 0.756
+  zkofecgi_adopt:rat_type_findividual      exp(b) = 0.995, p = 0.990
 
 HP-input status (data/hp_time_inputs_template.xlsx):
   - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.
-  - deadline-subset replication runs on deadline_type = 'hard' (R9 addendum; 3 instruments); deadline-anchored view in tab_deadline_anchored.txt.
+  - deadline-subset replication runs on deadline_type = 'hard' (R9 addendum; 4 instruments); deadline-anchored view in tab_deadline_anchored.txt.
   - k_share continuous moderator: k_required not yet collected (R7).
   - flag_r5 dyads (53.4/VNM, 68/IDN): with signature = adoption, the signature-anchoring explanation is off the table; resolution requires Secretariat-record verification (likely entry errors).

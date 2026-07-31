@@ -1,6 +1,9 @@
 Deadline-anchored view of the hard-deadline subset (R9 addendum)
-Dyads: 30; ratified: 30; ratified on/before deadline: 1 (3% of ratified).
-Late risk set (unratified at deadline): 29 dyads; median months past deadline to ratification: 7.1.
-Late risk set too small for a deadline-anchored Cox; descriptives only.
+Dyads: 40; ratified: 40; ratified on/before deadline: 4 (10% of ratified).
+Late risk set (unratified at deadline): 36 dyads; median months past deadline to ratification: 6.5.
+
+Cox on months past deadline (late risk set), divergence only:
+                    coef exp(coef)  se(coef) robust se        z   Pr(>|z|)
+zkofecgi_adopt 0.3368948  1.400592 0.1928425 0.1321583 2.549177 0.01079774
 
 Note: the exact DV specification of the draft's Table 1 replication is finalized against the draft once the filled template returns.

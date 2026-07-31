@@ -4,15 +4,15 @@ deadline substitute for the missing pivotality pressure? EXPLORATORY -- deadline
 clauses are drafted with the instrument (assignment endogenous); descriptive
 pattern check only, not hypothesis-testing.
 
-Instruments: 3 hard-deadline vs 8 no-deadline (presumptive excluded).
+Instruments: 4 hard-deadline vs 10 no-deadline (presumptive excluded).
  hard_dl median_months n_ratified
-       0           9.2         60
-       1          12.9         30
-Log-rank chi2 = 3.7, p = 0.053.
+       0          10.8         80
+       1          10.9         40
+Log-rank chi2 = 7.3, p = 0.007.
 
 Cox (counting process, cluster-robust by instrument; divergence as control):
-                     coef exp(coef) se(coef) robust se         z  Pr(>|z|)
-hard_dl        0.48782533  1.628770 0.247679 0.2154185 2.2645469 0.0235405
-zkofecgi_adopt 0.03066156  1.031136 0.123429 0.1144170 0.2679808 0.7887141
+                    coef exp(coef)  se(coef)  robust se         z    Pr(>|z|)
+hard_dl        0.5741591  1.775637 0.2113670 0.21688789 2.6472622 0.008114641
+zkofecgi_adopt 0.0658746  1.068093 0.1062173 0.09974735 0.6604145 0.508987877
 
 KM figure: output/figures/fig_km_deadline_rt1.pdf

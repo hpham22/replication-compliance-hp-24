@@ -1,29 +1,29 @@
 H3: discretion and ratification hazard (delegation-coded subsample)
 ==============================================================================
                                   (A)            (B)            (C) expl.     
-Discretion share (delms)          2.715          5.061          0.258         
-                                  (2.842)        (3.380)        (2.964)       
-KOF econ. divergence (adoption yr)1.239***       1.003          1.245***      
-                                  (0.076)        (0.115)        (0.078)       
-Unanimous rule                    32.621***      32.085***      27.987***     
-                                  (0.221)        (0.231)        (0.350)       
-Subset rule (k of n)              29.811***      32.314***      30.611***     
-                                  (0.155)        (0.253)        (0.153)       
-rat_type_findividual              82.562***      93.044***      75.569***     
-                                  (0.134)        (0.181)        (0.131)       
-Complexity (avzcomplex)                          1.407*                       
-                                                 (0.193)                      
-Polity2                                          0.967**                      
+Discretion share (delms)          0.124          0.429          0.000***      
+                                  (3.441)        (3.834)        (1.180)       
+KOF econ. divergence (adoption yr)1.242***       0.994          1.279***      
+                                  (0.071)        (0.120)        (0.079)       
+Unanimous rule                    32.829***      30.495***      17.566***     
+                                  (0.212)        (0.228)        (0.315)       
+Subset rule (k of n)              41.601***      39.661***      48.064***     
+                                  (0.170)        (0.261)        (0.093)       
+rat_type_findividual              73.121***      73.854***      50.321***     
+                                  (0.151)        (0.204)        (0.077)       
+Complexity (avzcomplex)                          1.217                        
+                                                 (0.217)                      
+Polity2                                          0.970**                      
                                                  (0.013)                      
-ln GDP per capita                                1.349**                      
-                                                 (0.127)                      
-Discretion x unanimous                                          31.873        
-                                                                (5.042)       
+ln GDP per capita                                1.353**                      
+                                                 (0.129)                      
+Discretion x unanimous                                          998029.571*** 
+                                                                (3.628)       
 ------------------------------------------------------------------------------
-N                                 892            714            892           
+N                                 868            693            868           
 Events                            265            217            265           
-Log-likelihood                    -1233.7        -963.4         -1233.1       
-Wald chi2                         3949.7         4253.6         4296.3        
+Log-likelihood                    -1211.3        -948.3         -1203.2       
+Wald chi2                         4320.0         6933.9         5691.8        
 ==============================================================================
 Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted).
 * p<0.10, ** p<0.05, *** p<0.01.

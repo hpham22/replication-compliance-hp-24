@@ -2,15 +2,15 @@ MI (m = 20, Rubin-pooled) vs listwise -- full-controls H2 spec
 (polcat/decade FE omitted here: MI predictor space; listwise column cluster-robust)
 
 term                                      HR (MI)     p (MI)   HR (listw)  p (listw)
-zkofecgi_adopt                              1.368      0.299        1.180      0.582
-rat_type_funanimous                         2.788      0.000        3.660      0.161
-rat_type_fsubset                            2.525      0.001        3.508      0.175
-rat_type_findividual                        3.379      0.000        4.853      0.117
-ge_wgi                                      0.836      0.103        0.844      0.379
-polity2                                     1.024      0.029        1.027      0.154
-W4                                          0.411      0.007        0.318      0.004
-log(e_gdppc)                                1.210      0.047        1.356      0.063
-trade_open                                  1.001      0.357        1.000      0.946
-zkofecgi_adopt:rat_type_funanimous          0.769      0.365        0.869      0.627
-zkofecgi_adopt:rat_type_fsubset             0.885      0.682        0.980      0.947
-zkofecgi_adopt:rat_type_findividual         0.940      0.864        1.276      0.430
+zkofecgi_adopt                              1.359      0.312        1.193      0.556
+rat_type_funanimous                         2.743      0.000        3.632      0.162
+rat_type_fsubset                            2.655      0.001        3.741      0.154
+rat_type_findividual                        3.344      0.000        4.831      0.117
+ge_wgi                                      0.842      0.151        0.834      0.348
+polity2                                     1.023      0.053        1.029      0.126
+W4                                          0.431      0.020        0.308      0.003
+log(e_gdppc)                                1.191      0.065        1.337      0.071
+trade_open                                  1.001      0.319        1.000      0.879
+zkofecgi_adopt:rat_type_funanimous          0.767      0.355        0.869      0.629
+zkofecgi_adopt:rat_type_fsubset             0.874      0.644        0.954      0.874
+zkofecgi_adopt:rat_type_findividual         0.982      0.960        1.267      0.443

@@ -1,51 +1,55 @@
 Time-varying Cox models of ratification hazard (pivotal set)
 ==============================================================================
-                                  (1)            (2)            (3) H2         (4)            (4f) frailty  
-KOF econ. divergence (adoption yr)1.097***       1.097***       1.269          25.264***      25.264***     
-                                  (0.035)        (0.036)        (0.287)        (0.679)        (0.787)       
-Unanimous rule                                   3.826          3.906          1.643          1.643         
-                                                 (1.003)        (0.962)        (0.532)        (0.785)       
-Subset rule (k of n)                             3.447          3.515          0.678          0.678         
-                                                 (1.002)        (0.961)        (0.257)        (0.680)       
-rat_type_findividual                             4.656          4.838          0.493          0.493         
-                                                 (1.061)        (1.028)        (0.526)        (0.961)       
-Divergence x unanimous                                          0.827          0.384***       0.384*        
-                                                                (0.290)        (0.249)        (0.568)       
-Divergence x subset                                             0.942          0.575**        0.575         
-                                                                (0.297)        (0.249)        (0.557)       
-zkofecgi_adopt:rat_type_findividual                              1.157          0.689          0.689         
-                                                                (0.317)        (0.259)        (0.704)       
-Govt effectiveness (WGI)                                                       0.993          0.993         
-                                                                               (0.378)        (0.469)       
-Polity2                                                                        1.150***       1.150**       
-                                                                               (0.040)        (0.056)       
-Winning coalition (W4)                                                         0.015***       0.015***      
-                                                                               (0.882)        (1.258)       
-ln GDP per capita                                                              0.915          0.915         
-                                                                               (0.405)        (0.402)       
-Trade openness                                                                 1.003          1.003         
-                                                                               (0.004)        (0.003)       
-polcat_fgov_ops                                                                0.653          0.653         
-                                                                               (0.410)        (0.652)       
-polcat_fother                                                                  0.716          0.716         
-                                                                               (0.433)        (0.673)       
-decade2010s                                                                    1.344          1.344         
-                                                                               (0.476)        (0.488)       
-Consent mixed (either)                                                         0.987          0.987         
-                                                                               (0.141)        (0.338)       
-Divergence x ln(t)                                                             0.455***       0.455***      
-                                                                               (0.119)        (0.149)       
+                                  (1)            (2)            (3) H2         (4)           
+KOF econ. divergence (adoption yr)1.091**        1.093**        1.269          34.516***     
+                                  (0.034)        (0.035)        (0.287)        (0.566)       
+Unanimous rule                                   3.801          3.880          1.916         
+                                                 (1.002)        (0.961)        (0.504)       
+Subset rule (k of n)                             3.683          3.754          0.254***      
+                                                 (1.002)        (0.962)        (0.471)       
+rat_type_findividual                             4.641          4.825          0.685         
+                                                 (1.060)        (1.027)        (0.393)       
+Divergence x unanimous                                          0.827          0.275***      
+                                                                (0.290)        (0.263)       
+Divergence x subset                                             0.926          0.462***      
+                                                                (0.296)        (0.242)       
+zkofecgi_adopt:rat_type_findividual                              1.153          0.424***      
+                                                                (0.317)        (0.287)       
+Govt effectiveness (WGI)                                                       0.865         
+                                                                               (0.455)       
+Polity2                                                                        1.077*        
+                                                                               (0.045)       
+Winning coalition (W4)                                                         0.051***      
+                                                                               (0.899)       
+ln GDP per capita                                                              1.173         
+                                                                               (0.382)       
+Trade openness                                                                 1.001         
+                                                                               (0.004)       
+polcat_fgov_ops                                                                0.417**       
+                                                                               (0.370)       
+polcat_fother                                                                  0.543*        
+                                                                               (0.360)       
+polcat_ftransport                                                              2.792**       
+                                                                               (0.482)       
+decade2010s                                                                    1.212         
+                                                                               (0.328)       
+Consent mixed (either)                                                         1.302         
+                                                                               (0.368)       
+Consent by notification                                                        1.181         
+                                                                               (0.393)       
+Divergence x ln(t)                                                             0.460***      
+                                                                               (0.103)       
 ------------------------------------------------------------------------------
-N                                 3,898          3,898          3,898          398            398           
-Events                            841            841            841            105            105           
-Log-likelihood                    -5059.6        -5048.2        -5046.2        -373.9         -373.9        
-Wald chi2                         7.0            11.0           1621.7         1434397.2      --            
+N                                 3,865          3,865          3,865          570           
+Events                            840            840            840            171           
+Log-likelihood                    -5034.5        -5023.8        -5022.1        -676.2        
+Wald chi2                         6.5            9.5            1483.0         54756015.2    
 ==============================================================================
 Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted).
 * p<0.10, ** p<0.05, *** p<0.01.
 Counting-process panel, yearly episodes; covariates lagged one year.
 Reference activation rule: participating-only, so unanimity coefficients read as the flattening (H2).
-Models 1-4: cluster-robust SEs by instrument. Model 4f: gamma shared frailty by member, model-based SEs.
+Models 1-4: cluster-robust SEs by instrument. The gamma-frailty variant failed to converge on this sample and is omitted.
 Models 4/4f include polcat and decade FE (coefficients suppressed in text table; full dump below).
 Models 4/4f control for consent_act (addendum 9A; reference: ratification-type consent).
 Estimation sample excludes accession dyads (R6), flag_r5 rows, and rows missing merged covariates (listwise); MI comparison in 04_robustness.

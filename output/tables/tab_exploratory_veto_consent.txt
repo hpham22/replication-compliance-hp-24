@@ -3,17 +3,17 @@ Hurdle-binding test: polity2 (rough veto-player stand-in; lagged) should
 dampen hazards under ratification-type consent, not under notification.
 EXPLORATORY -- consent type is drafted with the instrument.
 
-                                      coef exp(coef)   se(coef)  robust se
-polity2                       -0.010342390 0.9897109 0.01803784 0.01235300
-consent_fmixed                 0.670063912 1.9543622 0.26338158 0.31833257
-consent_fnotification          0.565676108 1.7606378 0.26090770 0.30765419
-zkofecgi_adopt                 0.102823665 1.1082960 0.09915940 0.08916190
-polity2:consent_fmixed        -0.022833713 0.9774250 0.03860610 0.01731160
-polity2:consent_fnotification -0.002052735 0.9979494 0.03872430 0.01409932
+                                     coef exp(coef)   se(coef)  robust se
+polity2                       -0.02365180 0.9766257 0.01298998 0.01063659
+consent_fmixed                 0.61957612 1.8581402 0.20916202 0.27583182
+consent_fnotification          0.30970081 1.3630172 0.24350193 0.20171109
+zkofecgi_adopt                 0.17843249 1.1953422 0.07829608 0.08411147
+polity2:consent_fmixed        -0.01062064 0.9894356 0.03136238 0.01305999
+polity2:consent_fnotification  0.01500347 1.0151166 0.03703345 0.01220201
                                        z   Pr(>|z|)
-polity2                       -0.8372371 0.40245929
-consent_fmixed                 2.1049178 0.03529846
-consent_fnotification          1.8386751 0.06596299
-zkofecgi_adopt                 1.1532243 0.24881835
-polity2:consent_fmixed        -1.3189836 0.18717459
-polity2:consent_fnotification -0.1455911 0.88424422
+polity2                       -2.2236263 0.02617360
+consent_fmixed                 2.2462098 0.02469058
+consent_fnotification          1.5353683 0.12469340
+zkofecgi_adopt                 2.1213813 0.03388972
+polity2:consent_fmixed        -0.8132191 0.41609244
+polity2:consent_fnotification  1.2295906 0.21885047

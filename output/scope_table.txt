@@ -1,5 +1,5 @@
 Scope table (R9 addendum 3B) -- 245 master instruments by eif_class
-External pivots (addendum 7, in-sample): 2 externally-pivotal / 8 internal / 110 not yet coded.
+External pivots (addendum 7, in-sample): 2 externally-pivotal / 11 internal / 107 not yet coded.
 Instrument status (addendum 12, in-sample): 0 in_force / 1 terminated / 0 not_yet_in_force / 119 not yet coded (wholesale harvest = R10 portal scrape).
 Classification source: HP-confirmed (00c merge).
 Deposit_* classes are the ratification-mandating instruments (the estimation sample);
@@ -9,15 +9,15 @@ the remaining classes are the scope-statement exclusions for the manuscript foot
     not_yet_classified         125 51.0%
      deposit_unanimous          83 33.9%
         deposit_subset          24  9.8%
- deposit_participating          11  4.5%
+ deposit_participating           9  3.7%
+    deposit_individual           3  1.2%
             auto_lapse           1  0.4%
-    deposit_individual           1  0.4%
 
 eif_class x CAP major topic (instrument-typology discussion):
              eif_class 1 3 4 6 7 8 9 10 12 15 16 17 19 20 21 23 NA
             auto_lapse 0 0 0 0 0 0 0  0  0  1  0  0  0  0  0  0  0
-    deposit_individual 0 0 0 0 0 0 0  0  1  0  0  0  0  0  0  0  0
- deposit_participating 0 1 0 0 0 0 0  7  0  2  0  0  0  1  0  0  0
+    deposit_individual 0 0 0 0 0 0 0  2  1  0  0  0  0  0  0  0  0
+ deposit_participating 0 1 0 0 0 0 0  5  0  2  0  0  0  1  0  0  0
         deposit_subset 0 0 0 0 1 0 0 13  2  6  1  0  0  1  0  0  0
      deposit_unanimous 0 1 2 0 1 4 2  9  1 45  2  1  1 14  0  0  0
     not_yet_classified 7 6 9 2 1 4 0  5  2 54  0  3  5 23  1  2  1

@@ -1,19 +1,19 @@
 Median months to ratification (ratified dyads) by CAP policy area x activation rule
 Pivotal set (accession excluded); cells: median (n dyads, events).
 
- polcat            Unanimous               Subset                 NA
-      3     33 (n=10, ev=10)                   --  49.1 (n=10, ev=9)
-      4     7.5 (n=10, ev=6)                   --                 --
-      7       12 (n=6, ev=3)   13.6 (n=10, ev=10)                 --
-      8   10.4 (n=35, ev=35)                   --                 --
-      9   15.6 (n=20, ev=19)                   --                 --
-     10   16.1 (n=93, ev=92) 17.2 (n=180, ev=164)  9.2 (n=19, ev=18)
-     12                   --   22.9 (n=20, ev=20) 36.5 (n=10, ev=10)
-     15  9.3 (n=423, ev=365)   20.4 (n=60, ev=55)                 --
-     16    58.6 (n=10, ev=4)     15.1 (n=7, ev=7)                 --
-     17   11.5 (n=10, ev=10)                   --                 --
-     19   12.4 (n=10, ev=10)                   --                 --
-     20 13.5 (n=130, ev=130)   41.6 (n=10, ev=10)                 --
+ polcat            Unanimous             Subset                 NA
+      3     33 (n=10, ev=10)                 --  49.1 (n=10, ev=9)
+      4     7.5 (n=10, ev=6)                 --                 --
+      7       12 (n=6, ev=3) 13.6 (n=10, ev=10)                 --
+      8   10.4 (n=35, ev=35)                 --                 --
+      9   15.6 (n=20, ev=19)                 --                 --
+     10   16.1 (n=93, ev=92) 17 (n=179, ev=163)  9.2 (n=19, ev=18)
+     12                   -- 22.9 (n=20, ev=20) 36.5 (n=10, ev=10)
+     15  9.3 (n=423, ev=365) 20.4 (n=60, ev=55)                 --
+     16    58.6 (n=10, ev=4)   15.1 (n=7, ev=7)                 --
+     17   11.5 (n=10, ev=10)                 --                 --
+     19   12.4 (n=10, ev=10)                 --                 --
+     20 13.5 (n=130, ev=130) 41.6 (n=10, ev=10)                 --
       Participating
                  --
                  --
