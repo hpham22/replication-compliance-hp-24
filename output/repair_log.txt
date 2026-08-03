@@ -133,8 +133,8 @@ R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (m
 R9 addendum 3B: eif_class sheet covers 245 master instruments (121 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
 R9 addendum 13E: 1 new row(s) appended to sheet 'instruments': 32.2.
 R9 addendum 13E: 3 new row(s) appended to sheet 'anomalous_dyads': 32.2 IDN, 32.2 LAO, 32.2 PHL.
-R9 addendum 10B/11C: 6 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 1 column(s) appended (accession_open), 1 README row(s), 4 data row(s) appended; snapshot pre_update_20260803T043814Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+R9 addendum 10B/11C: 7 empty cell(s) patched with spec prefills (HP fills untouched).
+R9 addendum 10B: in-place template update applied -- 1 column(s) appended (accession_open), 1 README row(s), 4 data row(s) appended; snapshot pre_update_20260803T044245Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
 [PASS] R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)
 
 --- Post-repair state ---

@@ -2,7 +2,6 @@
 "eif_lag_obs vs eif_lag_clause (R6 review)","32",NA,"deviation 293 days"
 "eif_lag_obs vs eif_lag_clause (R6 review)","11",NA,"deviation 1547 days"
 "R9-3A: post-EIF deposit under unanimity (R6 review)","32",NA,"d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"
-"R9-3A: post-EIF deposit under unanimity (R6 review)","32.4",NA,"d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"
 "R9-3A: post-EIF deposit under unanimity (R6 review)","33",NA,"d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"
 "R9-3A: post-EIF deposit under unanimity (R6 review)","43",NA,"d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"
 "R9-3A: post-EIF deposit under unanimity (R6 review)","43.12",NA,"d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"

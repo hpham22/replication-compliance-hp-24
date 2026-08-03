@@ -35,7 +35,7 @@ flag_r1 note: all 61 raw-file interim censored-at-cutoff dyads (R1) are accessio
 'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag_r1 recodes) as the informative with/without comparison.
 addendum 13 note: the baseline now RETAINS open-club joiner dyads on rat_type 3/4 (R6 inversion) and the 3 addendum-13E pivotal-roster entries (32.2, window-closed interim until their CIL dates arrive) -- these are not accession dyads.
 'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
-'deadline subset' keeps the 4 instruments with deadline_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
+'deadline subset' keeps the 5 instruments with deadline_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
 All hard-deadline instruments share one activation rule, so rule terms are inestimable in that column; it reads as the divergence effect within the hard-deadline subset.
 'excl. external' drops externally-pivotal instruments (addendum 7): the activating pool includes non-ASEAN states, diluting the mutual-pivotality environment the theory models.
 'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).

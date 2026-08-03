@@ -1,6 +1,6 @@
 Deadline-anchored view of the hard-deadline subset (R9 addendum)
-Dyads: 40; ratified: 40; ratified on/before deadline: 4 (10% of ratified).
-Late risk set (unratified at deadline): 36 dyads; median months past deadline to ratification: 6.5.
+Dyads: 50; ratified: 50; ratified on/before deadline: 4 (8% of ratified).
+Late risk set (unratified at deadline): 46 dyads; median months past deadline to ratification: 7.5.
 
 Cox on months past deadline (late risk set), divergence only:
                     coef exp(coef)  se(coef) robust se        z   Pr(>|z|)
