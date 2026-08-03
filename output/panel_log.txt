@@ -1,4 +1,4 @@
-Loaded data/ratification_final.rds: 1200 dyads, 120 instruments.
+Loaded data/ratification_final.rds: 1210 dyads, 121 instruments.
 polity2 conflicts in raw file for 5 member-years (KHM 2017; MMR 2011; MYS 2011; MYS 2017; THA 1976); resolved by preferring the value matching e_polity2 -- HP to confirm the intended Polity release:
     KHM 2017 -> polity2 = -4
     MMR 2011 -> polity2 = -3
@@ -8,26 +8,26 @@ polity2 conflicts in raw file for 5 member-years (KHM 2017; MMR 2011; MYS 2011; 
 Member-year covariate harvest: 288 member-years (1976-2022), 20 variables; non-polity2 conflicts: 0.
 [GATE PASS] member-year harvest internally consistent outside documented polity2 conflicts
 NOTE (BLOCKED-adjacent): coverage limited to years observed in the source file; full member-year covariate refresh from original sources is an HP/external item.
-Addendum 12: 4 club non-participant dyad(s) excluded from the risk set (participants-only instrument; member never joined): 32.1/IDN, 32.1/LAO, 32.1/PHL, 32.1/VNM. Tallied separately -- NOT censored laggards.
 Addendum 11A: 2 gated dyad(s) with risk entry at/after their endpoint excluded (parent ratified after cutoff, or consent-before-parent under 00c review): 30.2/IDN, 30.3/IDN.
-Dyads: 1192 retained (2 flag_r5 excluded); 4 same-day ratifications floored at one day.
-Addendum 12 censoring tally: 189 cutoff-censored; 0 window-closed (administratively censored at d_terminated).
-[GATE PASS] addendum 12: censor_class partitions the censored dyads (cutoff + window_closed) -- 189 censored dyads total
-Adoption-year KOF z-scores: coverage 923 / 1192 dyads (limited by harvested member-year coverage at adoption years).
-Lagged covariate coverage on panel rows: kofecgi 67%; polity2 69%; ge_wgi 71%; trade_open 72%; e_gdppc 66%; W4 68%
+Dyads: 1206 retained (2 flag_r5 excluded); 4 same-day ratifications floored at one day.
+Addendum 12 censoring tally: 189 cutoff-censored; 12 window-closed (administratively censored at d_terminated).
+[GATE PASS] addendum 12: censor_class partitions the censored dyads (cutoff + window_closed) -- 201 censored dyads total
+Adoption-year KOF z-scores: coverage 937 / 1206 dyads (limited by harvested member-year coverage at adoption years).
+Lagged covariate coverage on panel rows: kofecgi 67%; polity2 70%; ge_wgi 71%; trade_open 72%; e_gdppc 66%; W4 69%
 
 --- Validation gates ---
-[GATE PASS] row-count identity: sum of per-dyad intervals matches expectation -- 8273 interval rows for 1192 dyads (upper bound 8317; boundary-empty intervals dropped)
+[GATE PASS] row-count identity: sum of per-dyad intervals matches expectation -- 8396 interval rows for 1206 dyads (upper bound 8440; boundary-empty intervals dropped)
 [GATE PASS] every dyad appears in the panel
 [GATE PASS] no t_stop <= t_start
 [GATE PASS] event only in final interval; censored dyads event = 0 throughout
 [GATE PASS] reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4 (repaired file) -- 11.8/20.7/16.4
-post-R6 (pivotal-set) medians: rat_type 1: 11.9 months (n=684); rat_type 2: 17.8 months (n=265); rat_type 3: 18.0 months (n=14); rat_type 4: 21.9 months (n=37)
+post-R6 (pivotal-set, joiners excluded per addendum 13C) medians: rat_type 1: 11.9 months (n=684); rat_type 2: 17.8 months (n=265); rat_type 3: 17.2 months (n=11); rat_type 4: 21.9 months (n=37)
+model-set medians (R6 inversion: open-club joiners included as events): rat_type 1: 11.9 months (n=684); rat_type 2: 17.8 months (n=265); rat_type 3: 21.2 months (n=16); rat_type 4: 21.9 months (n=37)
 [GATE PASS] delms coverage >= 340 dyads post-R3 (pre-exclusions) -- 349 dyads
 
-Panel saved: data/panel_main.rds -- 8273 interval rows, 1192 dyads, 120 instruments.
+Panel saved: data/panel_main.rds -- 8396 interval rows, 1206 dyads, 121 instruments.
 
-Running mice: m = 20, 5114 rows (pivotal set), imputing 12 covariates with cumhaz + event in the predictor set...
+Running mice: m = 20, 5237 rows (pivotal set), imputing 12 covariates with cumhaz + event in the predictor set...
 [GATE PASS] MI produced 20 complete datasets with no remaining NA in imputed vars
 MI saved: data/panel_mi.rds (mids object, m = 20, maxit = 10, pmm).
 

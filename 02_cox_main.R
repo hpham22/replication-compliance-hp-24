@@ -122,7 +122,8 @@ write_hr_table(
     else "Models 1-4: cluster-robust SEs by instrument. The gamma-frailty variant failed to converge on this sample and is omitted.",
     "Models 4/4f include polcat and decade FE (coefficients suppressed in text table; full dump below).",
     if (consent_avail) "Models 4/4f control for consent_act (addendum 9A; reference: ratification-type consent)." else "consent_act control (addendum 9A) enters Models 4/4f once HP codes it; not yet available.",
-    "Estimation sample excludes accession dyads (R6), flag_r5 rows, and rows missing merged covariates (listwise); MI comparison in 04_robustness."),
+    "Estimation sample excludes accession dyads (R6) -- except open-club joiner dyads on rat_type 3/4 instruments, which are events per the R6 inversion (addendum 13C) -- plus flag_r5 rows and rows missing merged covariates (listwise); MI comparison in 04_robustness.",
+    "Reference-category note (addendum 13C): rat_type 3 remains the thinnest category even after the open-club re-baselining; if its event count stays low as HP inputs arrive, prefer the pooled participating+individual reference (04's pooled-rt3+4 column) for the headline read."),
   term_labels = term_labels)
 
 # full coefficient dump for the appendix

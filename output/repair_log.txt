@@ -115,6 +115,10 @@ R8: 11 parent-child instrument families with fractional IDs listed for HP confir
     parent 73: 73, 73.1
     Note: 61.10 and 61.20 are R0a relabels of Excel-truncated IDs; HP to confirm the intended IDs.
 [PASS] R8: parent-child list emitted for HP review
+
+R9 addendum 13E: instrument 32.2 (Second Pilot, adopted 2012-08-29 per the master; ID adjacent to 32.1 -- HP confirms) ENTERED with 10 dyads: 2 dated events (VNM 2014-12-19 acceptance, THA 2015-05-01 accession), 3 pivotal-roster dyads with deposit dates pending CIL (IDN/PHL/LAO; flag_r1 interim -> anomalous-dyads sheet), 5 censored. d_eif pending (= third pivotal deposit). act_type staged on both pilots' dyads (Part D: full harvest at R10).
+[PASS] A13E: corpus now 121 instruments x 10 members
+[PASS] A13E: entered rows in the post-R1-interim state (status 1 iff dated; flag_r1 only on the undated pivotal roster)
 [PASS] R9-A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review) -- 36 instrument(s) violate -- superset of the R6 EIF-lag survivors (also catches incomplete-deposit instruments)
 
 R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_days/deadline_anchor/deadline_type + eif_lag_clause await HP; d_deadline derived from them in 00c per addendum 2; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.
@@ -122,19 +126,22 @@ R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_d
 [PASS] R9: no negative dur_adopt outside flag_r5
 R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.
 R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.
+R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.
 R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).
 R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
 [PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
-R9 addendum 3B: eif_class sheet covers 245 master instruments (120 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
+R9 addendum 3B: eif_class sheet covers 245 master instruments (121 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
+R9 addendum 13E: 1 new row(s) appended to sheet 'instruments': 32.2.
+R9 addendum 13E: 3 new row(s) appended to sheet 'anomalous_dyads': 32.2 IDN, 32.2 LAO, 32.2 PHL.
 R9 addendum 10B/11C: 6 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 6 column(s) appended (inst_status, d_terminated, inst_status_source, term_verify_flag, inst_status_verified, d_terminated_verified), 1 README row(s); snapshot pre_update_20260731T050345Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
-[PASS] R9: authoritative template present with instrument + anomalous-dyad sheets
+R9 addendum 10B: in-place template update applied -- 1 column(s) appended (accession_open), 1 README row(s), 4 data row(s) appended; snapshot pre_update_20260803T043814Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+[PASS] R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)
 
 --- Post-repair state ---
-rows 1200; instruments 120; status: 1007 ratified / 193 censored (of which 61 flag_r1 interim, 9 flag_r4_status).
-medians (ratified, unflagged) by rat_type: 1: 11.9 (n=684); 2: 20.7 (n=222); 3: 16.4 (n=99)
-medians post-R6 (pivotal set only): 1: 11.9 (n=684); 2: 21.6 (n=219); 3: 16.4 (n=99)
-[PASS] R2: codebook row count = column count -- codebook 72 rows vs 72 columns
+rows 1210; instruments 121; status: 1009 ratified / 201 censored (of which 64 flag_r1 interim, 9 flag_r4_status).
+medians (ratified, unflagged) by rat_type: 1: 11.9 (n=684); 2: 20.7 (n=222); 3: 16.4 (n=101)
+medians post-R6 (pivotal set only): 1: 11.9 (n=684); 2: 21.6 (n=219); 3: 16.4 (n=101)
+[PASS] R2: codebook row count = column count -- codebook 74 rows vs 74 columns
 R2: codebook written to data/codebook.md.
 
 --- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---
@@ -149,4 +156,4 @@ R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.2
 R9: deadline_days + deadline_anchor + deadline_type (addenda 1-2; d_deadline is now DERIVED from them in 00c), eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
 Everything downstream runs on interim rules until the filled template returns.
 
-Saved data/ratification_repaired.rds (.csv) -- 1200 rows x 72 cols.
+Saved data/ratification_repaired.rds (.csv) -- 1210 rows x 74 cols.

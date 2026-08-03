@@ -19,7 +19,11 @@ suppressMessages({
 source("_helpers.R")
 
 dyads <- readRDS("data/dyads.rds")
-main  <- dyads %>% filter(accession == 0)
+for (cc in c("accession_open", "joiner", "act_type"))
+  if (!cc %in% names(dyads)) dyads[[cc]] <- if (cc == "joiner") 0L else NA_character_
+# R6 inversion (addendum 13C): open-club joiner dyads stay in the sample
+main  <- dyads %>% filter(accession == 0 |
+                            (rat_type %in% 3:4 & accession_open %in% "open"))
 
 # --- KM survival curves by rat_type (grayscale, linetype-differentiated) ----
 fit <- survfit(Surv(dur, event) ~ rat_type, data = main)
@@ -109,7 +113,7 @@ cat("Selection model table saved.\n")
 # the observed rat_type 1 violations are the R6 suspected miscodings and are
 # excluded here pending review.
 fr <- main %>%
-  filter(rat_type %in% c(2, 3), !is.na(d_eif)) %>%
+  filter(rat_type %in% c(2, 3), !is.na(d_eif), !(joiner %in% 1)) %>%
   group_by(instrument_id, rat_type) %>%
   summarise(n_pivotal = n(),
             n_post = sum(!is.na(d_rat) & d_rat > d_eif),
@@ -131,7 +135,8 @@ ggsave("output/figures/fig_freeride_dotplot.pdf", p_fr,
        width = 6.5, height = 4.5, device = pdf)
 
 post_gap <- main %>%
-  filter(rat_type %in% c(2, 3), !is.na(d_eif), !is.na(d_rat), d_rat > d_eif) %>%
+  filter(rat_type %in% c(2, 3), !is.na(d_eif), !is.na(d_rat), d_rat > d_eif,
+         !(joiner %in% 1)) %>%
   mutate(gap_m = as.numeric(d_rat - d_eif) / 30.44) %>%
   group_by(rule = factor(rat_type, 2:3, c("Subset (k of n)", "Participating only"))) %>%
   summarise(n_deposits = n(), mean_months = round(mean(gap_m), 1),
@@ -171,6 +176,9 @@ writeLines(c(
   sprintf("HEADLINE (theory section): across rat_type 2/3 instruments, on average %.0f%% of pivotal-set members ratify only after the instrument is already in force.",
           100 * headline),
   "Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.",
+  sprintf("Open-club joiner deposits (addendum 13C) are excluded from these pivotal-set shares -- club growth, not free-riding (%d joiner deposit(s) on %d open rat_type 3/4 instrument(s); events in the risk set).",
+          sum(main$joiner %in% 1),
+          dplyr::n_distinct(main$instrument_id[main$joiner %in% 1])),
   if ("inst_status" %in% names(main) &&
         any(main$inst_status %in% "terminated" & main$rat_type %in% c(2, 3))) {
     term_ids <- unique(main$instrument_id[main$inst_status %in% "terminated" &
@@ -263,6 +271,34 @@ if ("consent_act" %in% names(dyads) && any(!is.na(dyads$consent_act))) {
   writeLines(c("consent_act x rat_type x decade (R9 addendum 9A)",
                "consent_act not yet coded by HP (template pending)."),
              "output/tables/tab_consent_act_crosstab.txt")
+}
+
+# --- act_type x member x decade cross-tab (R9 addendum 13D) ------------------
+# Procedure ACTUALLY USED per deposit record (vs the clause-permitted
+# consent_act): standing executive-vs-legislative procedure patterns by
+# state are themselves reportable. Coverage arrives with the R10
+# portal/CIL harvest; the pilots' dyads are staged from addendum 13 Part E.
+if ("act_type" %in% names(dyads) && any(!is.na(dyads$act_type))) {
+  at <- dyads %>%
+    filter(!is.na(act_type)) %>%
+    mutate(decade = paste0(10 * (adopt_year %/% 10), "s")) %>%
+    count(member, act_type, decade)
+  writeLines(c(
+    "act_type x member x decade (R9 addendum 13D)",
+    sprintf("Coverage: %d dyad(s) with a deposit-record act label (full harvest = R10 portal/CIL; current codings staged from addendum 13 Part E on the two pilots).",
+            sum(!is.na(dyads$act_type))),
+    "Instrument-level consent_act (clause-permitted) is unchanged; this records the procedure actually used.",
+    "",
+    capture.output(print(tidyr::pivot_wider(at, names_from = act_type,
+                                            values_from = n, values_fill = 0) %>%
+                           arrange(member) %>% as.data.frame(),
+                         row.names = FALSE))),
+    "output/tables/tab_act_type_crosstab.txt")
+  cat("act_type cross-tab saved.\n")
+} else {
+  writeLines(c("act_type x member x decade (R9 addendum 13D)",
+               "act_type not yet harvested (R10 portal/CIL)."),
+             "output/tables/tab_act_type_crosstab.txt")
 }
 
 # --- fixed-date launch cohorts (R9 addendum 9B) -----------------------------

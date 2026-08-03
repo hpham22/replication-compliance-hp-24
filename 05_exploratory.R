@@ -99,31 +99,66 @@ if (!dl_supplied || n_hard == 0 || n_none == 0) {
 }
 
 
-# --- PARKED exploratory (R9 addendum 9A): veto-player proxy x consent_act ---
-# Haftel-Thompson mechanism, scope-conditioned: domestic ratification hurdles
-# should bind under ratification-type consent and not under notification-type.
-# polity2 (lagged) stands in for a dedicated veto-player measure until one is
-# merged; EXPLORATORY, not hypothesis-testing.
+# --- Veto-player exploratory, rewired to act_type (R9 addendum 13D) ----------
+# Haftel-Thompson mechanism at the DYAD level: domestic ratification hurdles
+# should bind for dyads whose deposit record is an instrument of ratification
+# (act_type = ratification) and not for acceptance/notification-type acts --
+# within-instrument variation (e.g. the Second Pilot: LAO acceptance vs
+# IDN/PHL ratification) identifies this more cleanly than the clause-level
+# consent_act scope condition, which stays as the fallback until the R10
+# portal/CIL harvest fills act_type. polity2 (lagged) stands in for a
+# dedicated veto-player measure; EXPLORATORY, not hypothesis-testing.
+OUT_VP <- "output/tables/tab_exploratory_veto_consent.txt"
 panel_c <- panel
-if ("consent_act" %in% names(panel_c) &&
-    n_distinct(na.omit(panel_c$consent_act)) > 1) {
+if (!"act_type" %in% names(panel_c)) panel_c$act_type <- NA_character_
+at_rows <- panel_c %>% filter(!is.na(act_type))
+at_dyads <- at_rows %>% distinct(instrument_id, member, act_type, event)
+act_ok <- nrow(at_dyads) >= 30 &&
+  sum(at_dyads$act_type == "ratification") >= 10 &&
+  sum(at_dyads$act_type != "ratification") >= 10
+if (act_ok) {
+  panel_a <- at_rows %>%
+    mutate(hurdle = factor(if_else(act_type == "ratification",
+                                   "ratification", "other_act"),
+                           levels = c("ratification", "other_act")))
+  m_vp <- coxph(Surv(t_start, t_stop, event_ivl) ~
+                  polity2 * hurdle + zkofecgi_adopt,
+                data = panel_a, cluster = instrument_id)
+  writeLines(c(
+    "Exploratory (addendum 13D): veto-player proxy x act_type",
+    "Hurdle-binding test on the procedure ACTUALLY USED per deposit record:",
+    "polity2 (rough veto-player stand-in; lagged) should dampen hazards for",
+    "act_type = ratification dyads, not for acceptance/accession/notification.",
+    "",
+    capture.output(print(summary(m_vp)$coefficients))),
+    OUT_VP)
+  cat("Veto-proxy x act_type exploratory saved.\n")
+} else if ("consent_act" %in% names(panel_c) &&
+           n_distinct(na.omit(panel_c$consent_act)) > 1) {
   panel_c <- panel_c %>%
     mutate(consent_f = relevel(factor(consent_act), ref = "ratification"))
   m_vp <- coxph(Surv(t_start, t_stop, event_ivl) ~
                   polity2 * consent_f + zkofecgi_adopt,
                 data = panel_c, cluster = instrument_id)
   writeLines(c(
-    "PARKED exploratory (addendum 9A): veto-player proxy x consent_act",
+    "Exploratory (addendum 9A fallback; addendum 13D rewires this to act_type",
+    sprintf("once the R10 harvest supplies coverage -- currently %d act-typed dyad(s), staged from the pilots): veto-player proxy x consent_act",
+            nrow(at_dyads)),
     "Hurdle-binding test: polity2 (rough veto-player stand-in; lagged) should",
     "dampen hazards under ratification-type consent, not under notification.",
     "EXPLORATORY -- consent type is drafted with the instrument.",
     "",
+    if (nrow(at_dyads) > 0) c(
+      "Staged act_type codings (addendum 13 Part E; dyad level):",
+      capture.output(print(as.data.frame(
+        at_dyads %>% count(instrument_id, act_type, event)), row.names = FALSE)),
+      ""),
     capture.output(print(summary(m_vp)$coefficients))),
-    "output/tables/tab_exploratory_veto_consent.txt")
-  cat("Veto-proxy x consent_act exploratory saved.\n")
+    OUT_VP)
+  cat("Veto-proxy exploratory saved (consent_act fallback; act_type coverage pending R10).\n")
 } else {
-  writeLines(c("PARKED exploratory (addendum 9A): veto-player proxy x consent_act",
-               "consent_act not yet coded by HP (template pending); activates after 00c merges it."),
-             "output/tables/tab_exploratory_veto_consent.txt")
-  cat("Veto-consent exploratory: placeholder written.\n")
+  writeLines(c("PARKED exploratory (addenda 9A/13D): veto-player proxy x consent/act type",
+               "Neither act_type coverage (R10 harvest) nor consent_act coding available yet."),
+             OUT_VP)
+  cat("Veto exploratory: placeholder written.\n")
 }

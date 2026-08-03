@@ -128,6 +128,7 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "rat_type_corrected", "consent_act", "eif_trigger",
                 "eif_lag_late", "parent_instrument", "threshold_composite",
                 "threshold_composite_note",
+                "accession_open",
                 "inst_status", "d_terminated", "inst_status_source",
                 "term_verify_flag", "inst_status_verified",
                 "d_terminated_verified",
@@ -176,6 +177,7 @@ n_in <- c(name = hti("instrument_name"),
           lag_late = hti("eif_lag_late"),
           parent = hti("parent_instrument"),
           composite = hti("threshold_composite"),
+          acc_open = hti("accession_open"),
           status = hti("inst_status"),
           d_term = hti("d_terminated"),
           termver = hti("term_verify_flag"),
@@ -219,6 +221,9 @@ ti2 <- ti %>%
             hp_composite  = suppressWarnings(as.integer(threshold_composite)),
             hp_comp_note  = if_else(filled(threshold_composite_note),
                                     trimws(threshold_composite_note), NA_character_),
+            hp_acc_open   = if_else(filled(accession_open),
+                                    tolower(trimws(accession_open)),
+                                    NA_character_),
             hp_status     = if_else(filled(inst_status),
                                     tolower(trimws(inst_status)), NA_character_),
             hp_d_term     = as_date_flex(d_terminated),
@@ -276,6 +281,7 @@ d <- d %>%
     parent_instrument = hp_parent,
     threshold_composite = hp_composite,
     threshold_composite_note = hp_comp_note,
+    accession_open = hp_acc_open,   # addendum 13A
     # addendum 12: working values = coalesce(HP-verified override, base);
     # the base column is the portal-scrape/prefill channel (R10)
     inst_status_base = hp_status,
@@ -330,6 +336,7 @@ d <- d %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
          -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
+         -hp_acc_open,
          -hp_status, -hp_d_term, -hp_status_src, -hp_term_vflag,
          -hp_status_ver, -hp_d_term_ver,
          -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
@@ -474,22 +481,58 @@ if (n_gated > 0)
   logit(sprintf("Addendum 11A: %d gated instrument(s); %d structurally ineligible dyad(s) (never ratified the parent) -- excluded from the risk set in 00b, tallied separately.",
                 n_gated, sum(d$ineligible)))
 
-# --- R9 addendum 12: participants-only club (instrument 32.1) ---------------
-# The pilot MoU's participating-state definition covers the original three
-# signatories plus accessions -- dyads for participants only. Members that
-# never joined are structurally outside the instrument's universe
-# (ineligible = 3), not censored laggards. The roster is observed from the
-# deposit records pending HP's CIL accession-sequence verification (review).
-PARTICIPANT_ONLY <- c("32.1")
+# --- R9 addendum 13B/C: open-club risk sets + the R6 inversion ---------------
+# SUPERSEDES the addendum-12 participants-only exclusion for 32.1: the pilot
+# is accession_open = open, so ALL member states are at risk from adoption;
+# never-joiners are censored (window-closed at d_terminated per addendum 12),
+# NOT excluded. ineligible = 3 is retained for CLOSED clubs (named parties
+# only, addendum 11 semantics) -- identifying non-named members requires a
+# per-instrument roster, which the template does not yet carry, so closed
+# instruments without one are review-listed and their non-depositor dyads
+# conservatively kept (censored) until the roster arrives.
 d <- d %>%
-  mutate(ineligible = if_else(instrument_id %in% PARTICIPANT_ONLY &
-                                !(status %in% 1), 3L, ineligible))
-po_excl <- d %>% filter(ineligible == 3)
-if (nrow(po_excl) > 0)
-  logit(sprintf("Addendum 12: participants-only instrument(s) %s -- %d non-participant dyad(s) excluded from the risk set (never joined the club): %s.",
-                paste(PARTICIPANT_ONLY, collapse = ", "), nrow(po_excl),
-                paste(sprintf("%s/%s", po_excl$instrument_id, po_excl$member),
+  mutate(ineligible = if_else(ineligible == 3L, 0L, ineligible))  # lift a12 rule
+closed_ids <- unique(d$instrument_id[d$accession_open %in% "closed"])
+if (length(closed_ids) > 0)
+  logit(sprintf("Addendum 13B: %d closed-club instrument(s) coded (%s) -- named-party rosters not yet on the template; non-depositor dyads kept censored and the instruments review-listed for roster entry.",
+                length(closed_ids), paste(closed_ids, collapse = ", ")))
+# Pivotal rosters for the pilots (addendum 13 Part E; CIL confirmation on
+# the review list). joiner = deposit by a member outside the pivotal roster
+# on an open rat_type 3/4 instrument -- excluded from pivotal-set
+# derivations and the free-riding exhibit, INCLUDED as an event in the risk
+# set (the R6 inversion; the membership-based R6 flag is unchanged for
+# rat_type 1/2). Where no roster is known, post-EIF deposits proxy
+# joinership (+7-day grace, as in the addendum-6 checks).
+roster_tbl <- tibble(
+  instrument_id = rep(c("32.1", "32.2"), each = 3),
+  member = c("BRN", "MYS", "SGP", "IDN", "PHL", "LAO"),
+  pivotal_roster = 1L)
+d <- d %>%
+  select(-any_of("pivotal_roster")) %>%
+  left_join(roster_tbl, by = c("instrument_id", "member")) %>%
+  mutate(joiner = as.integer(
+    accession_open %in% "open" & rat_type %in% 3:4 & !is.na(d_rat) &
+      if_else(instrument_id %in% roster_tbl$instrument_id,
+              is.na(pivotal_roster),
+              !is.na(d_eif) & d_rat > d_eif + 7)))
+if (any(d$joiner == 1))
+  logit(sprintf("Addendum 13C (R6 inversion): %d joiner deposit(s) on open rat_type 3/4 instruments -- events in the risk set, excluded from pivotal-set derivations: %s.",
+                sum(d$joiner),
+                paste(sprintf("%s/%s (%s)",
+                              d$instrument_id[d$joiner == 1],
+                              d$member[d$joiner == 1],
+                              coalesce(d$act_type[d$joiner == 1], "act pending R10")),
                       collapse = ", ")))
+# Part C audit: the repo's R6 flag is membership-based (member joined ASEAN
+# after adoption) -- report how many rat_type 3/4 dyads it excludes, so the
+# 'reinstatement' claim is verifiable against this pipeline's history.
+r6_rt34 <- d %>% filter(accession == 1, rat_type %in% 3:4)
+logit(sprintf("Addendum 13C audit: %d rat_type 3/4 dyad(s) carry the membership-based R6 accession flag%s -- no joiner deposit was ever event-excluded by R6 in this pipeline; the pilots' joiners sat on the review list as 'candidate accession cases' and are resolved by Part E as genuine club accessions.",
+              nrow(r6_rt34),
+              if (nrow(r6_rt34)) paste0(" (",
+                paste(sprintf("%s/%s", r6_rt34$instrument_id, r6_rt34$member),
+                      collapse = ", "), "); carve-out keeps them in the model sample")
+              else ""))
 
 # --- re-derive downstream columns ------------------------------------------
 # addendum 12: risk intervals close at min(d_rat, d_terminated, cutoff).
@@ -809,6 +852,36 @@ term_before_eif <- inst %>%
   select(instrument_id, d_terminated, d_eif)
 vcheck("addendum 12: d_terminated >= d_eif_final where both exist (violations -> review; genuine cases are candidate not_yet_in_force-then-abandoned, case-by-case)",
        TRUE, sprintf("%d violation(s)", nrow(term_before_eif)))
+# addendum 13A: accession_open
+bad_acc_open <- inst %>%
+  filter(!is.na(accession_open),
+         !accession_open %in% c("open", "closed", "staged"))
+vcheck("addendum 13A: accession_open vocabulary is {open, closed, staged}",
+       nrow(bad_acc_open) == 0,
+       if (nrow(bad_acc_open)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", bad_acc_open$instrument_id,
+                       bad_acc_open$accession_open), collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 13A: accession_open coded for every rat_type 3/4 instrument (mandatory)",
+       all(!is.na(inst$accession_open[inst$rat_type %in% 3:4])),
+       sprintf("%d of %d coded",
+               sum(!is.na(inst$accession_open[inst$rat_type %in% 3:4])),
+               sum(inst$rat_type %in% 3:4)))
+# closed coding vs recorded joiner deposits: contradiction -> review
+# (joinership proxied by deposits beyond n_signatories or post-EIF deposits;
+# clause coding itself is never inferred from observed joining)
+closed_contra <- d %>%
+  filter(accession_open %in% "closed", !is.na(d_rat)) %>%
+  group_by(instrument_id) %>%
+  summarise(ns = first(n_signatories), n_dep = n(),
+            n_posteif = sum(!is.na(d_eif) & d_rat > d_eif + 7),
+            .groups = "drop") %>%
+  filter((!is.na(ns) & n_dep > ns) | n_posteif > 0)
+vcheck("addendum 13A: no joiner-style deposits on closed-coded instruments (contradictions -> review)",
+       TRUE, sprintf("%d contradiction(s)", nrow(closed_contra)))
+staged_inst <- inst %>% filter(accession_open %in% "staged")
+vcheck("addendum 13B: staged accession triggers coded in eif_note (risk entry stays at adoption until the trigger date is hand-coded; -> review)",
+       TRUE, sprintf("%d staged instrument(s)", nrow(staged_inst)))
 # addendum 9A: consent_act
 bad_consent <- inst %>%
   filter(!is.na(consent_act),
@@ -914,6 +987,11 @@ vcheck("addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signat
        TRUE, sprintf("%d comparable violation(s)", nrow(sig_count_viol)))
 sig_posteif_dyads <- d %>%
   filter(signatory_defined == 1, accession == 0, rat_type %in% c(1, 3),
+         # addendum 13C: on open clubs, post-EIF deposits by non-roster
+         # members are EXPECTED club growth (joiners = events), not
+         # candidate errors; the closed-contradiction validator covers the
+         # inverse case
+         !accession_open %in% "open",
          !is.na(d_rat), !is.na(d_eif), d_rat > d_eif + 7) %>%
   select(instrument_id, member, d_rat, d_eif)
 if (nrow(sig_posteif_dyads) > 0)
@@ -1193,10 +1271,29 @@ review <- bind_rows(
            detail = sprintf("d_terminated %s < d_eif %s -- if genuine, candidate not_yet_in_force-then-abandoned handling (case-by-case)",
                             term_before_eif$d_terminated,
                             term_before_eif$d_eif)),
-  if (any(d$ineligible == 3))
-    tibble(item = "addendum 12: participants-only roster observed from deposits",
-           instrument_id = PARTICIPANT_ONLY, member = NA_character_,
-           detail = "club roster (original three + accessions) taken from the deposit records -- confirm the accession sequence from CIL; exact d_terminated (2020 supersession) pending portal/CIL"),
+  if (any(d$instrument_id %in% c("32.1", "32.2")))
+    tibble(item = "addendum 13E: pilot facts pending CIL confirmation",
+           instrument_id = c("32.1", "32.2"), member = NA_character_,
+           detail = c("First Pilot: confirm pivotal roster BRN/MYS/SGP, joiner sequence THA 2011-10-25 / KHM 2015-07-07 / MMR 2016-02-24, collective EIF = third pivotal deposit (recorded 2010-10-25), termination 2020-09-20",
+                      "Second Pilot: CONFIRM instrument ID 32.2; supply pivotal deposit dates IDN/PHL/LAO (anomalous-dyads sheet) and d_eif (= third pivotal deposit, verified pair); confirm events VNM 2014-12-19 / THA 2015-05-01 and termination 2020-09-20")),
+  tibble(item = "addendum 13E: 32.4 candidate clause-cap-recorded-as-EIF",
+         instrument_id = "32.4", member = NA_character_,
+         detail = "recorded d_eif 2019-07-21 = adoption + 180 days exactly; all ten deposits postdate it -- the pilots' successor's 'blown hortatory deadline'; verify actual EIF (cf. instrument 23)"),
+  if (nrow(closed_contra) > 0)
+    tibble(item = "addendum 13A: joiner-style deposits on a closed-coded instrument (contradiction)",
+           instrument_id = closed_contra$instrument_id, member = NA_character_,
+           detail = sprintf("%d deposit(s) vs n_signatories = %s; %d post-EIF -- closed coding or the deposits are wrong",
+                            closed_contra$n_dep,
+                            ifelse(is.na(closed_contra$ns), "?", closed_contra$ns),
+                            closed_contra$n_posteif)),
+  if (length(closed_ids) > 0)
+    tibble(item = "addendum 13B: closed club without a named-party roster",
+           instrument_id = closed_ids, member = NA_character_,
+           detail = "non-named members are structurally ineligible, but the template carries no member roster -- supply one; non-depositor dyads kept censored meanwhile"),
+  if (nrow(staged_inst) > 0)
+    tibble(item = "addendum 13B: staged accession trigger pending hand-coding",
+           instrument_id = staged_inst$instrument_id, member = NA_character_,
+           detail = "risk entry uses adoption until the clause trigger date (eif_note) is coded"),
   if (nrow(lag_late_stray) > 0)
     tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
            instrument_id = lag_late_stray$instrument_id, member = NA_character_,

@@ -1,0 +1,15 @@
+act_type x member x decade (R9 addendum 13D)
+Coverage: 11 dyad(s) with a deposit-record act label (full harvest = R10 portal/CIL; current codings staged from addendum 13 Part E on the two pilots).
+Instrument-level consent_act (clause-permitted) is unchanged; this records the procedure actually used.
+
+ member decade ratification acceptance accession
+    BRN  2010s            1          0         0
+    IDN  2010s            1          0         0
+    KHM  2010s            0          1         0
+    LAO  2010s            0          1         0
+    MMR  2010s            0          0         1
+    MYS  2010s            1          0         0
+    PHL  2010s            1          0         0
+    SGP  2010s            1          0         0
+    THA  2010s            0          0         2
+    VNM  2010s            0          1         0

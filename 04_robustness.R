@@ -34,13 +34,18 @@ f3 <- event_ivl ~ zkofecgi_adopt + rat_type_f + zkofecgi_adopt:rat_type_f
 
 m3   <- coxph(fS(f3), data = panel, cluster = instrument_id)      # baseline
 
-# (ii) flag_r1 exclusion: all 61 flag_r1 dyads turn out to be accession
-# dyads, which R6 already removes from the pivotal set -- the with/without
-# comparison is a no-op there. The informative sensitivity is therefore the
-# R6 boundary itself: refit on the full panel including accession dyads
-# (which also brings the flag_r1 interim recodes back in).
+# (ii) flag_r1 exclusion: all 61 RAW-FILE flag_r1 dyads turn out to be
+# accession dyads, which R6 already removes from the pivotal set -- the
+# with/without comparison is a no-op there. The informative sensitivity is
+# therefore the R6 boundary itself: refit on the full panel including
+# accession dyads (which also brings the flag_r1 interim recodes back in).
+# Re-baselined per addendum 13E: the entered Second Pilot pivotal-roster
+# dyads (flag_a13e) also carry flag_r1 (deposit dates pending CIL) but are
+# NOT accession dyads -- they stay in the baseline as window-closed
+# censored interim, so the zero-flag_r1 identity holds only outside them.
 panel_full <- readRDS("data/panel_main.rds")
-stopifnot(sum(panel$flag_r1) == 0)
+if (!"flag_a13e" %in% names(panel)) panel$flag_a13e <- 0L
+stopifnot(sum(panel$flag_r1[panel$flag_a13e == 0]) == 0)
 m_acc <- coxph(fS(f3), data = panel_full, cluster = instrument_id)
 f_tv <- event_ivl ~ zkofecgi_tv + rat_type_f + zkofecgi_tv:rat_type_f
 m_tv <- coxph(fS(f_tv), data = panel, cluster = instrument_id)    # (iii)
@@ -228,8 +233,9 @@ write_hr_table(
   "output/tables/tab_robustness",
   "Robustness of the H2 interaction (Model 3 spec)",
   notes = c(
-    "flag_r1 note: all 61 interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;",
+    "flag_r1 note: all 61 raw-file interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;",
     "'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag_r1 recodes) as the informative with/without comparison.",
+    "addendum 13 note: the baseline now RETAINS open-club joiner dyads on rat_type 3/4 (R6 inversion) and the 3 addendum-13E pivotal-roster entries (32.2, window-closed interim until their CIL dates arrive) -- these are not accession dyads.",
     "'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.",
     dl_notes,
     if (k_avail) "'k share' recasts the rules as a continuous activation threshold (participating-only instruments excluded; unanimity = 1).",

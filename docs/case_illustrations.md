@@ -185,3 +185,27 @@ MMR 2016-02-24 — six of ten members in, then the 2019 protocol family
 full-membership successor track before the 2020 scheme. IDN/LAO/PHL/VNM
 never joined the pilot — under addendum 12 they are outside the club's dyad
 universe (participants only, `ineligible = 3`), not censored laggards.
+
+**Update (addendum 13E) — upgraded: two rival pilots, one straddler, a
+blown hortatory deadline, dual termination. Verified end to end (HP).**
+The First Pilot (32.1: BRN/MYS/SGP, Da Nang 2010) had a rival: the Second
+Pilot (dataset candidate **32.2**, MoU adopted 2012-08-29 — the adjacent
+ID, absent from the ratification file until entered per Part E), launched
+by IDN/PHL (ratification) + LAO (acceptance) — the two projects split the
+membership into competing self-certification regimes. **THA is the sole
+straddler**, joining both: the First by accession 2011-10-25, the Second
+by accession 2015-05-01 (VNM chose only the Second, acceptance
+2014-12-19; KHM/MMR only the First, 2015/2016). Both clubs are
+`accession_open = open`: joiner deposits are events, club growth is not
+free-riding (addendum 13C), and the four/five never-joiners per pilot are
+window-closed at the **dual termination 2020-09-20**, when both pilots
+died by supersession into the ASEAN-wide scheme. The successor is the
+unanimous 32.4 (2019-01-22, all ten ratifying 2019-10-28..2020-08-21) —
+whose recorded d_eif (2019-07-21) is **exactly adoption + 180 days with
+every deposit after it**: the "blown hortatory deadline," the same
+clause-cap-recorded-as-EIF anatomy as instrument 23 (review-listed).
+Full arc for the theory slot: rival three-state clubs → cross-accessions
+→ unanimous successor whose hortatory deadline everyone blew → both
+pilots terminated as designed. Remaining CIL items: 32.2 ID confirmation,
+IDN/PHL/LAO pivotal deposit dates, 32.2 collective EIF (third pivotal
+deposit), 32.1 EIF date confirmation.

@@ -450,6 +450,84 @@ for (i in seq_len(nrow(fam)))
 logit("    Note: 61.10 and 61.20 are R0a relabels of Excel-truncated IDs; HP to confirm the intended IDs.")
 check("R8: parent-child list emitted for HP review", nrow(fam) > 0)
 
+# --- R9 addendum 13E: enter the Second Pilot (instrument 32.2) ---------------
+# The Second Self-Certification Pilot MoU is in the instrument master (32.2,
+# MoU, adopted 2012-08-29 -- the ID adjacent to 32.1; HP confirms) but was
+# ABSENT from the ratification dyad file: a candidate omission of exactly
+# the kind the addendum-3B stray check anticipates. Entered per addendum 13
+# Part E (flag_a13e = 1): pivotal roster IDN/PHL (ratification) + LAO
+# (acceptance) with deposit dates PENDING CIL -> R1-style interim (flag_r1,
+# routed to the anomalous-dyads sheet for the verified pair); events VNM
+# 2014-12-19 (acceptance) and THA 2015-05-01 (accession); the rest censored
+# (window-closed at termination 2020-09-20 once 00c merges d_terminated).
+# d_eif is left NA (= third pivotal deposit; pending the CIL dates).
+# act_type (Part D: R10-harvest column, staged here from the addendum's
+# facts) is also recorded for the First Pilot's dyads.
+d$flag_a13e <- 0L
+d$act_type <- NA_character_
+a13 <- d %>% filter(instrument_id == "32.1") %>% arrange(member)
+stopifnot(nrow(a13) == 10)
+m322 <- master %>% filter(instrument_id == "32.2")
+stopifnot(nrow(m322) == 1)
+a13 <- a13 %>%
+  mutate(
+    instrument_id = "32.2",
+    flag_a13e = 1L,
+    d_adopt = m322$d_adopt_master,
+    d_adopt_master = m322$d_adopt_master,
+    polcat_master = m322$polcat_master,
+    doc_type_master = m322$doc_type_master,
+    polcat = m322$polcat_master,        # from master (as R4b would)
+    flag_polcat_filled = 1L,
+    rat_type = 3L,
+    d_eif = as.Date(NA),
+    d_rat = case_when(member == "VNM" ~ as.Date("2014-12-19"),
+                      member == "THA" ~ as.Date("2015-05-01"),
+                      TRUE ~ as.Date(NA)),
+    d_rat_final = d_rat,
+    d_eif_final = as.Date(NA),
+    # (subpolcat inherited from the 32.1 template rows is 1530 -- identical
+    # for 32.2 in the master, so no overwrite needed)
+    # pivotal roster recorded ratified, dates pending CIL -> entered directly
+    # in the post-R1-interim state (status 0, flag_r1 = 1, censored until the
+    # verified pair returns)
+    status = case_when(member %in% c("VNM", "THA") ~ 1L, TRUE ~ 0L),
+    flag_r1 = as.integer(member %in% c("IDN", "PHL", "LAO")),
+    act_type = case_when(member %in% c("IDN", "PHL") ~ "ratification",
+                         member == "LAO" ~ "acceptance",
+                         member == "VNM" ~ "acceptance",
+                         member == "THA" ~ "accession",
+                         TRUE ~ NA_character_),
+    flag_r5 = 0L, flag_r4_status = 0L, flag_cutoff_filler = 0L,
+    flag_r8_dupid = 0L,
+    delms = NA_real_, avzcomplex = NA_real_,
+    legacy_no_dl = NA,
+    year = NA_integer_,                 # no covariate measurement rows here
+    across(any_of(c("kofgi", "kofecgi", "kofecgidj", "koffigi", "koffigidj",
+                    "kofsogi", "kofingi", "kofpogi", "polity2", "e_polity2",
+                    "e_boix_regime", "v2x_regime_amb", "v2clrspct", "v2x_rule",
+                    "ge_wgi", "rq_wgi", "econ_fredom", "trade_open",
+                    "e_gdppc", "W4")), ~ NA_real_),
+    members_at_adoption = sum(membership$d_joined <= m322$d_adopt_master),
+    accession = as.integer(d_joined > m322$d_adopt_master),
+    k_required = NA_integer_, k_share = NA_real_)
+d <- bind_rows(d, a13)
+# First Pilot act labels (Part E)
+d <- d %>%
+  mutate(act_type = case_when(
+    instrument_id == "32.1" & member %in% c("BRN", "MYS", "SGP") ~ "ratification",
+    instrument_id == "32.1" & member %in% c("THA", "MMR") ~ "accession",
+    instrument_id == "32.1" & member == "KHM" ~ "acceptance",
+    TRUE ~ act_type))
+logit("")
+logit(sprintf("R9 addendum 13E: instrument 32.2 (Second Pilot, adopted %s per the master; ID adjacent to 32.1 -- HP confirms) ENTERED with 10 dyads: 2 dated events (VNM 2014-12-19 acceptance, THA 2015-05-01 accession), 3 pivotal-roster dyads with deposit dates pending CIL (IDN/PHL/LAO; flag_r1 interim -> anomalous-dyads sheet), 5 censored. d_eif pending (= third pivotal deposit). act_type staged on both pilots' dyads (Part D: full harvest at R10).",
+              m322$d_adopt_master))
+check("A13E: corpus now 121 instruments x 10 members",
+      n_distinct(d$instrument_id) == 121 && nrow(d) == 1210)
+check("A13E: entered rows in the post-R1-interim state (status 1 iff dated; flag_r1 only on the undated pivotal roster)",
+      all((a13$status == 1) == !is.na(a13$d_rat)) &&
+        all(a13$flag_r1 == as.integer(a13$member %in% c("IDN", "PHL", "LAO"))))
+
 # --- R9: temporal schema + derived durations --------------------------------
 d <- d %>%
   mutate(
@@ -572,6 +650,9 @@ inst_sheet <- d %>%
     threshold_composite = NA_integer_, # addendum 11B: distribution requirement
                                        # beyond a count (0/1)
     threshold_composite_note = NA_character_,
+    accession_open    = NA_character_, # addendum 13A: open / closed / staged
+                                       # (from the accession/participation
+                                       # article; MANDATORY for rat_type 3/4)
     inst_status       = NA_character_, # addendum 12: in_force / terminated /
                                        # not_yet_in_force; harvested wholesale
                                        # from the agreements portal at R10
@@ -679,6 +760,38 @@ inst_sheet <- inst_sheet %>%
       instrument_id == "32.1" ~ "addendum 12 known case (Self-Certification Pilot MoU, Da Nang 2010-08-30): rat_type 3 club -- participating-state definition = original three (BRN/MYS/SGP) plus accessions; consent act = letters of acceptance (ratification-equivalent); n_signatories = 3 = roster at signing (dataset accessions: THA 2011, KHM 2015, MMR 2016 -- confirm sequence from CIL); dyads for participants only (IDN/LAO/PHL/VNM never joined -> excluded, not censored). inst_status = terminated by supersession into the 2020 ASEAN-wide self-certification scheme -- enter the exact d_terminated once verified from portal/CIL.",
       TRUE ~ notes))
 logit("R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.")
+# R9 addendum 13: pilot facts. Part E supplies the termination date both
+# addendum-12 review items were waiting on (2020-09-20, both pilots) and the
+# Second Pilot's full coding. accession_open = open on both. The 32.1 notes
+# cell still carries the superseded addendum-12 "participants only" text --
+# it is a FILLED cell (10B guard; HP may edit it); the supersession is
+# recorded in the README row and the eif_note.
+inst_sheet <- inst_sheet %>%
+  mutate(
+    d_terminated = case_when(instrument_id %in% c("32.1", "32.2") ~ "2020-09-20",
+                             TRUE ~ d_terminated),
+    accession_open = case_when(instrument_id %in% c("32.1", "32.2") ~ "open",
+                               TRUE ~ accession_open),
+    eif_lag_clause_days = case_when(instrument_id == "32.2" ~ 0L,
+                                    TRUE ~ eif_lag_clause_days),
+    consent_act = case_when(instrument_id == "32.2" ~ "ratification",
+                            TRUE ~ consent_act),
+    deadline_type = case_when(instrument_id == "32.2" ~ "none",
+                              TRUE ~ deadline_type),
+    n_signatories = case_when(instrument_id == "32.2" ~ 3L,
+                              TRUE ~ n_signatories),
+    signatory_defined = case_when(instrument_id == "32.2" ~ 1L,
+                                  TRUE ~ signatory_defined),
+    inst_status = case_when(instrument_id == "32.2" ~ "terminated",
+                            TRUE ~ inst_status),
+    inst_status_source = case_when(
+      instrument_id == "32.2" ~ "code prefill (addendum 13E; confirm on portal/CIL)",
+      TRUE ~ inst_status_source),
+    notes = case_when(
+      instrument_id == "32.2" ~ "addendum 13E known case (Second Self-Certification Pilot MoU, adopted 2012-08-29 per the master; CONFIRM instrument 32.2 = Second Pilot -- the ID adjacent to 32.1): rat_type 3 open club; pivotal roster IDN/PHL (ratification) + LAO (acceptance), deposit dates pending CIL (anomalous-dyads sheet, verified pair); events VNM 2014-12-19 (acceptance), THA 2015-05-01 (accession); d_eif = third pivotal deposit -- enter via the d_eif_verified pair once the CIL dates arrive; terminated 2020-09-20 (supersession; successor = 32.4 family, reciprocal of 32.1).",
+      instrument_id == "32.4" ~ "addendum 13E cross-check: recorded d_eif 2019-07-21 = adoption + 180 days EXACTLY and all ten deposits postdate it (2019-10-28 .. 2020-08-21) -- candidate clause-cap-recorded-as-EIF (cf. instrument 23), the 'blown hortatory deadline' of the pilots' unanimous successor; verify the actual EIF via the verified pair; expect deadline_type = presumptive / deadline_days = 180 from the clause.",
+      TRUE ~ notes))
+logit("R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.")
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 
 # immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
@@ -702,6 +815,7 @@ dyad_sheet <- d %>%
   filter(flag_r1 == 1 | flag_r5 == 1 | (flag_cutoff_filler == 1 & status == 1)) %>%
   transmute(instrument_id, member, rat_type,
             issue = case_when(
+              flag_a13e == 1 & flag_r1 == 1 ~ "A13E: Second Pilot pivotal roster, deposit date pending CIL (addendum 13 Part E)",
               flag_r5 == 1 ~ "R5: ratification date precedes adoption",
               flag_r1 == 1 ~ "R1: recorded ratified, date missing",
               TRUE         ~ "R0b: deposit date equals censoring cutoff -- verify"),
@@ -722,6 +836,7 @@ readme_sheet <- tibble(field = c(
   "consent_act", "eif_trigger", "eif_lag_late",
   "parent_instrument", "threshold_composite / threshold_composite_note",
   "inst_status / d_terminated / inst_status_source (+ term verified pair)",
+  "accession_open",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -748,6 +863,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 11A. The parent instrument whose ratification is a clause-stated PRECONDITION for consenting to this instrument (e.g. subject to ratification by the Contracting Parties who have ratified the Agreement). Blank where no precondition exists -- mere family membership does NOT fill this column. Supersedes fractional-ID inference (R8) as the authoritative dependency graph. Panel effect: gated dyads enter the risk set at max(adoption, own parent-ratification date); members that never ratified the parent are structurally ineligible (excluded, tallied separately -- not censored laggards).",
     "R9 addendum 11B. threshold_composite = 1 where the activation threshold includes a distribution requirement beyond a count (e.g. third instrument from at least two different ASEAN Sub-regions); state the requirement (and any grouping used) in threshold_composite_note. Composite instruments are exempt from the automatic kth-deposit EIF-lag derivation/validation -- verify d_eif manually against the deposit sequence plus the grouping. k_required still carries the count component.",
     "R9 addendum 12. inst_status (dropdown): in_force / terminated / not_yet_in_force -- harvested wholesale from the agreements portal's status field during the R10 scrape (inst_status_source = portal_scrape); until then, fill only where known. Supersession counts as termination for risk purposes: where a successor closes the ratification window without formal termination language, code terminated with the successor's relevant date and an eif_note (eif_class_master sheet) naming the successor. d_terminated (YYYY-MM-DD) = termination or supersession-effective date, non-missing iff inst_status = terminated (greyed otherwise); where the portal shows status without a date the instrument is review-listed for your date hunt -- never guessed. Overrides of scraped values go through the verified pair (term_verify_flag = 1 + inst_status_verified / d_terminated_verified; code uses coalesce(verified, base)) -- only where the portal is wrong or stale. Panel effect: risk intervals close at min(d_rat, d_terminated, cutoff); unratified dyads on terminated instruments are administratively censored at d_terminated ('window closed', tallied separately from cutoff-censored); ratified dyads are untouched.",
+    "R9 addendum 13A. accession_open (dropdown), coded from the ACCESSION/PARTICIPATION ARTICLE (never inferred from observed joining): open = the article admits non-signatory member states, before or after EIF; closed = named parties only, no accession route; staged = accession opens at a clause-specified point -- record the trigger in eif_note (eif_class_master sheet). MANDATORY for rat_type 3 and 4 instruments; optional elsewhere (blank = not applicable). Risk-set effect (addendum 13B/C): open -> all member states at risk from adoption (staged: from the trigger), any consent act -- ratification, acceptance, approval, or accession -- is the event whenever it occurs, non-joiners censored at min(d_terminated, cutoff), and joiner deposits are EXCLUDED from the pivotal set but INCLUDED as events (the R6 inversion; R6 stays as-is for rat_type 1/2); closed -> non-named members are structurally ineligible (no dyads, tallied, never censored) -- a closed coding alongside recorded joiner deposits is flagged as a contradiction. NOTE: addendum 13B SUPERSEDES the 32.1 notes-cell sentence 'dyads for participants only' (addendum-12 vintage; the cell is yours to edit).",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -781,6 +897,13 @@ eif_sheet <- master %>%
                           TRUE ~ NA_character_),
     eif_note = NA_character_) %>%
   arrange(as.numeric(instrument_id))
+# addendum 12 supersession rule + addendum 13: the eif_note names the
+# successor for terminated-by-supersession instruments; open-club coding
+# noted for the pilots (empty-cell patches; HP fills win)
+eif_sheet <- eif_sheet %>%
+  mutate(eif_note = case_when(
+    instrument_id %in% c("32.1", "32.2") ~ "addenda 12/13: terminated 2020-09-20 by supersession into the 2020 ASEAN-wide self-certification scheme (successor = 32.4 family); accession_open = open -- joiner deposits are events (club growth), not free-riders; the addendum-12 'participants only' note on the instruments sheet is SUPERSEDED by addendum 13B.",
+    TRUE ~ eif_note))
 logit(sprintf("R9 addendum 3B: eif_class sheet covers %d master instruments (%d in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries %d rows -- count discrepancy for HP to reconcile.",
               nrow(eif_sheet), sum(eif_sheet$in_ratification_sample),
               nrow(master)))
@@ -825,6 +948,10 @@ build_template_wb <- function() {
                  col = which(names(inst_sheet) == "inst_status"),
                  rows = 2:(nrow(inst_sheet) + 1), type = "list",
                  value = '"in_force,terminated,not_yet_in_force"')
+  dataValidation(wb, "instruments",
+                 col = which(names(inst_sheet) == "accession_open"),
+                 rows = 2:(nrow(inst_sheet) + 1), type = "list",
+                 value = '"open,closed,staged"')
   grey <- createStyle(bgFill = "#D9D9D9")
   col_letter <- function(nm) int2col(which(names(inst_sheet) == nm))
   n_i <- nrow(inst_sheet) + 1
@@ -865,11 +992,21 @@ if (!file.exists(TEMPLATE_PATH)) {
     eif_class_master = function(df) norm_cells(df$instrument_id))
   live <- lapply(names(spec), function(sn) readWorkbook(TEMPLATE_PATH, sheet = sn))
   names(live) <- names(spec)
+  live0 <- live   # pristine copy: the cell-diff guard compares against THIS
   live_readme <- readWorkbook(TEMPLATE_PATH, sheet = "README")
   missing_cols <- lapply(names(spec), function(sn)
     setdiff(names(spec[[sn]]), names(live[[sn]])))
   names(missing_cols) <- names(spec)
   readme_new <- readme_sheet %>% filter(!field %in% live_readme$field)
+  # addendum 13E: spec rows absent from the live sheet (new instruments /
+  # anomalous dyads entering the corpus) are APPENDED at the bottom --
+  # append-only, existing rows never move
+  new_rows <- lapply(names(spec), function(sn) {
+    lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
+    spec[[sn]][!sk %in% lk, , drop = FALSE]
+  })
+  names(new_rows) <- names(spec)
+  n_new_rows <- sum(vapply(new_rows, nrow, integer(1)))
   pending_patches <- 0L
   for (sn in c("instruments", "eif_class_master")) {
     lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
@@ -881,13 +1018,37 @@ if (!file.exists(TEMPLATE_PATH)) {
     }
   }
   if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0 &&
-      pending_patches == 0) {
+      pending_patches == 0 && n_new_rows == 0) {
     logit("R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.")
   } else {
     snap <- file.path(SNAP_DIR, paste0(
       "pre_update_", format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), ".xlsx"))
     file.copy(TEMPLATE_PATH, snap, overwrite = TRUE)
     wb <- loadWorkbook(TEMPLATE_PATH)
+    # append new rows FIRST (values for the live sheet's existing columns;
+    # new-column values follow via the column append, which runs on the
+    # extended key map), and extend the in-memory frames so the column
+    # append and the empty-cell patches cover the appended rows
+    for (sn in names(spec)) {
+      nr <- new_rows[[sn]]
+      if (!nrow(nr)) next
+      for (cc in intersect(names(live[[sn]]), names(spec[[sn]])))
+        writeData(wb, sn, nr[[cc]],
+                  startCol = match(cc, names(live[[sn]])),
+                  startRow = nrow(live[[sn]]) + 2, colNames = FALSE)
+      ext <- as.data.frame(matrix(NA, nrow(nr), ncol(live[[sn]])),
+                           stringsAsFactors = FALSE)
+      names(ext) <- names(live[[sn]])
+      for (cc in intersect(names(live[[sn]]), names(spec[[sn]])))
+        ext[[cc]] <- as.character(nr[[cc]])
+      live[[sn]] <- rbind(
+        setNames(as.data.frame(lapply(live[[sn]], as.character),
+                               stringsAsFactors = FALSE), names(live[[sn]])),
+        ext)
+      logit(sprintf("R9 addendum 13E: %d new row(s) appended to sheet '%s': %s.",
+                    nrow(nr), sn,
+                    paste(keyfun[[sn]](nr), collapse = ", ")))
+    }
     n_added <- 0L
     for (sn in names(spec)) {
       mcs <- missing_cols[[sn]]
@@ -902,6 +1063,11 @@ if (!file.exists(TEMPLATE_PATH)) {
       }
       # registry hook: dropdowns/formatting for newly added columns go here
       # (eif_lag_late needs none)
+      if (sn == "instruments" && "accession_open" %in% mcs)
+        dataValidation(wb, sn,
+                       col = ncol(live[[sn]]) + match("accession_open", mcs),
+                       rows = 2:(nrow(live[[sn]]) + 1), type = "list",
+                       value = '"open,closed,staged"')
       if (sn == "instruments" && "inst_status" %in% mcs) {
         pos_status <- ncol(live[[sn]]) + match("inst_status", mcs)
         dataValidation(wb, sn, col = pos_status,
@@ -944,12 +1110,14 @@ if (!file.exists(TEMPLATE_PATH)) {
       logit(sprintf("R9 addendum 10B/11C: %d empty cell(s) patched with spec prefills (HP fills untouched).",
                     n_patched))
     saveWorkbook(wb, TEMPLATE_PATH, overwrite = TRUE)
-    # cell-level diff guard: no previously present cell may change
+    # cell-level diff guard: no previously present cell may change (compared
+    # against the PRISTINE pre-update frames -- appended rows are additions,
+    # not alterations, and are not diffed)
     altered <- character(0)
     for (sn in names(spec)) {
       post <- readWorkbook(TEMPLATE_PATH, sheet = sn)
-      for (cc in names(live[[sn]])) {
-        pre_v <- norm_cells(live[[sn]][[cc]])
+      for (cc in names(live0[[sn]])) {
+        pre_v <- norm_cells(live0[[sn]][[cc]])
         post_v <- norm_cells(post[[cc]])[seq_along(pre_v)]
         bad <- which(!is.na(pre_v) & (is.na(post_v) | pre_v != post_v))
         if (length(bad))
@@ -964,15 +1132,22 @@ if (!file.exists(TEMPLATE_PATH)) {
       writeLines(log_lines, "output/repair_log.txt")
       stop("Template update would alter filled cells; snapshot restored, nothing changed.")
     }
-    logit(sprintf("R9 addendum 10B: in-place template update applied -- %d column(s) appended (%s), %d README row(s); snapshot %s; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.",
+    logit(sprintf("R9 addendum 10B: in-place template update applied -- %d column(s) appended (%s), %d README row(s), %d data row(s) appended; snapshot %s; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.",
                   n_added,
                   paste(unlist(missing_cols), collapse = ", "),
-                  nrow(readme_new), basename(snap)))
+                  nrow(readme_new), n_new_rows, basename(snap)))
   }
 }
-check("R9: authoritative template present with instrument + anomalous-dyad sheets",
+# re-baselined per addendum 13E: the anomalous-dyad sheet also carries the
+# entered Second Pilot pivotal-roster rows (flag_a13e x flag_r1), so the
+# count is checked directly against the flag filter rather than the pre-entry
+# component sums
+check("R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)",
       file.exists(TEMPLATE_PATH) &&
-        nrow(dyad_sheet) == length(r1_rows) + nrow(r5) + nrow(rat_at_cutoff))
+        nrow(dyad_sheet) == sum(d$flag_r1 == 1 | d$flag_r5 == 1 |
+                                  (d$flag_cutoff_filler == 1 & d$status == 1)) &&
+        nrow(dyad_sheet) == length(r1_rows) + nrow(r5) + nrow(rat_at_cutoff) +
+          sum(d$flag_a13e == 1 & d$flag_r1 == 1))
 
 # --- Post-repair state ------------------------------------------------------
 logit("")
@@ -1054,7 +1229,9 @@ cb <- tribble(
   "flag_r1", "dyad", "derived (R1)", "1 = recorded ratified but date missing; interim-recoded to censored at cutoff pending HP list.",
   "flag_r5", "dyad", "derived (R5)", "1 = ratification date precedes adoption; excluded from duration models pending HP source check.",
   "d_joined", "member", "derived (R6)", "Date the member joined ASEAN (membership table).",
-  "accession", "dyad", "derived (R6)", "1 = member joined ASEAN after instrument adoption (accession, not ratification); excluded from main models.",
+  "accession", "dyad", "derived (R6)", "1 = member joined ASEAN after instrument adoption (accession, not ratification); excluded from main models -- EXCEPT on rat_type 3/4 instruments with accession_open = open, where joiner deposits are events (R6 inversion, R9 addendum 13C).",
+  "flag_a13e", "dyad", "derived (R9 addendum 13E)", "1 = dyad entered from addendum 13 Part E (instrument 32.2, Second Pilot -- absent from the raw ratification file). Plan-baseline gates exclude these rows.",
+  "act_type", "dyad", "R10 harvest (R9 addendum 13D)", "Deposit-record label of the consent act actually used: ratification / approval / acceptance / accession / notification. Harvested from portal/CIL at R10 (no HP template entry); the two pilots' dyads are staged from addendum 13 Part E. Instrument-level consent_act (clause-permitted) is unchanged.",
   "k_required", "instrument", "HP input (R7)", "Subset-rule threshold for rat_type 2; awaiting clause reading. Values in {2,3,5,6,7}.",
   "members_at_adoption", "instrument", "derived (R6/R7)", "Number of ASEAN members at the adoption date.",
   "k_share", "instrument", "derived (R7)", "k_required / members_at_adoption; NA until k_required filled.",

@@ -114,7 +114,12 @@ write_hr_table <- function(models, labels, file_stub, title, notes = character(0
   invisible(txt)
 }
 
-# Load main estimation sample: pivotal-set panel rows
+# Load main estimation sample. R6 excludes membership-accession dyads,
+# EXCEPT on open-club rat_type 3/4 instruments, where joiner deposits are
+# events in the risk set (the R6 inversion, R9 addendum 13C).
 load_main_panel <- function() {
-  readRDS("data/panel_main.rds") %>% filter(accession == 0)
+  p <- readRDS("data/panel_main.rds")
+  if (!"accession_open" %in% names(p)) p$accession_open <- NA_character_
+  p %>% filter(accession == 0 |
+                 (rat_type %in% 3:4 & accession_open %in% "open"))
 }

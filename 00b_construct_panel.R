@@ -128,6 +128,14 @@ if (!"d_terminated" %in% names(d)) d$d_terminated <- as.Date(NA)
 if (!"inst_status" %in% names(d)) d$inst_status <- NA_character_
 if (!"censor_class" %in% names(d))
   d$censor_class <- if_else(d$status == 1, NA_character_, "cutoff")
+if (!"accession_open" %in% names(d)) d$accession_open <- NA_character_
+if (!"joiner" %in% names(d)) d$joiner <- 0L
+if (!"act_type" %in% names(d)) d$act_type <- NA_character_
+if (!"flag_a13e" %in% names(d)) d$flag_a13e <- 0L
+# addendum 13B: staged accession -> risk entry at the clause trigger; the
+# trigger lives in free-text eif_note and is hand-coded when it appears
+if (any(d$accession_open %in% "staged"))
+  logit("Addendum 13B: staged-accession instrument(s) present -- risk entry uses adoption until the clause trigger date is hand-coded (00c review list).")
 inelig <- d %>% filter(ineligible %in% c(1L, 3L))
 saveRDS(inelig, "data/ineligible_dyads.rds")
 if (any(inelig$ineligible == 1))
@@ -229,7 +237,8 @@ panel <- dyads %>%
                   "consent_act", "eif_trigger", "eif_lag_late",
                   "eif_state_basis", "parent_instrument", "d_parent_rat",
                   "threshold_composite", "inst_status", "d_terminated",
-                  "censor_class")),
+                  "censor_class", "accession_open", "joiner", "act_type",
+                  "flag_a13e")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year),
@@ -315,7 +324,9 @@ gate("event only in final interval; censored dyads event = 0 throughout",
 # calibration values
 d_base <- if (identical(src, "data/ratification_repaired.rds")) d else
   readRDS("data/ratification_repaired.rds")
+if (!"flag_a13e" %in% names(d_base)) d_base$flag_a13e <- 0L
 med_pre <- d_base %>%
+  filter(flag_a13e == 0) %>%   # re-baselined (addendum 13E): entered rows postdate the plan baseline
   filter(status == 1 | flag_r5 == 1) %>%
   filter(!is.na(d_rat)) %>%
   mutate(dur = as.numeric(d_rat - d_adopt) / MONTH) %>%
@@ -323,12 +334,21 @@ med_pre <- d_base %>%
 gate("reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4 (repaired file)",
      all(med_pre$m == c(11.8, 20.7, 16.4)), paste(med_pre$m, collapse = "/"))
 med_post <- dyads %>%
-  filter(event == 1, accession == 0) %>%
+  filter(event == 1, accession == 0, !(joiner %in% 1)) %>%
   group_by(rat_type) %>%
   summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
-logit(paste("post-R6 (pivotal-set) medians:",
+logit(paste("post-R6 (pivotal-set, joiners excluded per addendum 13C) medians:",
             paste(sprintf("rat_type %d: %.1f months (n=%d)",
                           med_post$rat_type, med_post$m, med_post$n),
+                  collapse = "; ")))
+med_model <- dyads %>%
+  filter(event == 1, accession == 0 |
+           (rat_type %in% 3:4 & accession_open %in% "open")) %>%
+  group_by(rat_type) %>%
+  summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
+logit(paste("model-set medians (R6 inversion: open-club joiners included as events):",
+            paste(sprintf("rat_type %d: %.1f months (n=%d)",
+                          med_model$rat_type, med_model$m, med_model$n),
                   collapse = "; ")))
 delms_cov <- dyads %>% filter(!is.na(delms)) %>% nrow()
 gate("delms coverage >= 340 dyads post-R3 (pre-exclusions)",
@@ -343,7 +363,9 @@ logit(sprintf("Panel saved: data/panel_main.rds -- %d interval rows, %d dyads, %
 # White & Royston (2009): include the Nelson-Aalen cumulative-hazard estimate
 # and the event indicator in the imputation model; never impute
 # outcome/duration/status themselves.
-main_rows <- panel %>% filter(accession == 0)
+# R6 inversion carve-out (addendum 13C): open-club joiner dyads stay in
+main_rows <- panel %>%
+  filter(accession == 0 | (rat_type %in% 3:4 & accession_open %in% "open"))
 na_cumhaz <- basehaz(coxph(Surv(t_start, t_stop, event_ivl) ~ 1,
                            data = main_rows), centered = FALSE) %>%
   rename(cumhaz_na = hazard)

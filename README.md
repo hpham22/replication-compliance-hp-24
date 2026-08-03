@@ -43,13 +43,20 @@ variant via `eif_trigger` and the `consent_act` coding per addendum 9,
 k thresholds, EIF verification for flagged instruments, corrected
 ratification dates for the anomalous dyads, adoption-date and polcat
 disagreements between the primary file and `data/legal_instrument_data.xlsx`
-(instrument master), instrument status and termination dates (addendum 12,
+(instrument master), `accession_open` for every rat_type 3/4 instrument (addendum 13A,
+`docs/R9_addendum13_open_clubs.md`: open/closed/staged from the accession
+article; open clubs put ALL members at risk with joiner deposits as events
+— the R6 inversion — while closed clubs need named-party rosters; the
+Second Pilot 32.2 was entered from Part E with IDN/PHL/LAO deposit dates
+and its EIF pending CIL, and the dyad-level `act_type` harvest is an R10
+item), instrument status and termination dates (addendum 12,
 `docs/R9_addendum12_termination_censoring.md`: `inst_status` /
 `d_terminated` — wholesale harvest from the agreements portal is the R10
-scrape; HP overrides via the `term_verify_flag` pair; 32.1's exact 2020
-supersession date and CIL accession sequence pending; unratified dyads on
-terminated instruments are administratively censored at `d_terminated`,
-tallied as "window closed" separately from cutoff-censored),
+scrape; HP overrides via the `term_verify_flag` pair; both pilots'
+termination dates supplied by addendum 13 Part E — 2020-09-20 — with CIL
+confirmation on the review list; unratified dyads on terminated
+instruments are administratively censored at `d_terminated`, tallied as
+"window closed" separately from cutoff-censored),
 and the refreshed censoring cutoff. **Template
 continuity (addendum 10B,** `docs/R9_addendum10_late_lag_template_continuity.md`**):**
 the repo's template copy is authoritative and is only ever modified in
