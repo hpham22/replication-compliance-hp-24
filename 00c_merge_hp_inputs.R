@@ -256,24 +256,48 @@ vcheck("rat_type_corrected values in {1,2,3,4} (addendum 5)",
        if (nrow(bad_rt)) paste("violations:",
          paste(sprintf("%s=%d", bad_rt$instrument_id, bad_rt$hp_rt_corr),
                collapse = ", ")) else "", hard = TRUE)
-# addendum 4 verified-pair iff for EIF: a verified date requires the checked
-# flag, and a checked flag requires a date (same date = confirmed correct)
+# addendum 4 verified pair for EIF, as amended by 14B usage: a verified DATE
+# requires the checked flag (hard); the checked flag WITHOUT a date is legal
+# and means "examined, no date change" -- legacy value confirmed, or
+# verified-absent where inst_status = not_yet_in_force (coalesce keeps the
+# legacy value; the 14B precedence rule then forces NA on NYIF instruments).
 eif_pair_viol <- ti2 %>%
-  filter(xor(!is.na(hp_d_eif_ver), hp_eif_vflag %in% 1))
-vcheck("d_eif_verified non-missing iff eif_verify_flag = 1 (addendum 4)",
+  filter(!is.na(hp_d_eif_ver), !hp_eif_vflag %in% 1)
+vcheck("addendum 4 (as amended by 14B): d_eif_verified requires eif_verify_flag = 1 (flag-only = examined, no change)",
        nrow(eif_pair_viol) == 0,
        if (nrow(eif_pair_viol)) paste("violations:",
          paste(eif_pair_viol$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
-# addendum 12 verified pair: an override value (status or date) requires the
-# checked flag, and a checked flag requires at least one override value
+eif_flag_only <- ti2 %>% filter(hp_eif_vflag %in% 1, is.na(hp_d_eif_ver))
+if (nrow(eif_flag_only) > 0)
+  logit(sprintf("Addendum 4/14B: %d flag-only EIF verification(s) -- read as examined-with-no-date-change (legacy confirmed, or verified-absent under not_yet_in_force): %s.",
+                nrow(eif_flag_only),
+                paste(eif_flag_only$instrument_id, collapse = ", ")))
+# addendum 12 verified pair, one-directional like the amended EIF pair: an
+# override value (status or date) requires the checked flag (hard);
+# term_verify_flag = 1 with no overrides = "checked, base status/date
+# confirmed" (legal). A raw entry in d_terminated_verified that is not a
+# plausible date (e.g. a stray 1 meant for the flag column) is its own hard
+# violation with a did-you-mean hint.
 term_pair_viol <- ti2 %>%
-  filter(xor(!is.na(hp_status_ver) | !is.na(hp_d_term_ver),
-             hp_term_vflag %in% 1))
-vcheck("inst_status_verified / d_terminated_verified non-missing iff term_verify_flag = 1 (addendum 12)",
+  filter((!is.na(hp_status_ver) | !is.na(hp_d_term_ver)),
+         !hp_term_vflag %in% 1)
+vcheck("addendum 12 (as amended by 14): status/termination overrides require term_verify_flag = 1 (flag-only = base confirmed)",
        nrow(term_pair_viol) == 0,
        if (nrow(term_pair_viol)) paste("violations:",
-         paste(term_pair_viol$instrument_id, collapse = ", ")) else "",
+         paste(sprintf("%s (did you mean term_verify_flag = 1?)",
+                       term_pair_viol$instrument_id), collapse = ", ")) else "",
+       hard = TRUE)
+# date-plausibility guard on ALL verified date columns: anything parsing
+# before ASEAN's founding is a non-date entry (Excel serials near zero,
+# stray flags in date columns), never a real verification
+implausible <- ti2 %>%
+  filter((!is.na(hp_d_eif_ver) & hp_d_eif_ver < as.Date("1967-08-08")) |
+           (!is.na(hp_d_term_ver) & hp_d_term_ver < as.Date("1967-08-08")))
+vcheck("verified dates are plausible (post-1967; a stray '1' in a date column parses to 1899 -- move it to the flag column)",
+       nrow(implausible) == 0,
+       if (nrow(implausible)) paste("violations:",
+         paste(implausible$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
 d <- d %>%
   select(-any_of("instrument_name")) %>%
@@ -378,6 +402,9 @@ d <- d %>%
     d_eif_final = if_else(inst_status %in% "not_yet_in_force",
                           as.Date(NA), d_eif_final),
     d_eif = d_eif_final)
+nyif_nosource <- d %>%
+  filter(inst_status %in% "not_yet_in_force", is.na(inst_status_source)) %>%
+  distinct(instrument_id)
 nyif_ids <- unique(d$instrument_id[d$inst_status %in% "not_yet_in_force"])
 if (length(nyif_ids) > 0)
   logit(sprintf("Addendum 14B: %d not_yet_in_force instrument(s) (%s) -- d_eif_final forced NA (verified-absent); window OPEN, non-depositors censor at the global cutoff; %d carried a legacy/verified EIF (contradiction -> review).",
@@ -1403,6 +1430,14 @@ review <- bind_rows(
     tibble(item = "addendum 13B: staged accession trigger pending hand-coding",
            instrument_id = staged_inst$instrument_id, member = NA_character_,
            detail = "risk entry uses adoption until the clause trigger date (eif_note) is coded"),
+  if (nrow(term_pair_viol) > 0)
+    tibble(item = "BLOCKING (hard): status/termination override without term_verify_flag",
+           instrument_id = term_pair_viol$instrument_id, member = NA_character_,
+           detail = "a value sits in inst_status_verified / d_terminated_verified with no term_verify_flag = 1 -- if you meant to CONFIRM the base status/date, put the 1 in term_verify_flag and clear the override cell"),
+  if (exists("nyif_nosource") && nrow(nyif_nosource) > 0)
+    tibble(item = "addendum 14B: not_yet_in_force without inst_status_source",
+           instrument_id = nyif_nosource$instrument_id, member = NA_character_,
+           detail = "record the basis for the status entry (free text / URL) in inst_status_source"),
   if (nrow(nyif_contra) > 0)
     tibble(item = "addendum 14B: legacy/verified d_eif on a not_yet_in_force instrument (contradiction)",
            instrument_id = nyif_contra$instrument_id, member = NA_character_,
