@@ -57,6 +57,13 @@ termination dates supplied by addendum 13 Part E — 2020-09-20 — with CIL
 confirmation on the review list; unratified dyads on terminated
 instruments are administratively censored at `d_terminated`, tallied as
 "window closed" separately from cutoff-censored),
+the lifecycle layer (addendum 14, `docs/R9_addendum14_lifecycle.md`:
+`sunset_years` with derived `expired` status closing windows at
+EIF + validity — TAGP candidate 47 seeds it, Art VIII.4 reading pending;
+`not_yet_in_force` precedence forcing `d_eif_final = NA` — e-ASEAN
+candidate 49 seeded, Flight Crew Licensing MRA ID wanted; presumptive ×
+rat_type 4 legitimized — Tourism MRA candidate 52.10 seeded, Art 9.2
+pending; optional `deadline_modality` and `parent_club_auth` tags),
 and the refreshed censoring cutoff. **Template
 continuity (addendum 10B,** `docs/R9_addendum10_late_lag_template_continuity.md`**):**
 the repo's template copy is authoritative and is only ever modified in

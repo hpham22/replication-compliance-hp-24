@@ -5,6 +5,7 @@ Model 4 controls for it.
   consent_act rat_type 2000s 2010s
         mixed        1     1     2
  notification        1     0     3
+ notification        4     0     1
  ratification        1     3     0
  ratification        2     6     5
  ratification        3     0     2

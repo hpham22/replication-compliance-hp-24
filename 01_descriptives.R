@@ -336,6 +336,105 @@ if (nrow(fdi) > 0) {
   cat("Fixed-date launch-cohort exhibit saved.\n")
 }
 
+# --- Part D (R9 addendum 14): family-tagged deadline-patch comparison --------
+# Capped 180d boilerplate family (hard 180d codings + 32.4, whose cap the
+# addendum tags hortatory) vs the uncapped mixed-consent block (33.5-33.8,
+# 32.3). Gaps reported family-matched, never pooled. Feeds
+# docs/case_illustrations.md entry 12.
+inst_d <- dyads %>%
+  group_by(instrument_id) %>%
+  slice(1) %>%
+  ungroup()
+for (cc in c("deadline_modality", "parent_club_auth", "sunset_years",
+             "inst_status", "d_deadline"))
+  if (!cc %in% names(inst_d)) inst_d[[cc]] <- NA
+fam_a <- inst_d %>%
+  filter((deadline_type %in% "hard" & deadline_days %in% 180) |
+           instrument_id == "32.4") %>%
+  mutate(family = if_else(instrument_id == "32.4",
+                          "capped-180 (hortatory per addendum 14D)",
+                          "capped-180 boilerplate (hard)"))
+fam_b <- inst_d %>%
+  filter(instrument_id %in% c("33.5", "33.6", "33.7", "33.8", "32.3")) %>%
+  mutate(family = "uncapped mixed-consent block")
+fam <- bind_rows(fam_a, fam_b) %>%
+  mutate(
+    gap_eif_deadline_d = as.numeric(d_eif - d_deadline),
+    months_adopt_eif = round(as.numeric(d_eif - d_adopt) / 30.44, 1)) %>%
+  select(family, instrument_id, d_adopt, deadline_type, deadline_days,
+         deadline_modality, d_deadline, d_eif, gap_eif_deadline_d,
+         months_adopt_eif) %>%
+  arrange(family, suppressWarnings(as.numeric(instrument_id)))
+fam_sum <- fam %>%
+  group_by(family) %>%
+  summarise(n = n(),
+            med_gap_d = median(gap_eif_deadline_d, na.rm = TRUE),
+            med_adopt_eif_m = median(months_adopt_eif, na.rm = TRUE),
+            .groups = "drop")
+writeLines(c(
+  "Family-tagged deadline-patch comparison (R9 addendum 14D; feeds case-illustrations entry 12)",
+  "Gaps are FAMILY-MATCHED, never pooled: capped instruments report EIF-minus-deadline",
+  "(positive = cap blown); the uncapped block reports adoption-to-EIF pace as its own benchmark.",
+  "deadline_modality ({shall, should}) shown where HP has recorded it (addendum 14D tagging).",
+  "Note: 32.4 carries HP's hard-180 coding but the addendum tags its cap hortatory",
+  "(clause-cap-recorded-as-EIF anatomy; review item stands).",
+  "",
+  capture.output(print(as.data.frame(fam), row.names = FALSE)),
+  "",
+  "Family summaries (medians):",
+  capture.output(print(as.data.frame(fam_sum), row.names = FALSE))),
+  "output/tables/tab_deadline_families.txt")
+cat("Deadline-family comparison saved.\n")
+
+# --- Part D (R9 addendum 14): ASEAN-minus-X authorization line ---------------
+# parent_club_auth is OPTIONAL-fill: blank = the parent's article was not
+# examined, NOT unauthorized -- the line conditions on known linkages only.
+club_ln <- {
+  kk <- inst_d %>% filter(!is.na(k_share))
+  if (nrow(kk) >= 3) {
+    ter <- quantile(kk$k_share, 1/3, na.rm = TRUE)
+    lowk <- kk %>% filter(k_share <= ter)
+    auth_map <- inst_d %>%
+      filter(parent_club_auth %in% c(0, 1)) %>%
+      select(auth_parent = instrument_id, parent_club_auth)
+    lowk2 <- lowk %>%
+      select(-any_of("parent_club_auth")) %>%
+      mutate(link_parent = coalesce(parent_instrument,
+                                    as.character(floor(suppressWarnings(as.numeric(instrument_id)))))) %>%
+      left_join(auth_map, by = c("link_parent" = "auth_parent"))
+    sprintf("ASEAN-minus-X authorization (addendum 14D): %d low-k instrument(s) (k_share bottom tercile, <= %.2f); of these, %d sit under a parent CODED as club-authorizing (parent_club_auth = 1), %d under a parent coded 0, and %d have an unexamined parent (blank -- not unauthorized). Earliest authorization instances per the addendum: e-ASEAN 2000 Art 3(g), Tourism Agreement 2002 Art 9(1), Charter Art 21(2).",
+            nrow(lowk), ter,
+            sum(lowk2$parent_club_auth %in% 1),
+            sum(lowk2$parent_club_auth %in% 0),
+            sum(is.na(lowk2$parent_club_auth)))
+  } else "ASEAN-minus-X authorization (addendum 14D): k_share coverage too thin to form terciles."
+}
+write(c("", club_ln), file = "output/descriptives_summary.txt", append = TRUE)
+cat("Club-authorization line appended.\n")
+
+# --- Part D (R9 addendum 14): status signature crosstab ----------------------
+# inst_status x rat_type x deadline presence. Theory-relevant cell: does
+# not_yet_in_force concentrate exclusively in uncapped rat_type 1?
+st_ct <- inst_d %>%
+  mutate(status = coalesce(inst_status, "uncoded"),
+         dl = case_when(deadline_type %in% c("hard", "presumptive") ~ "capped",
+                        deadline_type %in% "none" ~ "uncapped",
+                        TRUE ~ "dl_uncoded")) %>%
+  count(status, rat_type, dl)
+nyif_ct <- st_ct %>% filter(status == "not_yet_in_force")
+nyif_cell <- if (nrow(nyif_ct) == 0)
+  "no not_yet_in_force instruments coded yet" else if (all(nyif_ct$rat_type == 1 & nyif_ct$dl != "capped"))
+  "not_yet_in_force concentrates EXCLUSIVELY in uncapped/uncoded rat_type 1 -- consistent with the theory cell" else
+  "not_yet_in_force appears OUTSIDE uncapped rat_type 1 -- theory cell violated; inspect"
+write(c("",
+        "Status signature crosstab (addendum 14D): inst_status x rat_type x deadline presence",
+        capture.output(print(as.data.frame(
+          st_ct %>% tidyr::pivot_wider(names_from = dl, values_from = n,
+                                       values_fill = 0)), row.names = FALSE)),
+        sprintf("Theory-relevant cell: %s.", nyif_cell)),
+      file = "output/descriptives_summary.txt", append = TRUE)
+cat("Status crosstab appended.\n")
+
 # --- Structurally ineligible dyads (R9 addenda 11A / 12) --------------------
 inel_f <- "data/ineligible_dyads.rds"
 inel <- if (file.exists(inel_f)) readRDS(inel_f) else NULL

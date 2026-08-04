@@ -127,14 +127,14 @@ R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_d
 R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.
 R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.
 R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.
+R9 addendum 14: lifecycle seeds staged -- 49 not_yet_in_force (e-ASEAN candidate), 52.10 rat_type 4 presumptive coding (MRA-TP candidate; entered under the amended Part C rule), 47 TAGP sunset-clause notes flag (sunset_years awaits HP's Art VIII.4 reading); empty-cell patches only.
 R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).
 R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
 [PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
 R9 addendum 3B: eif_class sheet covers 245 master instruments (121 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
-R9 addendum 13E: 1 new row(s) appended to sheet 'instruments': 32.2.
-R9 addendum 13E: 3 new row(s) appended to sheet 'anomalous_dyads': 32.2 IDN, 32.2 LAO, 32.2 PHL.
-R9 addendum 10B/11C: 7 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 1 column(s) appended (accession_open), 1 README row(s), 4 data row(s) appended; snapshot pre_update_20260803T044245Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+R9 addendum 14A: live inst_status dropdown widened to include 'expired' (1 stored validation rule(s) rewritten).
+R9 addendum 10B/11C: 13 empty cell(s) patched with spec prefills (HP fills untouched).
+R9 addendum 10B: in-place template update applied -- 3 column(s) appended (sunset_years, deadline_modality, parent_club_auth), 1 README row(s), 0 data row(s) appended; snapshot pre_update_20260804T024903Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
 [PASS] R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)
 
 --- Post-repair state ---

@@ -197,7 +197,7 @@ logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratificatio
 # instrument in the 00c merge log).
 cens_cut <- sum(dyads$event == 0 & dyads$censor_class %in% "cutoff")
 cens_win <- sum(dyads$event == 0 & dyads$censor_class %in% "window_closed")
-logit(sprintf("Addendum 12 censoring tally: %d cutoff-censored; %d window-closed (administratively censored at d_terminated).",
+logit(sprintf("Addenda 12/14A censoring tally: %d cutoff-censored; %d window-closed (administratively censored at d_terminated -- terminated or expired instruments).",
               cens_cut, cens_win))
 gate("addendum 12: censor_class partitions the censored dyads (cutoff + window_closed)",
      cens_cut + cens_win == sum(dyads$event == 0),

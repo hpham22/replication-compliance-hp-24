@@ -209,3 +209,21 @@ Full arc for the theory slot: rival three-state clubs → cross-accessions
 pilots terminated as designed. Remaining CIL items: 32.2 ID confirmation,
 IDN/PHL/LAO pivotal deposit dates, 32.2 collective EIF (third pivotal
 deposit), 32.1 EIF date confirmation.
+
+## 12. Deadline patches: boilerplate caps vs the uncapped mixed-consent block
+
+**Instruments:** capped-180 family {23 (MNP), 24 (Customs), 32 (ATIGA),
+38.3 (Single Window Protocol)} + 32.4 (hortatory cap, blown by all ten);
+uncapped mixed-consent block {33.5–33.8, 32.3}. **Status: pending** —
+fed by `output/tables/tab_deadline_families.txt` (addendum 14 Part D);
+family-matched gaps only, never pooled. The capped family's EIF-minus-
+deadline gaps show where the 180-day boilerplate binds or breaks
+(instrument 23's general crawl, entry 9, is the anatomy); the uncapped
+block's adoption-to-EIF pace is its own benchmark. `deadline_modality`
+({shall, should}) tags attach as HP records them.
+**Slot:** deadline-as-pivotality-patch discussion (with the 05
+exploratory) and the design-evolution paragraph.
+**Pending:** HP's modality tags; 32.4 actual-EIF verification (the
+hortatory call); 33.8's recorded EIF at the censoring cutoff needs the
+same filler check instrument 49 got.
+**Source:** clause texts (HP pass); addendum 14 Part D.

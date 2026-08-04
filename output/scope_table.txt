@@ -1,6 +1,6 @@
 Scope table (R9 addendum 3B) -- 245 master instruments by eif_class
 External pivots (addendum 7, in-sample): 2 externally-pivotal / 12 internal / 107 not yet coded.
-Instrument status (addendum 12, in-sample): 0 in_force / 2 terminated / 0 not_yet_in_force / 119 not yet coded (wholesale harvest = R10 portal scrape).
+Instrument status (addendum 12, in-sample): 0 in_force / 2 terminated / 1 not_yet_in_force / 118 not yet coded (wholesale harvest = R10 portal scrape).
 Classification source: HP-confirmed (00c merge).
 Deposit_* classes are the ratification-mandating instruments (the estimation sample);
 the remaining classes are the scope-statement exclusions for the manuscript footnote.

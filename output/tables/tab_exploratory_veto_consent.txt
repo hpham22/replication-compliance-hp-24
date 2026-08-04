@@ -14,17 +14,17 @@ Staged act_type codings (addendum 13 Part E; dyad level):
           32.2    accession     1 1
           32.2 ratification     0 2
 
-                                     coef exp(coef)   se(coef)   robust se
-polity2                       -0.02213951 0.9781038 0.01276769 0.008139812
-consent_fmixed                 0.75428992 2.1261013 0.20946770 0.283338043
-consent_fnotification          0.44913250 1.5669523 0.24351262 0.213262748
-zkofecgi_adopt                 0.17937495 1.1964693 0.07795414 0.083958230
-polity2:consent_fmixed        -0.01130493 0.9887587 0.03130588 0.010972804
-polity2:consent_fnotification  0.01377273 1.0138680 0.03701001 0.009348744
+                                     coef exp(coef)   se(coef)  robust se
+polity2                       -0.02223103 0.9780143 0.01274973 0.00817514
+consent_fmixed                 0.75658912 2.1309952 0.20933076 0.28258232
+consent_fnotification          0.44168431 1.5553247 0.20940509 0.21744173
+zkofecgi_adopt                 0.17097483 1.1864609 0.07660264 0.08123120
+polity2:consent_fmixed        -0.01099490 0.9890653 0.03127075 0.01083582
+polity2:consent_fnotification  0.05202441 1.0534015 0.03174467 0.03333449
                                       z    Pr(>|z|)
-polity2                       -2.719905 0.006530068
-consent_fmixed                 2.662155 0.007764201
-consent_fnotification          2.106005 0.035203882
-zkofecgi_adopt                 2.136478 0.032640438
-polity2:consent_fmixed        -1.030268 0.302884236
-polity2:consent_fnotification  1.473217 0.140692479
+polity2                       -2.719346 0.006541117
+consent_fmixed                 2.677411 0.007419346
+consent_fnotification          2.031277 0.042226939
+zkofecgi_adopt                 2.104793 0.035309370
+polity2:consent_fmixed        -1.014681 0.310258020
+polity2:consent_fnotification  1.560678 0.118599692

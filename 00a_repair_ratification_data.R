@@ -653,6 +653,14 @@ inst_sheet <- d %>%
     accession_open    = NA_character_, # addendum 13A: open / closed / staged
                                        # (from the accession/participation
                                        # article; MANDATORY for rat_type 3/4)
+    sunset_years      = NA_integer_,   # addendum 14A: stipulated validity
+                                       # period (years); blank = indefinite
+    deadline_modality = NA_character_, # addendum 14D: clause modality
+                                       # {shall, should}, where actually read
+    parent_club_auth  = NA_integer_,   # addendum 14D: 1 = parent contains
+                                       # explicit club-sequencing
+                                       # authorization; OPTIONAL -- blank =
+                                       # unexamined, NOT unauthorized
     inst_status       = NA_character_, # addendum 12: in_force / terminated /
                                        # not_yet_in_force; harvested wholesale
                                        # from the agreements portal at R10
@@ -792,6 +800,37 @@ inst_sheet <- inst_sheet %>%
       instrument_id == "32.4" ~ "addendum 13E cross-check: recorded d_eif 2019-07-21 = adoption + 180 days EXACTLY and all ten deposits postdate it (2019-10-28 .. 2020-08-21) -- candidate clause-cap-recorded-as-EIF (cf. instrument 23), the 'blown hortatory deadline' of the pilots' unanimous successor; verify the actual EIF via the verified pair; expect deadline_type = presumptive / deadline_days = 180 from the clause.",
       TRUE ~ notes))
 logit("R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.")
+# R9 addendum 14: lifecycle seeds. Candidate ID mappings from the data
+# (adoption dates match the known signing dates exactly; HP confirms):
+# 47 = TAGP MoU (2002-07-05 Bali, energy) -- notes flag only, sunset_years
+# comes from HP's Art VIII.4 reading, never guessed; 49 = e-ASEAN Framework
+# Agreement (2000-11-24 Singapore, ICT, 6/10 deposits, recorded d_eif = the
+# censoring cutoff = filler artifact); 52.10 = Tourism Professionals MRA
+# (2012-11-09 Bangkok; the R0d relabel) -- Part C seed entered in the same
+# run as the validator amendment, so no spurious presumptive flag.
+inst_sheet <- inst_sheet %>%
+  mutate(
+    inst_status = case_when(instrument_id == "49" ~ "not_yet_in_force",
+                            TRUE ~ inst_status),
+    inst_status_source = case_when(
+      instrument_id == "49" ~ "code prefill (addendum 14B seed; e-ASEAN candidate mapping -- confirm ID and record your basis/URL here)",
+      TRUE ~ inst_status_source),
+    rat_type_corrected = case_when(instrument_id == "52.10" ~ 4L,
+                                   TRUE ~ rat_type_corrected),
+    consent_act = case_when(instrument_id == "52.10" ~ "notification",
+                            TRUE ~ consent_act),
+    deadline_type = case_when(instrument_id == "52.10" ~ "presumptive",
+                              TRUE ~ deadline_type),
+    deadline_days = case_when(instrument_id == "52.10" ~ 180L,
+                              TRUE ~ deadline_days),
+    deadline_anchor = case_when(instrument_id == "52.10" ~ "sign",
+                                TRUE ~ deadline_anchor),
+    notes = case_when(
+      instrument_id == "47" ~ "addendum 14A seed (TAGP MoU candidate, adopted 2002-07-05 = the Bali signing date -- CONFIRM mapping): sunset clause at Art VIII.4 -- fill sunset_years from the text (blank = indefinite; never guessed by code); EIF from CIL (recorded 2004-05-21); extension status pending AMEM/sectoral-body records -- document any extension in eif_note (date + source), which overrides the derived expiry.",
+      instrument_id == "49" ~ "addendum 14B seed (e-ASEAN Framework Agreement candidate, adopted 2000-11-24 = the Singapore signing date -- CONFIRM mapping): not_yet_in_force with partial deposits since 2000 (6 of 10 recorded); recorded d_eif 2022-05-31 is the censoring cutoff itself (filler artifact) -- precedence rule forces d_eif_final = NA (verified-absent); non-depositors censor at the global cutoff, deposits stay full events.",
+      instrument_id == "52.10" ~ "addendum 14C seed (Tourism Professionals MRA candidate, adopted 2012-11-09 = the Bangkok signing date; this is the R0d-relabeled ID -- CONFIRM mapping): rat_type 4 (per-state deferral), consent_act = notification (body-establishment milestone, act-character tag in eif_note), deadline presumptive 180d from sign (LEGITIMATE with rat_type 4 per the amended addendum-1 rule), collective d_eif recorded under the rat_type 4 convention with ambiguity noted; eif_trigger left blank pending Art 9.2 verification -- the one open thread.",
+      TRUE ~ notes))
+logit("R9 addendum 14: lifecycle seeds staged -- 49 not_yet_in_force (e-ASEAN candidate), 52.10 rat_type 4 presumptive coding (MRA-TP candidate; entered under the amended Part C rule), 47 TAGP sunset-clause notes flag (sunset_years awaits HP's Art VIII.4 reading); empty-cell patches only.")
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 
 # immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
@@ -837,6 +876,7 @@ readme_sheet <- tibble(field = c(
   "parent_instrument", "threshold_composite / threshold_composite_note",
   "inst_status / d_terminated / inst_status_source (+ term verified pair)",
   "accession_open",
+  "sunset_years / deadline_modality / parent_club_auth (addendum 14)",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -864,6 +904,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 11B. threshold_composite = 1 where the activation threshold includes a distribution requirement beyond a count (e.g. third instrument from at least two different ASEAN Sub-regions); state the requirement (and any grouping used) in threshold_composite_note. Composite instruments are exempt from the automatic kth-deposit EIF-lag derivation/validation -- verify d_eif manually against the deposit sequence plus the grouping. k_required still carries the count component.",
     "R9 addendum 12. inst_status (dropdown): in_force / terminated / not_yet_in_force -- harvested wholesale from the agreements portal's status field during the R10 scrape (inst_status_source = portal_scrape); until then, fill only where known. Supersession counts as termination for risk purposes: where a successor closes the ratification window without formal termination language, code terminated with the successor's relevant date and an eif_note (eif_class_master sheet) naming the successor. d_terminated (YYYY-MM-DD) = termination or supersession-effective date, non-missing iff inst_status = terminated (greyed otherwise); where the portal shows status without a date the instrument is review-listed for your date hunt -- never guessed. Overrides of scraped values go through the verified pair (term_verify_flag = 1 + inst_status_verified / d_terminated_verified; code uses coalesce(verified, base)) -- only where the portal is wrong or stale. Panel effect: risk intervals close at min(d_rat, d_terminated, cutoff); unratified dyads on terminated instruments are administratively censored at d_terminated ('window closed', tallied separately from cutoff-censored); ratified dyads are untouched.",
     "R9 addendum 13A. accession_open (dropdown), coded from the ACCESSION/PARTICIPATION ARTICLE (never inferred from observed joining): open = the article admits non-signatory member states, before or after EIF; closed = named parties only, no accession route; staged = accession opens at a clause-specified point -- record the trigger in eif_note (eif_class_master sheet). MANDATORY for rat_type 3 and 4 instruments; optional elsewhere (blank = not applicable). Risk-set effect (addendum 13B/C): open -> all member states at risk from adoption (staged: from the trigger), any consent act -- ratification, acceptance, approval, or accession -- is the event whenever it occurs, non-joiners censored at min(d_terminated, cutoff), and joiner deposits are EXCLUDED from the pivotal set but INCLUDED as events (the R6 inversion; R6 stays as-is for rat_type 1/2); closed -> non-named members are structurally ineligible (no dyads, tallied, never censored) -- a closed coding alongside recorded joiner deposits is flagged as a contradiction. NOTE: addendum 13B SUPERSEDES the 32.1 notes-cell sentence 'dyads for participants only' (addendum-12 vintage; the cell is yours to edit).",
+    "R9 addendum 14. sunset_years (integer): stipulated validity period in YEARS where the text carries one (e.g. TAGP MoU Art VIII.4); blank = indefinite. inst_status gains the value 'expired': where sunset_years is filled, no extension is documented (extension date + source go in eif_note and override), and no early termination applies (addendum 12 overrides), code derives d_terminated = d_eif_final + sunset_years and inst_status = expired; expired closes the ratification window exactly like terminated. Every sunset_years instrument gets an extension-verification review row (AMEM/sectoral-body records). not_yet_in_force precedence (Part B): a not_yet_in_force status forces d_eif_final = NA regardless of the legacy d_eif (coalesce cannot encode verified-absent; a legacy d_eif on such an instrument is review-listed as a contradiction); record the BASIS for any status entry -- yours or the portal's -- in inst_status_source (free text/URL). Presumptive x rat_type 4 (Part C): deadline_type = presumptive is LEGITIMATE structure under individual activation and is no longer review-flagged there (the flag stays for rat_type 1-3). deadline_modality (dropdown): the deadline clause's modal verb {shall, should}, fill only where actually read. parent_club_auth (0/1, OPTIONAL): 1 where the family parent contains explicit club-sequencing authorization (e-ASEAN 2000 Art 3(g); Tourism Agreement 2002 Art 9(1); Charter Art 21(2) generalizes); blank = UNEXAMINED, not unauthorized -- fill only after actually reading the parent's article.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -903,6 +944,9 @@ eif_sheet <- master %>%
 eif_sheet <- eif_sheet %>%
   mutate(eif_note = case_when(
     instrument_id %in% c("32.1", "32.2") ~ "addenda 12/13: terminated 2020-09-20 by supersession into the 2020 ASEAN-wide self-certification scheme (successor = 32.4 family); accession_open = open -- joiner deposits are events (club growth), not free-riders; the addendum-12 'participants only' note on the instruments sheet is SUPERSEDED by addendum 13B.",
+    instrument_id == "47" ~ "addendum 14A (TAGP candidate): sunset clause Art VIII.4 -- record any documented EXTENSION here (date + source; AMEM/sectoral-body records); a documented extension overrides the derived expiry, early termination overrides per addendum 12.",
+    instrument_id == "49" ~ "addendum 14B (e-ASEAN candidate): not_yet_in_force -- recorded d_eif 2022-05-31 is the censoring cutoff (filler artifact), verified-absent; precedence rule forces d_eif_final = NA.",
+    instrument_id == "52.10" ~ "addendum 14C (MRA-TP candidate): consent_act = notification is a body-establishment milestone (act-character tag); collective d_eif recorded under the rat_type 4 convention -- ambiguous; Art 9.2 verification pending.",
     TRUE ~ eif_note))
 logit(sprintf("R9 addendum 3B: eif_class sheet covers %d master instruments (%d in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries %d rows -- count discrepancy for HP to reconcile.",
               nrow(eif_sheet), sum(eif_sheet$in_ratification_sample),
@@ -947,7 +991,11 @@ build_template_wb <- function() {
   dataValidation(wb, "instruments",
                  col = which(names(inst_sheet) == "inst_status"),
                  rows = 2:(nrow(inst_sheet) + 1), type = "list",
-                 value = '"in_force,terminated,not_yet_in_force"')
+                 value = '"in_force,terminated,not_yet_in_force,expired"')
+  dataValidation(wb, "instruments",
+                 col = which(names(inst_sheet) == "deadline_modality"),
+                 rows = 2:(nrow(inst_sheet) + 1), type = "list",
+                 value = '"shall,should"')
   dataValidation(wb, "instruments",
                  col = which(names(inst_sheet) == "accession_open"),
                  rows = 2:(nrow(inst_sheet) + 1), type = "list",
@@ -965,12 +1013,14 @@ build_template_wb <- function() {
                           rows = 2:n_i, style = grey,
                           rule = paste0("$", col_letter("deadline_type"),
                                         '2="none"'))
-  # addendum 12: d_terminated conditional on inst_status = terminated
+  # addenda 12/14A: d_terminated conditional on terminated OR expired
   conditionalFormatting(wb, "instruments",
                         cols = which(names(inst_sheet) == "d_terminated"),
                         rows = 2:n_i, style = grey,
-                        rule = paste0("$", col_letter("inst_status"),
-                                      '2<>"terminated"'))
+                        rule = paste0("AND($", col_letter("inst_status"),
+                                      '2<>"terminated",$',
+                                      col_letter("inst_status"),
+                                      '2<>"expired")'))
   wb
 }
 
@@ -1025,6 +1075,30 @@ if (!file.exists(TEMPLATE_PATH)) {
       "pre_update_", format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), ".xlsx"))
     file.copy(TEMPLATE_PATH, snap, overwrite = TRUE)
     wb <- loadWorkbook(TEMPLATE_PATH)
+    # addendum 14A: widen the stored inst_status dropdown on the LIVE copy
+    # to admit 'expired' -- a validation rule is workbook metadata, not cell
+    # content, so the 10B guard (which protects cell values) is not in play;
+    # idempotent via the negative lookahead
+    dv_widen <- function(x)
+      gsub("in_force,terminated,not_yet_in_force(?!,expired)",
+           "in_force,terminated,not_yet_in_force,expired", x, perl = TRUE)
+    dv_hits <- 0L
+    for (wsn in seq_along(wb$worksheets)) {
+      for (fld in c("dataValidations", "extLst")) {
+        cur <- tryCatch(wb$worksheets[[wsn]][[fld]], error = function(e) NULL)
+        if (is.null(cur) || !length(cur)) next
+        new <- dv_widen(cur)
+        if (!identical(new, cur)) {
+          wb$worksheets[[wsn]][[fld]] <- new
+          dv_hits <- dv_hits + sum(new != cur)
+        }
+      }
+    }
+    if (dv_hits > 0) {
+      logit(sprintf("R9 addendum 14A: live inst_status dropdown widened to include 'expired' (%d stored validation rule(s) rewritten).", dv_hits))
+    } else {
+      logit("R9 addendum 14A: no stored 3-value inst_status dropdown found to widen on the live copy (already widened, or stored outside the known fields) -- validators accept 'expired' regardless; HP can type/paste it.")
+    }
     # append new rows FIRST (values for the live sheet's existing columns;
     # new-column values follow via the column append, which runs on the
     # extended key map), and extend the in-memory frames so the column
@@ -1063,6 +1137,11 @@ if (!file.exists(TEMPLATE_PATH)) {
       }
       # registry hook: dropdowns/formatting for newly added columns go here
       # (eif_lag_late needs none)
+      if (sn == "instruments" && "deadline_modality" %in% mcs)
+        dataValidation(wb, sn,
+                       col = ncol(live[[sn]]) + match("deadline_modality", mcs),
+                       rows = 2:(nrow(live[[sn]]) + 1), type = "list",
+                       value = '"shall,should"')
       if (sn == "instruments" && "accession_open" %in% mcs)
         dataValidation(wb, sn,
                        col = ncol(live[[sn]]) + match("accession_open", mcs),

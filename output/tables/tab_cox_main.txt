@@ -1,49 +1,49 @@
 Time-varying Cox models of ratification hazard (pivotal set)
 ==============================================================================
                                   (1)            (2)            (3) H2         (4)           
-KOF econ. divergence (adoption yr)1.097***       1.094**        1.362          31.861***     
-                                  (0.035)        (0.035)        (0.321)        (0.608)       
-Unanimous rule                                   6.256***       6.367***       13.383***     
-                                                 (0.547)        (0.524)        (0.572)       
-Subset rule (k of n)                             6.061***       6.158***       1.779         
-                                                 (0.548)        (0.526)        (0.631)       
-rat_type_findividual                             7.635***       7.912***       4.908***      
-                                                 (0.648)        (0.637)        (0.525)       
-Divergence x unanimous                                          0.771          0.367***      
-                                                                (0.323)        (0.336)       
-Divergence x subset                                             0.864          0.614         
+KOF econ. divergence (adoption yr)1.097***       1.094**        1.362          24.509***     
+                                  (0.035)        (0.035)        (0.321)        (0.641)       
+Unanimous rule                                   6.228***       6.337***       12.890***     
+                                                 (0.547)        (0.524)        (0.586)       
+Subset rule (k of n)                             6.064***       6.163***       1.897         
+                                                 (0.548)        (0.526)        (0.524)       
+rat_type_findividual                             7.847***       7.993***       5.209***      
+                                                 (0.607)        (0.587)        (0.464)       
+Divergence x unanimous                                          0.773          0.373***      
+                                                                (0.324)        (0.335)       
+Divergence x subset                                             0.863          0.616         
                                                                 (0.329)        (0.327)       
-zkofecgi_adopt:rat_type_findividual                              1.076          0.567*        
-                                                                (0.348)        (0.339)       
-Govt effectiveness (WGI)                                                       0.807         
-                                                                               (0.450)       
-Polity2                                                                        1.061         
-                                                                               (0.047)       
-Winning coalition (W4)                                                         0.064***      
-                                                                               (0.875)       
-ln GDP per capita                                                              1.184         
-                                                                               (0.366)       
-Trade openness                                                                 1.000         
-                                                                               (0.004)       
-polcat_fgov_ops                                                                0.424**       
-                                                                               (0.359)       
-polcat_fother                                                                  0.537*        
-                                                                               (0.352)       
-polcat_ftransport                                                              2.782**       
-                                                                               (0.465)       
-decade2010s                                                                    1.160         
-                                                                               (0.326)       
-Consent mixed (either)                                                         1.333         
-                                                                               (0.362)       
-Consent by notification                                                        1.199         
-                                                                               (0.388)       
-Divergence x ln(t)                                                             0.446***      
-                                                                               (0.104)       
+zkofecgi_adopt:rat_type_findividual                              0.897          0.497**       
+                                                                (0.351)        (0.342)       
+Govt effectiveness (WGI)                                                       0.802         
+                                                                               (0.423)       
+Polity2                                                                        1.060         
+                                                                               (0.043)       
+Winning coalition (W4)                                                         0.083***      
+                                                                               (0.821)       
+ln GDP per capita                                                              1.230         
+                                                                               (0.348)       
+Trade openness                                                                 1.001         
+                                                                               (0.003)       
+polcat_fgov_ops                                                                0.417***      
+                                                                               (0.279)       
+polcat_fother                                                                  0.531**       
+                                                                               (0.270)       
+polcat_ftransport                                                              2.623***      
+                                                                               (0.288)       
+decade2010s                                                                    1.164         
+                                                                               (0.318)       
+Consent mixed (either)                                                         1.347         
+                                                                               (0.290)       
+Consent by notification                                                        1.268         
+                                                                               (0.262)       
+Divergence x ln(t)                                                             0.471***      
+                                                                               (0.111)       
 ------------------------------------------------------------------------------
-N                                 3,988          3,988          3,988          666           
-Events                            842            842            842            173           
-Log-likelihood                    -5074.1        -5044.3        -5042.4        -698.9        
-Wald chi2                         7.0            20.3           1432.5         137476.9      
+N                                 3,988          3,988          3,988          688           
+Events                            842            842            842            181           
+Log-likelihood                    -5074.1        -5043.9        -5042.7        -746.5        
+Wald chi2                         7.0            21.0           1210.7         4838.9        
 ==============================================================================
 Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted).
 * p<0.10, ** p<0.05, *** p<0.01.

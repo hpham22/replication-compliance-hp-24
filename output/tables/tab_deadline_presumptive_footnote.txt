@@ -1,2 +1,7 @@
 Footnote: presumptive-deadline instruments in the ratification sample (R9 addendum)
-None coded by HP -- consistent with deferral clauses attaching to lapse-of-time EIF instruments outside this sample.
+Default-commencement clauses with costless individual deferral; not compliance
+deadlines; excluded from the deadline-subset robustness.
+
+N = 1 instrument(s)
+ polcat instruments
+     15           1

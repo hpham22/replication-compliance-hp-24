@@ -3,10 +3,10 @@ Pivotal-set members with d_rat > collective d_eif, per instrument.
 
 By rule (rat_type 1 = structural zero by construction; rat_type 4 = share undefined, every deposit self-activating; both shown for contrast):
                     rule instruments mean_share median_share
-               Unanimous          84       0.00        0.000
+               Unanimous          83       0.00        0.000
          Subset (k of n)          29       0.48        0.444
       Participating only           3       0.00        0.000
- Individual (rat_type 4)           4         NA           NA
+ Individual (rat_type 4)           5         NA           NA
 rat_type 4: post-collective-EIF share undefined (no collective trigger); per-state immediacy -- each deposit activates the instrument for that state on the deposit date.
 
 Months between collective EIF and post-EIF deposits:
@@ -19,6 +19,18 @@ Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscodi
 Open-club joiner deposits (addendum 13C) are excluded from these pivotal-set shares -- club growth, not free-riding (5 joiner deposit(s) on 2 open rat_type 3/4 instrument(s); events in the risk set).
 Terminated instruments (addendum 12): 32.1, 32.2 -- post-EIF shares are FINAL (ratification window closed), not still accumulating; all other shares accumulate until the cutoff.
 Dot plot: output/figures/fig_freeride_dotplot.pdf
+
+ASEAN-minus-X authorization (addendum 14D): 16 low-k instrument(s) (k_share bottom tercile, <= 0.30); of these, 0 sit under a parent CODED as club-authorizing (parent_club_auth = 1), 0 under a parent coded 0, and 16 have an unexamined parent (blank -- not unauthorized). Earliest authorization instances per the addendum: e-ASEAN 2000 Art 3(g), Tourism Agreement 2002 Art 9(1), Charter Art 21(2).
+
+Status signature crosstab (addendum 14D): inst_status x rat_type x deadline presence
+           status rat_type dl_uncoded uncapped capped
+ not_yet_in_force        1          1        0      0
+       terminated        3          0        2      0
+          uncoded        1         67       10      5
+          uncoded        2         27        2      0
+          uncoded        3          2        0      0
+          uncoded        4          3        1      1
+Theory-relevant cell: not_yet_in_force concentrates EXCLUSIVELY in uncapped/uncoded rat_type 1 -- consistent with the theory cell.
 
 Structurally ineligible dyads (addenda 11A/12): 2 -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2); participants-only clubs where the member never joined (= 3, addendum 12). Excluded from the risk set; NOT censored laggards:
  instrument_id ineligible n

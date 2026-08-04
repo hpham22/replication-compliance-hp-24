@@ -129,6 +129,7 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "eif_lag_late", "parent_instrument", "threshold_composite",
                 "threshold_composite_note",
                 "accession_open",
+                "sunset_years", "deadline_modality", "parent_club_auth",
                 "inst_status", "d_terminated", "inst_status_source",
                 "term_verify_flag", "inst_status_verified",
                 "d_terminated_verified",
@@ -178,6 +179,9 @@ n_in <- c(name = hti("instrument_name"),
           parent = hti("parent_instrument"),
           composite = hti("threshold_composite"),
           acc_open = hti("accession_open"),
+          sunset = hti("sunset_years"),
+          modality = hti("deadline_modality"),
+          club_auth = hti("parent_club_auth"),
           status = hti("inst_status"),
           d_term = hti("d_terminated"),
           termver = hti("term_verify_flag"),
@@ -224,6 +228,11 @@ ti2 <- ti %>%
             hp_acc_open   = if_else(filled(accession_open),
                                     tolower(trimws(accession_open)),
                                     NA_character_),
+            hp_sunset     = suppressWarnings(as.integer(sunset_years)),
+            hp_modality   = if_else(filled(deadline_modality),
+                                    tolower(trimws(deadline_modality)),
+                                    NA_character_),
+            hp_club_auth  = suppressWarnings(as.integer(parent_club_auth)),
             hp_status     = if_else(filled(inst_status),
                                     tolower(trimws(inst_status)), NA_character_),
             hp_d_term     = as_date_flex(d_terminated),
@@ -282,6 +291,9 @@ d <- d %>%
     threshold_composite = hp_composite,
     threshold_composite_note = hp_comp_note,
     accession_open = hp_acc_open,   # addendum 13A
+    sunset_years = hp_sunset,       # addendum 14A
+    deadline_modality = hp_modality, # addendum 14D
+    parent_club_auth = hp_club_auth, # addendum 14D
     # addendum 12: working values = coalesce(HP-verified override, base);
     # the base column is the portal-scrape/prefill channel (R10)
     inst_status_base = hp_status,
@@ -336,7 +348,7 @@ d <- d %>%
   select(-hp_d_sign, -hp_dl_days, -hp_dl_anchor, -hp_dl_type, -hp_eif_lag,
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
          -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
-         -hp_acc_open,
+         -hp_acc_open, -hp_sunset, -hp_modality, -hp_club_auth,
          -hp_status, -hp_d_term, -hp_status_src, -hp_term_vflag,
          -hp_status_ver, -hp_d_term_ver,
          -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
@@ -347,6 +359,63 @@ if (any(d$rat_type != d$rat_type_orig))
                   d$instrument_id[d$rat_type != d$rat_type_orig],
                   d$rat_type_orig[d$rat_type != d$rat_type_orig],
                   d$rat_type[d$rat_type != d$rat_type_orig])), collapse = ", ")))
+
+# --- R9 addendum 14B: not_yet_in_force precedence ----------------------------
+# coalesce cannot encode verified-absent: a not_yet_in_force status forces
+# d_eif_final = NA regardless of the legacy d_eif. Risk sets stay OPEN --
+# non-depositors censor at the global cutoff (never administratively) and
+# recorded deposits are full events (ratification is the DV; EIF never
+# occurring demotes nothing). Legacy d_eif on such an instrument is a
+# contradiction -> review (e-ASEAN seed: the stored EIF is the cutoff
+# filler).
+nyif_contra <- d %>%
+  filter(inst_status %in% "not_yet_in_force", !is.na(d_eif_final)) %>%
+  distinct(instrument_id, d_eif_orig, d_eif_verified)
+d <- d %>%
+  mutate(
+    flag_nyif_eif = as.integer(inst_status %in% "not_yet_in_force" &
+                                 !is.na(d_eif_final)),
+    d_eif_final = if_else(inst_status %in% "not_yet_in_force",
+                          as.Date(NA), d_eif_final),
+    d_eif = d_eif_final)
+nyif_ids <- unique(d$instrument_id[d$inst_status %in% "not_yet_in_force"])
+if (length(nyif_ids) > 0)
+  logit(sprintf("Addendum 14B: %d not_yet_in_force instrument(s) (%s) -- d_eif_final forced NA (verified-absent); window OPEN, non-depositors censor at the global cutoff; %d carried a legacy/verified EIF (contradiction -> review).",
+                length(nyif_ids), paste(nyif_ids, collapse = ", "),
+                nrow(nyif_contra)))
+
+# --- R9 addendum 14A: sunset clauses -> derived expiry -----------------------
+# sunset_years + known EIF + no documented override (extension -> HP codes
+# in_force with the extension in eif_note; early termination -> addendum-12
+# terminated coding) derives d_terminated = d_eif_final + sunset_years and
+# inst_status = expired. expired closes the window exactly like terminated
+# downstream (censor_class, 00b). Underivable expiries and every sunset
+# instrument's extension check go to review.
+d <- d %>%
+  mutate(
+    flag_expired_derived = as.integer(!is.na(sunset_years) &
+                                        is.na(inst_status) &
+                                        !is.na(d_eif_final)),
+    inst_status = if_else(flag_expired_derived == 1, "expired", inst_status),
+    d_terminated = if_else(inst_status %in% "expired" & is.na(d_terminated) &
+                             !is.na(d_eif_final) & !is.na(sunset_years),
+                           d_eif_final %m+% years(sunset_years),
+                           d_terminated))
+sunset_inst <- d %>%
+  filter(!is.na(sunset_years)) %>%
+  distinct(instrument_id, sunset_years, inst_status, d_terminated, d_eif_final)
+if (nrow(sunset_inst) > 0) {
+  for (i in seq_len(nrow(sunset_inst)))
+    logit(sprintf("Addendum 14A: instrument %s sunset_years = %d -> %s%s.",
+                  sunset_inst$instrument_id[i], sunset_inst$sunset_years[i],
+                  sunset_inst$inst_status[i],
+                  if (!is.na(sunset_inst$d_terminated[i]))
+                    sprintf(" (window closes %s)", sunset_inst$d_terminated[i])
+                  else " (expiry underivable -- EIF or date missing; review)"))
+}
+expired_undated <- d %>%
+  filter(inst_status %in% "expired", is.na(d_terminated)) %>%
+  distinct(instrument_id, sunset_years)
 eif_cov <- d %>%
   distinct(instrument_id, eif_verify_flag, d_eif_verified, d_eif_orig) %>%
   summarise(
@@ -562,12 +631,12 @@ recl <- d %>%
   filter(censor_class %in% "window_closed", ineligible == 0) %>%
   count(instrument_id, d_terminated)
 term_inst <- d %>% distinct(instrument_id, inst_status, d_terminated) %>%
-  filter(inst_status %in% "terminated")
+  filter(inst_status %in% c("terminated", "expired"))
 if (nrow(term_inst) > 0) {
   for (i in seq_len(nrow(recl)))
     logit(sprintf("Addendum 12: instrument %s -- %d unratified dyad(s) reclassified cutoff-censored -> window-closed (administratively censored at termination %s).",
                   recl$instrument_id[i], recl$n[i], recl$d_terminated[i]))
-  logit(sprintf("Addendum 12: %d terminated instrument(s); %d dyad(s) reclassified cutoff-censored -> window-closed%s.",
+  logit(sprintf("Addenda 12/14A: %d terminated/expired instrument(s); %d dyad(s) reclassified cutoff-censored -> window-closed%s.",
                 nrow(term_inst), sum(recl$n),
                 if (any(is.na(term_inst$d_terminated)))
                   sprintf(" (%d terminated instrument(s) await d_terminated -- censoring inert for them until the date arrives; review list)",
@@ -685,12 +754,21 @@ vcheck("deadline_type coverage (blank = not yet coded, distinct from 'none')",
 # presumptive x rat_type 1-3 co-occurrence: review list, NOT a gate failure
 # (deferral clauses belong to lapse-of-time EIF instruments outside this
 # sample; every instrument here is rat_type 1-3 by construction)
-presum <- inst %>% filter(!is.na(deadline_type), deadline_type == "presumptive")
+# addendum 14C amends addendum 1: presumptive is LEGITIMATE structure under
+# rat_type 4 (per-state deferral is that class's design) -- the review flag
+# now covers rat_type 1-3 only
+presum <- inst %>%
+  filter(deadline_type %in% "presumptive", rat_type %in% 1:3)
+presum_rt4 <- inst %>%
+  filter(deadline_type %in% "presumptive", rat_type == 4)
+if (nrow(presum_rt4) > 0)
+  logit(sprintf("Addendum 14C: %d presumptive-deadline rat_type 4 instrument(s) (%s) -- legitimate per the amended addendum-1 rule; NOT review-flagged.",
+                nrow(presum_rt4), paste(presum_rt4$instrument_id, collapse = ", ")))
 if (nrow(presum) > 0) {
-  logit(sprintf("REVIEW (R9 addendum): %d presumptive-deadline instrument(s) inside the ratification sample (rat_type 1-3) -- flagged for HP review, excluded from the deadline robustness, reported in 04's footnote table: %s",
+  logit(sprintf("REVIEW (R9 addendum 1, as amended by 14C): %d presumptive-deadline instrument(s) on rat_type 1-3 -- flagged for HP review, excluded from the deadline robustness, reported in 04's footnote table: %s",
                 nrow(presum), paste(presum$instrument_id, collapse = ", ")))
 } else {
-  logit("R9 addendum: no presumptive-deadline instruments inside the ratification sample.")
+  logit("R9 addendum 1 (as amended by 14C): no presumptive-deadline instruments on rat_type 1-3.")
 }
 lag_chk <- inst %>%
   filter(!external_pivots %in% 1,   # addendum 7 exemption
@@ -818,16 +896,18 @@ if (any(inst$threshold_composite %in% 1))
 # addendum 12: instrument status & termination censoring
 bad_status <- inst %>%
   filter(!is.na(inst_status),
-         !inst_status %in% c("in_force", "terminated", "not_yet_in_force"))
-vcheck("addendum 12: inst_status vocabulary is {in_force, terminated, not_yet_in_force}",
+         !inst_status %in% c("in_force", "terminated", "not_yet_in_force",
+                             "expired"))
+vcheck("addenda 12/14A: inst_status vocabulary is {in_force, terminated, not_yet_in_force, expired}",
        nrow(bad_status) == 0,
        if (nrow(bad_status)) paste("unrecognized:",
          paste(sprintf("%s='%s'", bad_status$instrument_id,
                        bad_status$inst_status), collapse = ", ")) else "",
        hard = TRUE)
 term_date_stray <- inst %>%
-  filter(!is.na(d_terminated), !inst_status %in% "terminated")
-vcheck("addendum 12: d_terminated only where inst_status = terminated",
+  filter(!is.na(d_terminated),
+         !inst_status %in% c("terminated", "expired"))
+vcheck("addenda 12/14A: d_terminated only where inst_status is terminated or expired",
        nrow(term_date_stray) == 0,
        if (nrow(term_date_stray)) paste("violations:",
          paste(term_date_stray$instrument_id, collapse = ", ")) else "",
@@ -882,6 +962,34 @@ vcheck("addendum 13A: no joiner-style deposits on closed-coded instruments (cont
 staged_inst <- inst %>% filter(accession_open %in% "staged")
 vcheck("addendum 13B: staged accession triggers coded in eif_note (risk entry stays at adoption until the trigger date is hand-coded; -> review)",
        TRUE, sprintf("%d staged instrument(s)", nrow(staged_inst)))
+# addendum 14A/B/D validators
+sunset_bad <- inst %>% filter(!is.na(sunset_years), sunset_years < 1)
+vcheck("addendum 14A: sunset_years >= 1 where present",
+       nrow(sunset_bad) == 0,
+       if (nrow(sunset_bad)) paste("violations:",
+         paste(sunset_bad$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+vcheck("addendum 14A: derived/entered expiry dated for every expired instrument (underivable -> review)",
+       TRUE, sprintf("%d expired instrument(s) without a derivable window close",
+                     nrow(expired_undated)))
+vcheck("addendum 14B: no legacy/verified d_eif on a not_yet_in_force instrument (contradictions -> review)",
+       TRUE, sprintf("%d contradiction(s)", nrow(nyif_contra)))
+modality_bad <- inst %>%
+  filter(!is.na(deadline_modality),
+         !deadline_modality %in% c("shall", "should"))
+vcheck("addendum 14D: deadline_modality vocabulary is {shall, should}",
+       nrow(modality_bad) == 0,
+       if (nrow(modality_bad)) paste("unrecognized:",
+         paste(sprintf("%s='%s'", modality_bad$instrument_id,
+                       modality_bad$deadline_modality), collapse = ", ")) else "",
+       hard = TRUE)
+club_bad <- inst %>%
+  filter(!is.na(parent_club_auth), !parent_club_auth %in% c(0, 1))
+vcheck("addendum 14D: parent_club_auth in {0, 1} (blank = unexamined, not unauthorized)",
+       nrow(club_bad) == 0,
+       if (nrow(club_bad)) paste("violations:",
+         paste(club_bad$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
 # addendum 9A: consent_act
 bad_consent <- inst %>%
   filter(!is.na(consent_act),
@@ -1276,9 +1384,10 @@ review <- bind_rows(
            instrument_id = c("32.1", "32.2"), member = NA_character_,
            detail = c("First Pilot: confirm pivotal roster BRN/MYS/SGP, joiner sequence THA 2011-10-25 / KHM 2015-07-07 / MMR 2016-02-24, collective EIF = third pivotal deposit (recorded 2010-10-25), termination 2020-09-20",
                       "Second Pilot: CONFIRM instrument ID 32.2; supply pivotal deposit dates IDN/PHL/LAO (anomalous-dyads sheet) and d_eif (= third pivotal deposit, verified pair); confirm events VNM 2014-12-19 / THA 2015-05-01 and termination 2020-09-20")),
-  tibble(item = "addendum 13E: 32.4 candidate clause-cap-recorded-as-EIF",
-         instrument_id = "32.4", member = NA_character_,
-         detail = "recorded d_eif 2019-07-21 = adoption + 180 days exactly; all ten deposits postdate it -- the pilots' successor's 'blown hortatory deadline'; verify actual EIF (cf. instrument 23)"),
+  if (!isTRUE(any(inst$instrument_id == "32.4" & inst$eif_verify_flag == 1)))
+    tibble(item = "addendum 13E: 32.4 candidate clause-cap-recorded-as-EIF",
+           instrument_id = "32.4", member = NA_character_,
+           detail = "recorded d_eif 2019-07-21 = adoption + 180 days exactly; all ten deposits postdate it -- the pilots' successor's 'blown hortatory deadline'; verify actual EIF (cf. instrument 23)"),
   if (nrow(closed_contra) > 0)
     tibble(item = "addendum 13A: joiner-style deposits on a closed-coded instrument (contradiction)",
            instrument_id = closed_contra$instrument_id, member = NA_character_,
@@ -1294,6 +1403,32 @@ review <- bind_rows(
     tibble(item = "addendum 13B: staged accession trigger pending hand-coding",
            instrument_id = staged_inst$instrument_id, member = NA_character_,
            detail = "risk entry uses adoption until the clause trigger date (eif_note) is coded"),
+  if (nrow(nyif_contra) > 0)
+    tibble(item = "addendum 14B: legacy/verified d_eif on a not_yet_in_force instrument (contradiction)",
+           instrument_id = nyif_contra$instrument_id, member = NA_character_,
+           detail = sprintf("legacy d_eif %s%s -- forced NA (verified-absent); confirm the status or correct the EIF",
+                            nyif_contra$d_eif_orig,
+                            ifelse(is.na(nyif_contra$d_eif_verified), "",
+                                   sprintf(" (and a VERIFIED date %s!)",
+                                           nyif_contra$d_eif_verified)))),
+  if (nrow(sunset_inst) > 0)
+    tibble(item = "addendum 14A: sunset-clause extension verification",
+           instrument_id = sunset_inst$instrument_id, member = NA_character_,
+           detail = sprintf("validity %d year(s); check AMEM/sectoral-body records for an extension (record date + source in eif_note; extension overrides the derived expiry%s)",
+                            sunset_inst$sunset_years,
+                            ifelse(is.na(sunset_inst$d_terminated), "",
+                                   sprintf("; currently derived close %s",
+                                           sunset_inst$d_terminated)))),
+  if (nrow(expired_undated) > 0)
+    tibble(item = "addendum 14A: expired without a derivable window close",
+           instrument_id = expired_undated$instrument_id, member = NA_character_,
+           detail = "needs sunset_years + EIF (or a direct d_terminated) to close the window; censoring inert meanwhile"),
+  tibble(item = "addendum 14 seeds: pending verification",
+         instrument_id = c("47", "52.10", NA_character_),
+         member = NA_character_,
+         detail = c("TAGP candidate (adopted 2002-07-05; CONFIRM mapping): fill sunset_years from Art VIII.4; EIF from CIL (recorded 2004-05-21); extension status pending AMEM/sectoral records",
+                    "Tourism Professionals MRA candidate (adopted 2012-11-09; CONFIRM mapping): Art 9.2 verification pending -- the rat_type 4 call locks in or is revisited; eif_trigger left blank meanwhile",
+                    "Flight Crew Licensing MRA (Part B seed): no confident ID match in the corpus -- identify the instrument and code not_yet_in_force with inst_status_source")),
   if (nrow(lag_late_stray) > 0)
     tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
            instrument_id = lag_late_stray$instrument_id, member = NA_character_,
