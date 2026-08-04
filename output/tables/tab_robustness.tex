@@ -3,8 +3,8 @@
 \begin{tabular}{lccccccc}
 \hline\hline
  & baseline & incl. accession & time-varying & deadline subset & excl. external & pool rt3+4 & acc. kept rt4 \\ \hline
-KOF econ. divergence (adoption yr) & 1.362 & 1.362 &  & 1.286$^{*}$ & 1.361 & 1.205 & 1.362 \\
- & (0.321) & (0.321) &  & (0.144) & (0.321) & (0.164) & (0.321) \\
+KOF econ. divergence (adoption yr) & 1.362 & 1.362 &  & 1.364$^{*}$$^{*}$ & 1.361 & 1.205 & 1.362 \\
+ & (0.321) & (0.321) &  & (0.124) & (0.321) & (0.164) & (0.321) \\
 Unanimous rule & 6.337$^{*}$$^{*}$$^{*}$ & 6.201$^{*}$$^{*}$$^{*}$ & 4.997$^{*}$$^{*}$$^{*}$ &  & 6.239$^{*}$$^{*}$$^{*}$ & 1.747 & 6.337$^{*}$$^{*}$$^{*}$ \\
  & (0.524) & (0.523) & (0.490) &  & (0.524) & (0.397) & (0.524) \\
 Subset rule (k of n) & 6.163$^{*}$$^{*}$$^{*}$ & 6.146$^{*}$$^{*}$$^{*}$ & 5.113$^{*}$$^{*}$$^{*}$ &  & 6.184$^{*}$$^{*}$$^{*}$ & 1.696 & 6.163$^{*}$$^{*}$$^{*}$ \\
@@ -26,10 +26,10 @@ Divergence(tv) x subset &  &  & 0.799 &  &  &  &  \\
 zkofecgi\_tv:rat\_type\_findividual &  &  & 0.866 &  &  &  &  \\
  &  &  & (0.373) &  &  &  &  \\
 \hline
-N & 3,988 & 4,101 & 3,929 & 85 & 3,955 & 3,988 & 3,988 \\
-Events & 842 & 843 & 758 & 40 & 824 & 842 & 842 \\
-Log-likelihood & -5042.7 & -5060.0 & -4508.7 & -109.4 & -4920.7 & -5064.6 & -5042.7 \\
-Wald chi2 & 1210.7 & 1233.1 & 1116.4 & 3.0 & 1207.0 & 12.6 & 1210.7 \\
+N & 3,988 & 4,101 & 3,929 & 102 & 3,955 & 3,988 & 3,988 \\
+Events & 842 & 843 & 758 & 50 & 824 & 842 & 842 \\
+Log-likelihood & -5042.7 & -5060.0 & -4508.7 & -146.8 & -4920.7 & -5064.6 & -5042.7 \\
+Wald chi2 & 1210.7 & 1233.1 & 1116.4 & 6.2 & 1207.0 & 12.6 & 1210.7 \\
 \hline\hline
 \end{tabular}
 \begin{minipage}{0.95\linewidth}\footnotesize
@@ -38,7 +38,7 @@ flag\_r1 note: all 61 raw-file interim censored-at-cutoff dyads (R1) are accessi
 'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag\_r1 recodes) as the informative with/without comparison.
 addendum 13 note: the baseline now RETAINS open-club joiner dyads on rat\_type 3/4 (R6 inversion) and the 3 addendum-13E pivotal-roster entries (32.2, window-closed interim until their CIL dates arrive) -- these are not accession dyads.
 'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
-'deadline subset' keeps the 5 instruments with deadline\_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
+'deadline subset' keeps the 6 instruments with deadline\_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
 All hard-deadline instruments share one activation rule, so rule terms are inestimable in that column; it reads as the divergence effect within the hard-deadline subset.
 'excl. external' drops externally-pivotal instruments (addendum 7): the activating pool includes non-ASEAN states, diluting the mutual-pivotality environment the theory models.
 'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).
