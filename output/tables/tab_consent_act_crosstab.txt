@@ -2,11 +2,11 @@ consent_act x rat_type x decade (R9 addendum 9A clustering check)
 If notification-type consent clusters by rule or era, it is an H2 confound;
 Model 4 controls for it.
 
-  consent_act rat_type 2000s 2010s 2020s 1990s
-        mixed        1     2     5     1     0
- notification        1     0     3     0     0
- notification        4     0     1     0     0
- ratification        1     7     2     0     1
- ratification        2     6     5     0     0
- ratification        3     0     2     0     0
- ratification        4     2     1     0     0
+  consent_act rat_type 2000s 2010s 2020s 1980s 1990s
+        mixed        1     2     5     1     0     0
+ notification        1     0     3     1     0     0
+ notification        4     0     1     0     0     0
+ ratification        1     7     2     0     2     5
+ ratification        2     6     5     0     0     0
+ ratification        3     0     2     0     0     0
+ ratification        4     2     1     0     0     0

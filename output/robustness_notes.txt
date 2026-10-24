@@ -1,9 +1,9 @@
-MI vs listwise: divergence x unanimous HR 0.734 (MI) vs 0.809 (listwise).
+MI vs listwise: divergence x unanimous HR 0.920 (MI) vs 1.088 (listwise).
 
 Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model-based SEs):
-  zkofecgi_adopt:rat_type_funanimous       exp(b) = 0.777, p = 0.464
-  zkofecgi_adopt:rat_type_fsubset          exp(b) = 0.809, p = 0.542
-  zkofecgi_adopt:rat_type_findividual      exp(b) = 0.840, p = 0.653
+  zkofecgi_adopt:rat_type_funanimous       exp(b) = 1.052, p = 0.866
+  zkofecgi_adopt:rat_type_fsubset          exp(b) = 1.095, p = 0.768
+  zkofecgi_adopt:rat_type_findividual      exp(b) = 1.136, p = 0.717
 
 HP-input status (data/hp_time_inputs_template.xlsx):
   - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.

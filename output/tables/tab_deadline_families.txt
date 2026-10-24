@@ -18,11 +18,11 @@ Note: 32.4 carries HP's hard-180 coding but the addendum tags its cap hortatory
             uncapped mixed-consent block          33.7 2017-12-20          none
             uncapped mixed-consent block          33.8 2020-07-15          none
  deadline_days deadline_modality d_deadline      d_eif gap_eif_deadline_d
-           180              <NA> 2019-07-21 2020-09-20                427
-           180              <NA> 2013-05-18 2016-06-14               1123
-           180              <NA> 2012-09-26 2014-11-07                772
-           180              <NA> 2009-08-25 2010-05-17                265
-           180              <NA> 2009-08-25 2012-02-24                913
+           180            should 2019-07-21 2020-09-20                427
+           180             shall 2013-05-18 2016-06-14               1123
+           180             shall 2012-09-26 2014-11-07                772
+           180             shall 2009-08-25 2010-05-17                265
+           180             shall 2009-08-25 2012-02-24                913
            180              <NA> 2016-03-02 2017-08-01                517
             NA              <NA>       <NA> 2014-09-10                 NA
             NA              <NA>       <NA> 2016-09-12                 NA

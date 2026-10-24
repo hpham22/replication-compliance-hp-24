@@ -1,41 +1,46 @@
 ==============================================================
 HP input merge log -- 00c_merge_hp_inputs.R
 ==============================================================
-HP inputs beyond the code baseline: name=64, sign=0, dl_days=6, dl_anchor=6, dl_type=30, eiflag=51, k=14, n_sig=14, ext=24, lag_late=2, parent=4, composite=6, acc_open=1, sunset=0, modality=0, club_auth=0, status=3, d_term=0, termver=1, eifver=13, rt_corr=7, consent=34, eif_trig=1, adoptc=121, ratver=0, eif_class_hp=6
+HP inputs beyond the code baseline: name=71, sign=0, dl_days=7, dl_anchor=7, dl_type=37, eiflag=57, k=14, n_sig=21, ext=30, lag_late=2, parent=4, composite=6, acc_open=1, sunset=1, portal=0, polcatver=0, modality=5, club_auth=2, status=5, d_term=0, termver=1, eifver=16, rt_corr=7, consent=41, eif_trig=1, adoptc=121, ratver=3, eif_class_hp=7
 [PASS] rat_type_corrected values in {1,2,3,4} (addendum 5)
 [PASS] addendum 4 (as amended by 14B): d_eif_verified requires eif_verify_flag = 1 (flag-only = examined, no change)
-Addendum 4/14B: 3 flag-only EIF verification(s) -- read as examined-with-no-date-change (legacy confirmed, or verified-absent under not_yet_in_force): 32.1, 49, 52.12.
+[PASS] addendum 15B: polcat_verified requires polcat_verify_flag = 1 (flag-only = examined, no change)
+Addendum 4/14B: 5 flag-only EIF verification(s) -- read as examined-with-no-date-change (legacy confirmed, or verified-absent under not_yet_in_force): 32.1, 49, 52.12, 54, 60.
 [PASS] addendum 12 (as amended by 14): status/termination overrides require term_verify_flag = 1 (flag-only = base confirmed)
 [PASS] verified dates are plausible (post-1967; a stray '1' in a date column parses to 1899 -- move it to the flag column)
 Addendum 5: rat_type recoded for 11 instrument(s): 52.10 (1 -> 4), 9 (3 -> 4), 21 (3 -> 4), 26 (3 -> 2), 26.1 (3 -> 2), 26.2 (3 -> 2), 26.3 (3 -> 2), 26.4 (3 -> 2), 30.1 (2 -> 4), 30.2 (3 -> 4), 30.3 (3 -> 2).
-Addendum 14B: 2 not_yet_in_force instrument(s) (49, 52.12) -- d_eif_final forced NA (verified-absent); window OPEN, non-depositors censor at the global cutoff; 2 carried a legacy/verified EIF (contradiction -> review).
-EIF verification coverage (addendum 4): 9 checked-changed / 0 checked-confirmed / 108 unchecked.
-Instrument merges: 3 adoption-date overrides, 13 EIF verifications, 0 signature exceptions, 7 deadline periods, 19 k values, 64 names.
+Addendum 14B: 4 not_yet_in_force instrument(s) (49, 52.12, 54, 60) -- d_eif_final forced NA (verified-absent); window OPEN, non-depositors censor at the global cutoff; 4 carried a legacy/verified EIF (contradiction -> review).
+Addendum 14A: instrument 47 sunset_years = 10 -> expired (window closes 2014-05-21).
+EIF verification coverage (addendum 4): 9 checked-changed / 2 checked-confirmed / 104 unchecked.
+Instrument merges: 3 adoption-date overrides, 17 EIF verifications, 0 signature exceptions, 8 deadline periods, 19 k values, 71 names.
 [PASS] pre-derivation: d_sign <= d_adopt (required before deadline derivation)
-d_deadline derived for 7 instrument(s) (anchor sign/adopt); 0 awaiting manual review (anchor other).
+d_deadline derived for 8 instrument(s) (anchor sign/adopt); 0 awaiting manual review (anchor other).
 [PASS] d_rat_verified requires rat_verify_flag = 1 (addendum 4)
-Ratification verification coverage (addendum 4, anomalous dyads): 0 checked-changed / 0 checked-confirmed / 68 unchecked.
+Ratification verification coverage (addendum 4, anomalous dyads): 5 checked-changed / 0 checked-confirmed / 64 unchecked.
+Addendum 15B: polcat verified-pair coverage 3 checked; 3 conflict(s): 16 (10 -> 15), 65 (15 -> 20), 67 (20 -> 15).
+Addendum 15D: 4 pre-admission deposit(s) flagged pre_accession post-merge: 67/KHM, 11/KHM, 11/LAO, 11/MMR.
 Addendum 11A: 6 gated instrument(s); 0 structurally ineligible dyad(s) (never ratified the parent) -- excluded from the risk set in 00b, tallied separately.
 Addendum 13C (R6 inversion): 5 joiner deposit(s) on open rat_type 3/4 instruments -- events in the risk set, excluded from pivotal-set derivations: 32.1/KHM (acceptance), 32.1/MMR (accession), 32.1/THA (accession), 32.2/THA (accession), 32.2/VNM (acceptance).
 Addendum 13C audit: 0 rat_type 3/4 dyad(s) carry the membership-based R6 accession flag -- no joiner deposit was ever event-excluded by R6 in this pipeline; the pilots' joiners sat on the review list as 'candidate accession cases' and are resolved by Part E as genuine club accessions.
 Addendum 12: instrument 32.1 -- 4 unratified dyad(s) reclassified cutoff-censored -> window-closed (administratively censored at termination 2020-09-20).
-Addendum 12: instrument 32.2 -- 8 unratified dyad(s) reclassified cutoff-censored -> window-closed (administratively censored at termination 2020-09-20).
-Addenda 12/14A: 2 terminated/expired instrument(s); 12 dyad(s) reclassified cutoff-censored -> window-closed.
+Addendum 12: instrument 32.2 -- 5 unratified dyad(s) reclassified cutoff-censored -> window-closed (administratively censored at termination 2020-09-20).
+Addenda 12/14A: 3 terminated/expired instrument(s); 9 dyad(s) reclassified cutoff-censored -> window-closed.
 
 --- R9 consistency validation ---
 [PASS] d_sign <= d_adopt for all instruments
-[PASS] d_deadline >= d_sign where present -- 7 deadlines recorded
+[PASS] d_deadline >= d_sign where present -- 8 deadlines recorded
 [PASS] deadline_type vocabulary is {hard, presumptive, none}
-[PASS] deadline_days non-missing iff deadline_type in {hard, presumptive} -- 7 typed deadlines consistent
+[PASS] deadline_days non-missing iff deadline_type in {hard, presumptive} -- 8 typed deadlines consistent
 [PASS] deadline_anchor non-missing iff deadline_days non-missing
 [PASS] deadline_anchor vocabulary is {sign, adopt, other}
-[PASS] deadline_days >= 1 where present -- 7 periods recorded
-[OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 33 of 121 coded
+[PASS] deadline_days >= 1 where present -- 8 periods recorded
+[OUTSTANDING] deadline_type coverage (blank = not yet coded, distinct from 'none') -- 40 of 121 coded
 Addendum 14C: 1 presumptive-deadline rat_type 4 instrument(s) (52.10) -- legitimate per the amended addendum-1 rule; NOT review-flagged.
-R9 addendum 1 (as amended by 14C): no presumptive-deadline instruments on rat_type 1-3.
-[OUTSTANDING] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- exceptions: 11
-[PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 28 instrument(s) violate
-[PASS] R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2 -- 17 comparable; 3 violation(s) -> review list
+REVIEW (R9 addendum 1, as amended by 14C): 1 presumptive-deadline instrument(s) on rat_type 1-3 -- flagged for HP review, excluded from the deadline robustness, reported in 04's footnote table: 61
+[OUTSTANDING] eif_lag_obs within tolerance of eif_lag_clause (pivotal set) -- exceptions: 56, 11
+[PASS] R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review) -- 25 instrument(s) violate
+[PASS] R9-3A (tolerance per addendum 15C): exactly k_required deposits at/before d_eif - eif_lag_clause (early side -14d where lag >= 30, else -7d; late side +7d), rat_type 2 -- 17 comparable; 3 violation(s) -> review list
+[PASS] addendum 15C: no pivotal (first-k) deposit postdates d_eif_final (never tolerated -> review) -- 3 violation(s)
 [PASS] addendum 5/9B: eif_lag_clause = 0 for deposit_individual, BLANK for fixed_date_individual -- 5 rat_type 4 instrument(s)
 [PASS] addendum 5/9B: d_eif_state == d_rat (deposit) / max(d_rat, floor) (fixed-date) for rat_type 4 (violations -> review) -- 0 instrument(s) violate
 [PASS] addendum 10A: eif_lag_late only where rat_type in {2, 3} (violations -> review) -- 0 violation(s); 2 value(s) coded
@@ -57,44 +62,44 @@ addendum 11B: 2 composite-threshold instrument(s) exempt from the kth-deposit ei
 [PASS] addendum 13B: staged accession triggers coded in eif_note (risk entry stays at adoption until the trigger date is hand-coded; -> review) -- 0 staged instrument(s)
 [PASS] addendum 14A: sunset_years >= 1 where present
 [PASS] addendum 14A: derived/entered expiry dated for every expired instrument (underivable -> review) -- 0 expired instrument(s) without a derivable window close
-[PASS] addendum 14B: no legacy/verified d_eif on a not_yet_in_force instrument (contradictions -> review) -- 2 contradiction(s)
+[PASS] addendum 14B: no legacy/verified d_eif on a not_yet_in_force instrument (contradictions -> review) -- 4 contradiction(s)
 [PASS] addendum 14D: deadline_modality vocabulary is {shall, should}
 [PASS] addendum 14D: parent_club_auth in {0, 1} (blank = unexamined, not unauthorized)
 [PASS] addendum 9A: consent_act vocabulary is {ratification, notification, mixed}
-[OUTSTANDING] addendum 9A: consent_act explicitly coded for every in-sample instrument -- 38 of 121 coded
+[OUTSTANDING] addendum 9A: consent_act explicitly coded for every in-sample instrument -- 45 of 121 coded
 [PASS] addendum 9B: eif_trigger vocabulary is {deposit_individual, fixed_date_individual}
 [PASS] addendum 9B: eif_trigger only on rat_type 4 instruments
 [OUTSTANDING] addendum 9B: eif_trigger coded for every rat_type 4 instrument -- 3 of 5 coded
 [PASS] addendum 9B: fixed_date_individual carries deadline_type = none (commencement floor, not an obligation)
 [PASS] addendum 6: signatory_defined in {0, 1}
 [PASS] addendum 6: n_signatories >= 1 where present
-[PASS] addendum 6: n_signatories present for every signatory-defined instrument (mandatory) -- 12 of 12 filled
+[PASS] addendum 6: n_signatories present for every signatory-defined instrument (mandatory) -- 18 of 18 filled
 [PASS] addendum 6 (as amended by 7): ASEAN-side signatories (n_signatories - n_external) <= members_at_adoption (violations -> review) -- 3 violation(s)
 [PASS] addendum 6: signatory-unanimous classification (rat_type 1 iff n_signatories = members_at_adoption; suggestions -> review) -- 0 rt1->rt3 and 0 rt3->rt1 candidate recode(s)
-[PASS] addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signatory-defined rat_type 1 (violations -> review) -- 3 comparable violation(s)
-addendum 6: 2 post-EIF deposit dyad(s) on signatory-defined instruments -- candidate accession cases or data errors -> review list.
+[PASS] addendum 6: deposits at/before d_eif (+7 days) = n_signatories on signatory-defined rat_type 1 (violations -> review) -- 4 comparable violation(s)
+addendum 6: 3 post-EIF deposit dyad(s) on signatory-defined instruments -- candidate accession cases or data errors -> review list.
 addendum 6: rat_type 3 signatory-defined instruments with n_signatories < members_at_adoption -- non-signatory dyads carry the existing non-participant handling (censored, never at risk of ratifying).
 [PASS] addendum 7: external_pivots in {0, 1}
 [PASS] addendum 7: n_external only where external_pivots = 1
 [PASS] addendum 7: n_external present for every external_pivots = 1 instrument -- 2 of 2 filled
 [PASS] addendum 7: n_external >= 1 where present
-[OUTSTANDING] addendum 7: external_pivots explicitly coded (0/1) for every in-sample instrument -- 27 of 121 coded
+[OUTSTANDING] addendum 7: external_pivots explicitly coded (0/1) for every in-sample instrument -- 33 of 121 coded
 addendum 7 (informational): instrument 12.2 ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = +287 days (activating deposit may be a non-ASEAN state; not a discrepancy).
 addendum 7 (informational): instrument 12.3 ASEAN-side gap: d_eif minus last ASEAN pivotal deposit = +192 days (activating deposit may be a non-ASEAN state; not a discrepancy).
-[PASS] addendum 7: no phantom dyads on pool-defined instruments (violations -> review) -- 14 phantom dyad(s), of which 11 carry ratification records
+[PASS] addendum 7: no phantom dyads on pool-defined instruments (violations -> review) -- 28 phantom dyad(s), of which 21 carry ratification records
 [PASS] addendum 4: eif_lag_clause only on deposit_* instruments
-[OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 60 of 120 filled
+[OUTSTANDING] addendum 4: eif_lag_clause coverage among deposit_* instruments -- 66 of 119 filled
 [PASS] d_rat >= d_sign for all dyads (R5 test) -- 2 unresolved pre-adoption dyads remain excluded
 [OUTSTANDING] k_required present for every rat_type 2 instrument (R7) -- 19 of 24 filled
 [PASS] k_required within [2, members_at_adoption] where present -- 19 k values in range
-[PASS] no rows with status = 1 and missing d_rat (R1) -- 64 flag_r1 dyads still censored-at-cutoff
-[OUTSTANDING] instrument_name coverage -- 64 of 121 named
+[PASS] no rows with status = 1 and missing d_rat (R1) -- 59 flag_r1 dyads still censored-at-cutoff
+[OUTSTANDING] instrument_name coverage -- 71 of 121 named
 [PASS] R9-3B: eif_class vocabulary
-[PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 7 mismatch(es)
+[PASS] R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review) -- 8 mismatch(es)
 [PASS] R9-3B: no deposit_* class outside the ratification sample (candidate omissions -> review) -- 0 candidate omission(s)
 [OUTSTANDING] R9-3B: eif_class coverage over the master corpus -- 121 of 245 classified
 R9-3B: master eif_class saved to data/eif_class_master.rds (121 classified of 245) -- consumed by 01's scope table.
-Review list persisted to output/hp_review_list.csv (73 items).
+Review list persisted to output/hp_review_list.csv (114 items).
 
-Saved data/ratification_final.rds (.csv) -- 1210 rows x 120 cols.
+Saved data/ratification_final.rds (.csv) -- 1210 rows x 127 cols.
 Next: re-run 00b -> 01 -> 02 -> 03 -> 04 (00b picks up data/ratification_final.rds automatically once it exists).

@@ -227,3 +227,89 @@ exploratory) and the design-evolution paragraph.
 hortatory call); 33.8's recorded EIF at the censoring cutoff needs the
 same filler check instrument 49 got.
 **Source:** clause texts (HP pass); addendum 14 Part D.
+
+## 13. Protocol on Notification Procedures (54): transparency stalled by ratification politics
+
+**Instrument:** 54, adopted 1998-10-07; rat_type 1, uncapped. 7/9
+signatory deposits, NYIF ~27 years (VNM/MYS outstanding); KHM
+admission-day accession legally dormant since 1999 (pre-EIF accession
+waits for EIF).
+**Slot:** NYIF class discussion (with entries 14/16); the
+minority-veto mechanism in its purest form — a transparency instrument
+nobody opposes and two members simply never ratify.
+**Source:** addendum 15 Part F; portal anchor 54→57.
+*Dataset cross-check:* 54 matches — adopted 1998-10-07, rt1, recorded
+d_eif = the censoring cutoff (filler; NYIF per HP's instalment-6
+status). The raw file carries only **6** signatory deposits (THA 1998-11,
+MMR 1999-05, PHL 1999-10, SGP/BRN 2002, IDN 2003); the seventh (LAO, per
+the 7/9 count) and KHM's 1999-04-30 admission-day accession are MISSING
+from the raw file — entered through the anomalous-dyads verified-pair
+channel (KHM's date addendum-stated; LAO's pending HP).
+
+## 14. IP Cooperation Framework 1995 (60): most consent suspended in amber
+
+**Instrument:** 60, adopted 1995-12-15; rat_type 1, uncapped. 6/7
+member deposits, Malaysia 30-year holdout; LAO/MMR/KHM dormant
+accessions pending verification.
+**Slot:** NYIF class discussion; the holdout anatomy (one member,
+three decades) against instrument 23's general crawl.
+**Source:** addendum 15 Part F; portal anchor 60→62.
+*Dataset cross-check:* 60 matches — adopted 1995-12-15, 7 members at
+adoption (VNM joined 1995-07-28), 6/7 deposited (five within four months
+of signing, VNM 1997-01, BRN 1999-06 post-admission... BRN was a member;
+sequence: IDN/SGP/THA Dec 1995, PHL Mar 1996, VNM Jan 1997, BRN Jun
+1999), MYS outstanding; recorded d_eif = cutoff filler (NYIF).
+LAO/MMR/KHM accession rows are undated in the raw file — pending HP's
+verification per the entry.
+
+## 15. ATISA 2020 (61): the auto_deferral flagship
+
+**Instrument:** 61 (ATISA), adopted 2020-10-07, in force 2021-04-05 —
+within six months, with deposits continuing after EIF (7/10 by cutoff).
+Era-learning contrast: 2020 drafters decline the veto 1995–98 drafters
+granted routinely (54, 60, 49 all uncapped unanimity from that era, all
+NYIF decades later).
+**Slot:** theory (design evolution) and conclusion.
+**Pending / review:** 61 sits in the ratification sample as rat_type 1
+with the deposit_unanimous prefill, but auto_deferral is a scope-table
+EXCLUSION class — the eif_class/scope decision is HP's (review row).
+**Source:** addendum 15 Part F; portal anchor 61→20 (the break).
+*Dataset cross-check:* consistent — d_eif 2021-04-05 precedes most
+deposits (BRN/VNM/LAO/MMR all later), exactly the auto-EIF-with-
+deferred-commencement shape; no deposit-based activation fits the
+recorded dates.
+
+## 16. NYIF class anatomy: minority veto, never general crawl
+
+**Instruments:** the not_yet_in_force class = 49 (e-ASEAN), 52.12, 54,
+60 — 4/4 uncapped rat_type 1. All minority-veto type: a completed
+majority and a stalled few, never instrument 23's general crawl.
+**CC task (answered in output/descriptives_summary.txt):** instrument
+49's pattern confirmed — 6/10 deposited, five clustered 2001–02 plus
+THA 2008, then nothing for 15+ years; outstanding KHM/LAO/MYS/VNM.
+**Correction to the entry:** MYS appears in the stalled set **three**
+times (49, 54, 60), not twice.
+**Slot:** the deadline-as-pivotality-patch discussion (what uncapped
+unanimity costs) and the status-signature crosstab (addendum 14D),
+whose theory cell this class is.
+**Source:** addendum 15 Part F + dataset.
+
+## 17. Contractors Agreement 1986 (67): brisk six-member unanimity
+
+**Instrument:** 67 (Preferential Short Listing of ASEAN Contractors),
+adopted 1986-10-20; rat_type 1 over six members; all six deposited
+within 20 months (THA 1986-11 → PHL 1988-06) — the pool-size point for
+the era comparison: unanimity was cheap at n = 6.
+**The standing verified-columns example:** CIL reports EIF 19/06/1988;
+PHL's sixth ratification is recorded 22/06/1988 — three days AFTER the
+EIF it was supposed to trigger. One date is wrong (20/05 misread as
+22/06, or EIF should be 22/07). `d_eif_verified` is entered as
+CIL-REPORTED, not derived from deposits — verified columns record
+sources, not derivations; the Secretariat record is the tiebreaker
+(R10 to pull).
+**Also:** polcat seed conflict (legacy 20 → verified 15, coding memo
+rule 1 misapplied by the original pass); KHM's pre-admission accession
+13/04/1999 (admission 30/04/1999) — the Part-D `pre_accession` case;
+VNM 1997 and LAO/MMR Oct 1997 accessions in the curated package,
+missing from the raw file (anomalous-dyads channel).
+**Source:** addendum 15 Parts B/C/D/F; CIL.

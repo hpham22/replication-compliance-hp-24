@@ -130,6 +130,8 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "threshold_composite_note",
                 "accession_open",
                 "sunset_years", "deadline_modality", "parent_club_auth",
+                "portal_id", "portal_id_proposed", "polcat_verified",
+                "polcat_verify_flag",
                 "inst_status", "d_terminated", "inst_status_source",
                 "term_verify_flag", "inst_status_verified",
                 "d_terminated_verified",
@@ -180,6 +182,8 @@ n_in <- c(name = hti("instrument_name"),
           composite = hti("threshold_composite"),
           acc_open = hti("accession_open"),
           sunset = hti("sunset_years"),
+          portal = hti("portal_id"),
+          polcatver = hti("polcat_verify_flag"),
           modality = hti("deadline_modality"),
           club_auth = hti("parent_club_auth"),
           status = hti("inst_status"),
@@ -229,6 +233,9 @@ ti2 <- ti %>%
                                     tolower(trimws(accession_open)),
                                     NA_character_),
             hp_sunset     = suppressWarnings(as.integer(sunset_years)),
+            hp_portal     = suppressWarnings(as.integer(portal_id)),
+            hp_polcat_ver = suppressWarnings(as.integer(polcat_verified)),
+            hp_polcat_vflag = suppressWarnings(as.integer(polcat_verify_flag)),
             hp_modality   = if_else(filled(deadline_modality),
                                     tolower(trimws(deadline_modality)),
                                     NA_character_),
@@ -267,6 +274,13 @@ vcheck("addendum 4 (as amended by 14B): d_eif_verified requires eif_verify_flag 
        nrow(eif_pair_viol) == 0,
        if (nrow(eif_pair_viol)) paste("violations:",
          paste(eif_pair_viol$instrument_id, collapse = ", ")) else "",
+       hard = TRUE)
+polcat_pair_viol <- ti2 %>%
+  filter(!is.na(hp_polcat_ver), !hp_polcat_vflag %in% 1)
+vcheck("addendum 15B: polcat_verified requires polcat_verify_flag = 1 (flag-only = examined, no change)",
+       nrow(polcat_pair_viol) == 0,
+       if (nrow(polcat_pair_viol)) paste("violations:",
+         paste(polcat_pair_viol$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
 eif_flag_only <- ti2 %>% filter(hp_eif_vflag %in% 1, is.na(hp_d_eif_ver))
 if (nrow(eif_flag_only) > 0)
@@ -316,6 +330,17 @@ d <- d %>%
     threshold_composite_note = hp_comp_note,
     accession_open = hp_acc_open,   # addendum 13A
     sunset_years = hp_sunset,       # addendum 14A
+    portal_id = hp_portal,          # addendum 15A
+    # addendum 15B: legacy polcat is never overwritten by hand; working value
+    # = coalesce(verified, legacy); conflict DERIVED, never hand-entered
+    polcat_verify_flag = coalesce(hp_polcat_vflag, 0L),
+    polcat_verified = hp_polcat_ver,
+    polcat_orig = polcat,
+    polcat_final = coalesce(polcat_verified, polcat),
+    polcat = polcat_final,
+    polcat_conflict = as.integer(!is.na(polcat_verified) &
+                                   !is.na(polcat_orig) &
+                                   polcat_verified != polcat_orig),
     deadline_modality = hp_modality, # addendum 14D
     parent_club_auth = hp_club_auth, # addendum 14D
     # addendum 12: working values = coalesce(HP-verified override, base);
@@ -373,6 +398,7 @@ d <- d %>%
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
          -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
          -hp_acc_open, -hp_sunset, -hp_modality, -hp_club_auth,
+         -hp_portal, -hp_polcat_ver, -hp_polcat_vflag,
          -hp_status, -hp_d_term, -hp_status_src, -hp_term_vflag,
          -hp_status_ver, -hp_d_term_ver,
          -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
@@ -558,6 +584,29 @@ n_beyond <- sum(d$rat_verify_flag == 1 & !is.na(d$d_rat_verified) &
 if (n_beyond > 0)
   logit(sprintf("CENSORING DISCIPLINE: %d verified deposit date(s) postdate the cutoff -- recorded but censored in analysis. Refresh the cutoff in ONE uniform sweep for all instruments (never selectively) to admit them.",
                 n_beyond))
+
+# addendum 15B: polcat conflicts (legacy vs verified) -- count and list in
+# the repair/merge log, never hand-entered
+pc_conf <- d %>%
+  filter(polcat_conflict == 1) %>%
+  distinct(instrument_id, polcat_orig, polcat_verified)
+logit(sprintf("Addendum 15B: polcat verified-pair coverage %d checked; %d conflict(s)%s.",
+              n_distinct(d$instrument_id[d$polcat_verify_flag == 1]),
+              nrow(pc_conf),
+              if (nrow(pc_conf)) paste0(": ",
+                paste(sprintf("%s (%d -> %d)", pc_conf$instrument_id,
+                              pc_conf$polcat_orig, pc_conf$polcat_verified),
+                      collapse = ", ")) else ""))
+# addendum 15D: pre_accession re-derived after the verified-date merges (the
+# accession-package entries arrive through the anomalous-dyads channel)
+d <- d %>%
+  mutate(pre_accession = as.integer(!is.na(d_rat) & !is.na(d_joined) &
+                                      d_rat < d_joined))
+if (any(d$pre_accession == 1))
+  logit(sprintf("Addendum 15D: %d pre-admission deposit(s) flagged pre_accession post-merge: %s.",
+                sum(d$pre_accession),
+                paste(sprintf("%s/%s", d$instrument_id[d$pre_accession == 1],
+                              d$member[d$pre_accession == 1]), collapse = ", ")))
 
 # --- R9 addendum 11A: parent-conditioned eligibility ------------------------
 # d_parent_rat = the member's ratification date on the gating parent;
@@ -817,24 +866,36 @@ eifstate_viol <- d %>%
 vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(eifstate_viol)))
 # rat_type 2: exactly k_required deposits at/before d_eif - eif_lag_clause,
-# +/- 7 days recording tolerance -> k must fall between the strict and loose
-# boundary counts
+# within recording tolerance -> k must fall between the strict and loose
+# boundary counts. Addendum 15C amends addendum 3: the EARLY-side tolerance
+# widens from 7 to 14 days where eif_lag_clause >= 30 (CIL's execution-vs-
+# receipt caveat bites harder on thirty-day clauses); the tolerance is
+# ONE-DIRECTIONAL -- slippage makes deposits look early, never late, so the
+# late side stays at 7 -- and a pivotal (first-k) deposit recorded after
+# d_eif_final itself is never tolerated (separate check -> review).
 k_at_eif <- d %>%
   filter(rat_type == 2, accession == 0, !external_pivots %in% 1,
          !threshold_composite %in% 1) %>%
   group_by(instrument_id) %>%
   summarise(k = first(k_required), lag = first(eif_lag_clause),
             boundary = first(d_eif) - first(coalesce(eif_lag_clause, NA_integer_)),
-            n_strict = sum(!is.na(d_rat) & d_rat <= boundary - 7),
+            tol_early = if_else(first(coalesce(eif_lag_clause, 0L)) >= 30, 14, 7),
+            n_strict = sum(!is.na(d_rat) & d_rat <= boundary - tol_early),
             n_loose  = sum(!is.na(d_rat) & d_rat <= boundary + 7),
+            kth_dep  = sort(d_rat[!is.na(d_rat)])[first(k_required)],
+            d_eif1   = first(d_eif),
             .groups = "drop") %>%
   filter(!is.na(k), !is.na(lag)) %>%
   mutate(ok = k >= n_strict & k <= n_loose)
 k_eif_viol <- k_at_eif %>% filter(!ok)
-vcheck("R9-3A: exactly k_required deposits at/before d_eif - eif_lag_clause (+/- 7 days), rat_type 2",
+vcheck("R9-3A (tolerance per addendum 15C): exactly k_required deposits at/before d_eif - eif_lag_clause (early side -14d where lag >= 30, else -7d; late side +7d), rat_type 2",
        TRUE,
        sprintf("%d comparable; %d violation(s) -> review list",
                nrow(k_at_eif), nrow(k_eif_viol)))
+k_late_dep <- k_at_eif %>%
+  filter(!is.na(kth_dep), !is.na(d_eif1), kth_dep > d_eif1)
+vcheck("addendum 15C: no pivotal (first-k) deposit postdates d_eif_final (never tolerated -> review)",
+       TRUE, sprintf("%d violation(s)", nrow(k_late_dep)))
 # R9 addendum 5: rat_type 4 conditionals. Exempt from the collective-lag
 # validation above (no activating deposit exists); instead every deposit is
 # self-activating: d_eif_state == d_rat.
@@ -1458,6 +1519,28 @@ review <- bind_rows(
     tibble(item = "addendum 14A: expired without a derivable window close",
            instrument_id = expired_undated$instrument_id, member = NA_character_,
            detail = "needs sunset_years + EIF (or a direct d_terminated) to close the window; censoring inert meanwhile"),
+  {
+    sweep <- d %>% filter(polcat_orig == 20) %>%
+      distinct(instrument_id, polcat_verify_flag, polcat_verified)
+    if (nrow(sweep) > 0)
+      tibble(item = "addendum 15B: legacy polcat 20 sweep (organ-founding rule, docs/coding_memo.md)",
+             instrument_id = sweep$instrument_id, member = NA_character_,
+             detail = if_else(sweep$polcat_verify_flag == 1,
+                              sprintf("RESOLVED: verified %d", sweep$polcat_verified),
+                              "check against the organ-founding rule -- organ-founding stays 20; sector instruments misread as organ-related (cf. Contractors seed) get the sector code via the pair"))
+  },
+  tibble(item = "addendum 15A: portal coverage gap, one-look check",
+         instrument_id = c("57", "58", "59"), member = NA_character_,
+         detail = "master row, ABSENT from the ratification corpus; between portal 59 (corpus 56) and portal 62 (corpus 60) only two portal numbers exist for these three master integer IDs -- one lacks a portal entry or the numbering diverges; mark the unmatched one CIL-or-manual before the R10 scrape"),
+  tibble(item = "addendum 15C live case: Contractors Agreement EIF/PHL contradiction",
+         instrument_id = "67", member = "PHL",
+         detail = "CIL-reported EIF 1988-06-19 (entered in d_eif_verified as-reported) vs PHL sixth ratification 1988-06-22 -- one date is wrong (20/05 misread as 22/06, or EIF should be 22/07); Secretariat record is the tiebreaker, R10 to pull"),
+  tibble(item = "addendum 15B: second direct polcat edit retrofitted (not named in the addendum)",
+         instrument_id = "16", member = NA_character_,
+         detail = "baseline diff found live 15 vs legacy 10 (same pre-column direct-edit pattern as ATIC); restored to legacy and re-entered as polcat_verified = 15, flag 1 -- please confirm"),
+  tibble(item = "addendum 15F entry 15: ATISA eif_class / scope decision",
+         instrument_id = "61", member = NA_character_,
+         detail = "in sample as rat_type 1 with the deposit_unanimous prefill, but entry 15 calls it the auto_deferral flagship (EIF 2021-04-05 precedes most deposits) -- recode eif_class and decide scope membership"),
   tibble(item = "addendum 14 seeds: pending verification",
          instrument_id = c("47", "52.10", NA_character_),
          member = NA_character_,

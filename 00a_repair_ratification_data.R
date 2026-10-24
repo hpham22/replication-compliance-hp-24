@@ -360,10 +360,24 @@ membership <- tibble(
 )
 d <- d %>%
   left_join(membership, by = "member") %>%
-  mutate(accession = as.integer(d_joined > d_adopt))
+  mutate(accession = as.integer(d_joined > d_adopt),
+         # addendum 15D: deposits predating the depositor's ASEAN admission
+         # (SEANWFZ signatures; curated accession packages) -- derived, never
+         # hand-entered; non-pivotal R6 rows retained descriptively, and no
+         # deposit-before-membership error is ever thrown where the flag is set
+         pre_accession = as.integer(!is.na(d_rat) & !is.na(d_joined) &
+                                      d_rat < d_joined))
 n_acc <- sum(d$accession, na.rm = TRUE)
 logit("")
 logit(sprintf("R6: pivotal set = members at adoption date. %d dyads flagged accession = 1 (member joined ASEAN after instrument adoption); excluded from main models, retained for descriptive footnote.", n_acc))
+if (any(d$pre_accession == 1))
+  logit(sprintf("R9 addendum 15D: %d pre-admission deposit(s) flagged pre_accession (deposit before ASEAN admission; retained descriptively): %s.",
+                sum(d$pre_accession),
+                paste(sprintf("%s/%s (%s < %s)",
+                              d$instrument_id[d$pre_accession == 1],
+                              d$member[d$pre_accession == 1],
+                              d$d_rat[d$pre_accession == 1],
+                              d$d_joined[d$pre_accession == 1]), collapse = ", ")))
 acc_tab <- d %>% filter(accession == 1) %>% count(member)
 logit(paste("    accession dyads by member:",
             paste(sprintf("%s=%d", acc_tab$member, acc_tab$n), collapse = ", ")))
@@ -661,6 +675,16 @@ inst_sheet <- d %>%
                                        # explicit club-sequencing
                                        # authorization; OPTIONAL -- blank =
                                        # unexamined, NOT unauthorized
+    portal_id         = NA_integer_,   # addendum 15A: number on the official
+                                       # agreements portal; opportunistic fill,
+                                       # blank = not yet matched
+    portal_id_proposed = NA_integer_,  # addendum 15A: DERIVED extrapolation
+                                       # within anchor-bounded runs; promoted
+                                       # to portal_id only on HP confirmation
+    polcat_verified   = NA_integer_,   # addendum 15B: verified pair -- legacy
+                                       # polcat is never overwritten by hand
+    polcat_verify_flag = NA_integer_,  # addendum 15B: 1 = checked (same value
+                                       # = confirmed correct)
     inst_status       = NA_character_, # addendum 12: in_force / terminated /
                                        # not_yet_in_force; harvested wholesale
                                        # from the agreements portal at R10
@@ -831,6 +855,51 @@ inst_sheet <- inst_sheet %>%
       instrument_id == "52.10" ~ "addendum 14C seed (Tourism Professionals MRA candidate, adopted 2012-11-09 = the Bangkok signing date; this is the R0d-relabeled ID -- CONFIRM mapping): rat_type 4 (per-state deferral), consent_act = notification (body-establishment milestone, act-character tag in eif_note), deadline presumptive 180d from sign (LEGITIMATE with rat_type 4 per the amended addendum-1 rule), collective d_eif recorded under the rat_type 4 convention with ambiguity noted; eif_trigger left blank pending Art 9.2 verification -- the one open thread.",
       TRUE ~ notes))
 logit("R9 addendum 14: lifecycle seeds staged -- 49 not_yet_in_force (e-ASEAN candidate), 52.10 rat_type 4 presumptive coding (MRA-TP candidate; entered under the amended Part C rule), 47 TAGP sunset-clause notes flag (sunset_years awaits HP's Art VIII.4 reading); empty-cell patches only.")
+# R9 addendum 15: crosswalk anchors (Part A, HP-confirmed), the polcat
+# verified pair seeds (Part B: the ATIC retrofit on 65, the second
+# direct-edit retrofit on 16, and the Contractors seed conflict on 67),
+# and the CIL-reported d_eif for 67 (Part C live case). The direct polcat
+# edits on 65/16 were surgically restored to their legacy values
+# (snapshot pre_retrofit_polcat_20261024.xlsx) and re-entered here through
+# the pair, per the retrofit instruction.
+PORTAL_ANCHORS <- c(`54` = 57L, `55` = 58L, `56` = 59L,
+                    `60` = 62L, `61` = 20L, `65` = 66L)
+inst_sheet <- inst_sheet %>%
+  mutate(
+    portal_id = if_else(instrument_id %in% names(PORTAL_ANCHORS),
+                        unname(PORTAL_ANCHORS[instrument_id]), portal_id),
+    polcat_verified = case_when(instrument_id == "65" ~ 20L,
+                                instrument_id == "16" ~ 15L,
+                                instrument_id == "67" ~ 15L,
+                                TRUE ~ polcat_verified),
+    polcat_verify_flag = case_when(instrument_id %in% c("65", "16", "67") ~ 1L,
+                                   TRUE ~ polcat_verify_flag),
+    eif_verify_flag = case_when(instrument_id == "67" ~ 1L,
+                                TRUE ~ eif_verify_flag),
+    d_eif_verified = case_when(
+      instrument_id == "67" ~ "1988-06-19",   # CIL-REPORTED, not derived
+      TRUE ~ d_eif_verified))
+# portal_id_proposed: extrapolation ONLY within runs bounded by two
+# confirmed anchors with a constant offset; never across a break. With the
+# current anchor set the only bounded run is corpus 54-56 (offset +3,
+# verified on all three members) -- every integer corpus ID inside it is
+# itself an anchor, so no proposals are generated this run; the column and
+# rule stand ready for R10 anchor pairs.
+run_members <- inst_sheet$instrument_id[
+  !is.na(suppressWarnings(as.numeric(inst_sheet$instrument_id))) &
+    suppressWarnings(as.numeric(inst_sheet$instrument_id)) %% 1 == 0 &
+    suppressWarnings(as.numeric(inst_sheet$instrument_id)) >= 54 &
+    suppressWarnings(as.numeric(inst_sheet$instrument_id)) <= 56]
+prop_ids <- setdiff(run_members, names(PORTAL_ANCHORS))
+if (length(prop_ids) > 0)
+  inst_sheet <- inst_sheet %>%
+    mutate(portal_id_proposed = if_else(
+      instrument_id %in% prop_ids,
+      as.integer(suppressWarnings(as.numeric(instrument_id)) + 3L),
+      portal_id_proposed))
+logit(sprintf("R9 addendum 15A: %d portal anchors prefilled (54->57, 55->58, 56->59 | 60->62 | 61->20 break | 65->66 new run); %d extrapolated proposal(s) in portal_id_proposed (the single bounded run 54-56 has no non-anchor integer members).",
+              length(PORTAL_ANCHORS), length(prop_ids)))
+logit("R9 addendum 15B: polcat pair seeds staged -- 65 (ATIC retrofit, verified 20), 16 (second direct-edit retrofit found by baseline diff, verified 15 -- HP confirms), 67 (Contractors seed conflict, verified 15); legacy cells restored; d_eif_verified for 67 entered as CIL-reported 1988-06-19 (Part C live case).")
 logit("R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).")
 
 # immediate 12.1 phantom-entry check (addendum 7: 'run this check on 14.1
@@ -864,6 +933,46 @@ dyad_sheet <- d %>%
             source = NA_character_,
             notes = NA_character_) %>%
   arrange(issue, as.numeric(instrument_id), member)
+# addendum 15D/F: accession-package deposits. Five of the six dyads are
+# ALREADY on the sheet as R1 rows (the raw file recorded the accessions
+# with status 1 and no date -- itself corroborating the curated-package
+# reading), so their pair/source/notes fields are set ON the existing rows
+# (empty-cell patches fill the live copy); only genuinely new keys are
+# appended. Addendum-stated dates prefilled (KHM/67, KHM/54); the rest
+# pending HP.
+a15_fix <- tibble(
+  instrument_id = c("67", "67", "67", "67", "54", "54"),
+  member        = c("KHM", "VNM", "LAO", "MMR", "KHM", "LAO"),
+  rat_verify_flag = c(1L, NA, NA, NA, 1L, NA),
+  d_rat_verified  = c("1999-04-13", NA, NA, NA, "1999-04-30", NA),
+  source = c("addendum 15D (HP-stated)", NA, NA, NA,
+             "addendum 15F entry 13 (HP-stated)", NA),
+  notes = c("pre-admission accession (KHM admitted 1999-04-30) -> pre_accession flag; curated package (addendum 15D)",
+            "acceded 1997 per addendum 15D -- exact date wanted",
+            "acceded Oct 1997 per addendum 15D -- exact date wanted",
+            "acceded Oct 1997 per addendum 15D -- exact date wanted",
+            "admission-day accession; legally dormant since 1999 (pre-EIF accession waits for EIF; instrument NYIF) (addendum 15F)",
+            "entry 13 counts 7/9 signatory deposits -- LAO is the implied seventh; date wanted (addendum 15F)"))
+ds_key <- paste(dyad_sheet$instrument_id, dyad_sheet$member)
+a15_key <- paste(a15_fix$instrument_id, a15_fix$member)
+hit <- match(a15_key, ds_key)
+for (cc in c("rat_verify_flag", "d_rat_verified", "source", "notes")) {
+  at <- hit[!is.na(hit)]
+  dyad_sheet[[cc]][at] <- coalesce(dyad_sheet[[cc]][at],
+                                   a15_fix[[cc]][!is.na(hit)])
+}
+a15_new <- a15_fix[is.na(hit), , drop = FALSE] %>%
+  mutate(issue = "A15: accession-package deposit missing from the raw file (addendum 15D/F)") %>%
+  left_join(d %>% distinct(instrument_id, rat_type, d_adopt),
+            by = "instrument_id") %>%
+  left_join(d %>% select(instrument_id, member, d_rat_current = d_rat),
+            by = c("instrument_id", "member")) %>%
+  select(instrument_id, member, rat_type, issue, d_adopt, d_rat_current,
+         rat_verify_flag, d_rat_verified, source, notes)
+dyad_sheet <- bind_rows(dyad_sheet, a15_new)
+logit(sprintf("R9 addendum 15D/F: accession-package channel -- %d existing R1 rows annotated in place (2 with addendum-stated verified dates: 67/KHM 1999-04-13, 54/KHM 1999-04-30), %d new row(s) appended (%s).",
+              sum(!is.na(hit)), nrow(a15_new),
+              paste(paste(a15_new$instrument_id, a15_new$member), collapse = ", ")))
 readme_sheet <- tibble(field = c(
   "CONVENTIONS: blank vs zero (R9 addendum 4)",
   "CONVENTIONS: censoring discipline (R9 addendum 4)",
@@ -877,6 +986,7 @@ readme_sheet <- tibble(field = c(
   "inst_status / d_terminated / inst_status_source (+ term verified pair)",
   "accession_open",
   "sunset_years / deadline_modality / parent_club_auth (addendum 14)",
+  "portal_id / portal_id_proposed / polcat_verified / polcat_verify_flag (addendum 15)",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -905,6 +1015,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 12. inst_status (dropdown): in_force / terminated / not_yet_in_force -- harvested wholesale from the agreements portal's status field during the R10 scrape (inst_status_source = portal_scrape); until then, fill only where known. Supersession counts as termination for risk purposes: where a successor closes the ratification window without formal termination language, code terminated with the successor's relevant date and an eif_note (eif_class_master sheet) naming the successor. d_terminated (YYYY-MM-DD) = termination or supersession-effective date, non-missing iff inst_status = terminated (greyed otherwise); where the portal shows status without a date the instrument is review-listed for your date hunt -- never guessed. Overrides of scraped values go through the verified pair (term_verify_flag = 1 + inst_status_verified / d_terminated_verified; code uses coalesce(verified, base)) -- only where the portal is wrong or stale. Panel effect: risk intervals close at min(d_rat, d_terminated, cutoff); unratified dyads on terminated instruments are administratively censored at d_terminated ('window closed', tallied separately from cutoff-censored); ratified dyads are untouched.",
     "R9 addendum 13A. accession_open (dropdown), coded from the ACCESSION/PARTICIPATION ARTICLE (never inferred from observed joining): open = the article admits non-signatory member states, before or after EIF; closed = named parties only, no accession route; staged = accession opens at a clause-specified point -- record the trigger in eif_note (eif_class_master sheet). MANDATORY for rat_type 3 and 4 instruments; optional elsewhere (blank = not applicable). Risk-set effect (addendum 13B/C): open -> all member states at risk from adoption (staged: from the trigger), any consent act -- ratification, acceptance, approval, or accession -- is the event whenever it occurs, non-joiners censored at min(d_terminated, cutoff), and joiner deposits are EXCLUDED from the pivotal set but INCLUDED as events (the R6 inversion; R6 stays as-is for rat_type 1/2); closed -> non-named members are structurally ineligible (no dyads, tallied, never censored) -- a closed coding alongside recorded joiner deposits is flagged as a contradiction. NOTE: addendum 13B SUPERSEDES the 32.1 notes-cell sentence 'dyads for participants only' (addendum-12 vintage; the cell is yours to edit).",
     "R9 addendum 14. sunset_years (integer): stipulated validity period in YEARS where the text carries one (e.g. TAGP MoU Art VIII.4); blank = indefinite. inst_status gains the value 'expired': where sunset_years is filled, no extension is documented (extension date + source go in eif_note and override), and no early termination applies (addendum 12 overrides), code derives d_terminated = d_eif_final + sunset_years and inst_status = expired; expired closes the ratification window exactly like terminated. Every sunset_years instrument gets an extension-verification review row (AMEM/sectoral-body records). not_yet_in_force precedence (Part B): a not_yet_in_force status forces d_eif_final = NA regardless of the legacy d_eif (coalesce cannot encode verified-absent; a legacy d_eif on such an instrument is review-listed as a contradiction); record the BASIS for any status entry -- yours or the portal's -- in inst_status_source (free text/URL). Presumptive x rat_type 4 (Part C): deadline_type = presumptive is LEGITIMATE structure under individual activation and is no longer review-flagged there (the flag stays for rat_type 1-3). deadline_modality (dropdown): the deadline clause's modal verb {shall, should}, fill only where actually read. parent_club_auth (0/1, OPTIONAL): 1 where the family parent contains explicit club-sequencing authorization (e-ASEAN 2000 Art 3(g); Tourism Agreement 2002 Art 9(1); Charter Art 21(2) generalizes); blank = UNEXAMINED, not unauthorized -- fill only after actually reading the parent's article.",
+    "R9 addendum 15. portal_id (integer): the instrument's number on the official agreements portal -- opportunistic fill during your verification pass; blank = not yet matched. portal_id_proposed is DERIVED: code extrapolates only inside runs bounded by two confirmed anchors with a constant offset (never across a break); promote a proposal by copying it into portal_id. Known anchors prefilled: 54->57, 55->58, 56->59 (+3); 60->62 (+2); 61->20 (break); 65->66 (new run). polcat verified pair (Part B): legacy polcat is NEVER overwritten by hand -- when you check a classification, set polcat_verify_flag = 1 and enter the verified code in polcat_verified (same value = confirmed correct); polcat_final = coalesce(verified, legacy) in code, conflicts derived and logged (the template's polcat_conflict column is the OLDER primary-vs-master comparison, a different thing). The two pre-column direct edits (65 ATIC -> 20; 16 -> 15) were restored to legacy and re-entered through the pair -- confirm 16. Coding-memo rules for the polcat sweep are in docs/coding_memo.md (organ-founding -> 20/2016; person-credential MRAs -> 15; thing-certificates -> sector; soft titles in sample on mechanics).",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -1058,10 +1169,10 @@ if (!file.exists(TEMPLATE_PATH)) {
   names(new_rows) <- names(spec)
   n_new_rows <- sum(vapply(new_rows, nrow, integer(1)))
   pending_patches <- 0L
-  for (sn in c("instruments", "eif_class_master")) {
+  for (sn in c("instruments", "eif_class_master", "anomalous_dyads")) {
     lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
     for (cc in setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
-                       "instrument_id")) {
+                       c("instrument_id", "member"))) {
       sv <- norm_cells(spec[[sn]][[cc]][match(lk, sk)])
       lv <- norm_cells(live[[sn]][[cc]])
       pending_patches <- pending_patches + sum(!is.na(sv) & is.na(lv))
@@ -1169,10 +1280,10 @@ if (!file.exists(TEMPLATE_PATH)) {
     # where the live cell is EMPTY -- HP fills always win; every patch is
     # itself checked by the cell diff below (empty -> value is permitted)
     n_patched <- 0L
-    for (sn in c("instruments", "eif_class_master")) {
+    for (sn in c("instruments", "eif_class_master", "anomalous_dyads")) {
       lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
       common <- setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
-                        c("instrument_id"))
+                        c("instrument_id", "member"))
       for (cc in common) {
         sv <- spec[[sn]][[cc]][match(lk, sk)]
         lv <- norm_cells(live[[sn]][[cc]])
@@ -1224,9 +1335,10 @@ if (!file.exists(TEMPLATE_PATH)) {
 check("R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)",
       file.exists(TEMPLATE_PATH) &&
         nrow(dyad_sheet) == sum(d$flag_r1 == 1 | d$flag_r5 == 1 |
-                                  (d$flag_cutoff_filler == 1 & d$status == 1)) &&
+                                  (d$flag_cutoff_filler == 1 & d$status == 1)) +
+          nrow(a15_new) &&
         nrow(dyad_sheet) == length(r1_rows) + nrow(r5) + nrow(rat_at_cutoff) +
-          sum(d$flag_a13e == 1 & d$flag_r1 == 1))
+          sum(d$flag_a13e == 1 & d$flag_r1 == 1) + nrow(a15_new))
 
 # --- Post-repair state ------------------------------------------------------
 logit("")
@@ -1309,6 +1421,7 @@ cb <- tribble(
   "flag_r5", "dyad", "derived (R5)", "1 = ratification date precedes adoption; excluded from duration models pending HP source check.",
   "d_joined", "member", "derived (R6)", "Date the member joined ASEAN (membership table).",
   "accession", "dyad", "derived (R6)", "1 = member joined ASEAN after instrument adoption (accession, not ratification); excluded from main models -- EXCEPT on rat_type 3/4 instruments with accession_open = open, where joiner deposits are events (R6 inversion, R9 addendum 13C).",
+  "pre_accession", "dyad", "derived (R9 addendum 15D)", "1 = deposit predates the depositor's ASEAN admission date (SEANWFZ signatures; curated accession packages, e.g. KHM/Contractors 1999-04-13 vs admission 1999-04-30). Non-pivotal R6 rows, retained descriptively; never a validation error.",
   "flag_a13e", "dyad", "derived (R9 addendum 13E)", "1 = dyad entered from addendum 13 Part E (instrument 32.2, Second Pilot -- absent from the raw ratification file). Plan-baseline gates exclude these rows.",
   "act_type", "dyad", "R10 harvest (R9 addendum 13D)", "Deposit-record label of the consent act actually used: ratification / approval / acceptance / accession / notification. Harvested from portal/CIL at R10 (no HP template entry); the two pilots' dyads are staged from addendum 13 Part E. Instrument-level consent_act (clause-permitted) is unchanged.",
   "k_required", "instrument", "HP input (R7)", "Subset-rule threshold for rat_type 2; awaiting clause reading. Values in {2,3,5,6,7}.",

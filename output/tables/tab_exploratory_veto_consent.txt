@@ -9,22 +9,21 @@ Staged act_type codings (addendum 13 Part E; dyad level):
           32.1   acceptance     1 1
           32.1    accession     1 2
           32.1 ratification     1 3
-          32.2   acceptance     0 1
-          32.2   acceptance     1 1
+          32.2   acceptance     1 2
           32.2    accession     1 1
-          32.2 ratification     0 2
+          32.2 ratification     1 2
 
-                                      coef exp(coef)   se(coef)   robust se
-polity2                       -0.010275069 0.9897775 0.01090546 0.008968189
-consent_fmixed                 0.716997244 2.0482735 0.14863840 0.190725613
-consent_fnotification          0.365681490 1.4414960 0.20271549 0.175988095
-zkofecgi_adopt                 0.197594799 1.2184686 0.06598472 0.069489533
-polity2:consent_fmixed        -0.006416121 0.9936044 0.02234180 0.013013173
-polity2:consent_fnotification  0.039279079 1.0400607 0.03118165 0.033065226
+                                     coef exp(coef)   se(coef)  robust se
+polity2                       -0.00507332 0.9949395 0.01015911 0.00968438
+consent_fmixed                 0.65141856 1.9182601 0.14528340 0.16334319
+consent_fnotification          0.31706370 1.3730900 0.20034433 0.14594277
+zkofecgi_adopt                 0.15935611 1.1727555 0.06260182 0.06910245
+polity2:consent_fmixed        -0.01132730 0.9887366 0.02190715 0.01307204
+polity2:consent_fnotification  0.03229109 1.0328181 0.03081446 0.03256148
                                        z     Pr(>|z|)
-polity2                       -1.1457239 0.2519094047
-consent_fmixed                 3.7593128 0.0001703807
-consent_fnotification          2.0778763 0.0377207550
-zkofecgi_adopt                 2.8435189 0.0044618368
-polity2:consent_fmixed        -0.4930482 0.6219785476
-polity2:consent_fnotification  1.1879271 0.2348621194
+polity2                       -0.5238663 6.003716e-01
+consent_fmixed                 3.9880363 6.662246e-05
+consent_fnotification          2.1725207 2.981641e-02
+zkofecgi_adopt                 2.3060849 2.110589e-02
+polity2:consent_fmixed        -0.8665292 3.862000e-01
+polity2:consent_fnotification  0.9916962 3.213458e-01

@@ -24,19 +24,34 @@ ASEAN-minus-X authorization (addendum 14D): 16 low-k instrument(s) (k_share bott
 
 Status signature crosstab (addendum 14D): inst_status x rat_type x deadline presence
            status rat_type uncapped capped dl_uncoded
+          expired        1        1      0          0
          in_force        1        1      0          0
          in_force        4        0      1          0
- not_yet_in_force        1        2      0          0
+ not_yet_in_force        1        4      0          0
        terminated        3        2      0          0
-          uncoded        1       18      6         56
+          uncoded        1       21      7         49
           uncoded        2        2      0         27
           uncoded        3        0      0          2
           uncoded        4        1      0          3
 Theory-relevant cell: not_yet_in_force concentrates EXCLUSIVELY in uncapped/uncoded rat_type 1 -- consistent with the theory cell.
+
+NYIF class anatomy (addendum 15F entry 16 -- CC task):
+ instrument_id      adopt rt   dl deposited pool  first_dep   last_dep
+            49 2000-11-24  1 none         6   10 2001-07-04 2008-06-13
+         52.12 2017-10-13  1 none         7   10 2019-01-03 2021-07-23
+            54 1998-10-07  1 none         7   10 1998-11-18 2003-08-15
+            60 1995-12-15  1 none         6   10 1995-12-28 1999-06-14
+         stalled
+ KHM,LAO,MYS,VNM
+     BRN,IDN,THA
+     LAO,MYS,VNM
+ KHM,LAO,MYS,MMR
+Entry-16 claim checked: 4/4 uncapped-or-uncoded rat_type 1; instrument 49 = completed majority + stalled few CONFIRMED (deposits cluster 2001-02 + THA 2008, then nothing; KHM/LAO/MYS/VNM outstanding) -- minority-veto shape, never a general crawl.
+CORRECTION to entry 16: MYS sits in the stalled set 3 time(s) (49, 54, 60) -- thrice, not twice.
 
 Structurally ineligible dyads (addenda 11A/12): 2 -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2); participants-only clubs where the member never joined (= 3, addendum 12). Excluded from the risk set; NOT censored laggards:
  instrument_id ineligible n
           30.2          2 1
           30.3          2 1
 
-Censoring classes (addendum 12): 189 cutoff-censored ('still pending') / 12 window-closed (terminated instrument; administratively censored at d_terminated -- 'window closed', not still pending).
+Censoring classes (addendum 12): 187 cutoff-censored ('still pending') / 9 window-closed (terminated instrument; administratively censored at d_terminated -- 'window closed', not still pending).

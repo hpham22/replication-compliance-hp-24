@@ -64,6 +64,14 @@ EIF + validity — TAGP candidate 47 seeds it, Art VIII.4 reading pending;
 candidate 49 seeded, Flight Crew Licensing MRA ID wanted; presumptive ×
 rat_type 4 legitimized — Tourism MRA candidate 52.10 seeded, Art 9.2
 pending; optional `deadline_modality` and `parent_club_auth` tags),
+the crosswalk-and-verification layer (addendum 15,
+`docs/R9_addendum15_crosswalk.md`: `portal_id` with anchor-bounded
+extrapolation into `portal_id_proposed` for R10; the `polcat` verified
+pair with the 65/16 retrofits and the legacy-20 sweep against
+`docs/coding_memo.md`; the one-directional 14-day boundary tolerance on
+thirty-day clauses; `pre_accession` and the accession-package deposits
+entered through the anomalous-dyads channel — 67's EIF/PHL contradiction
+is the standing verified-columns example, Secretariat tiebreaker at R10),
 and the refreshed censoring cutoff. **Template
 continuity (addendum 10B,** `docs/R9_addendum10_late_lag_template_continuity.md`**):**
 the repo's template copy is authoritative and is only ever modified in

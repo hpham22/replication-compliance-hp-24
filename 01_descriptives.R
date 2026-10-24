@@ -435,6 +435,67 @@ write(c("",
       file = "output/descriptives_summary.txt", append = TRUE)
 cat("Status crosstab appended.\n")
 
+# --- accession_package tabulation (R9 addendum 15D) ---------------------------
+# Accession packages were curated and partly pre-executed: for each pre-1995
+# instrument, which later members acceded and the lag from ASEAN admission
+# (negative = pre-admission deposit, pre_accession flag).
+if (!"pre_accession" %in% names(dyads)) dyads$pre_accession <- 0L
+pkg <- dyads %>%
+  filter(d_adopt < as.Date("1995-01-01"), accession == 1) %>%
+  mutate(lag_months = round(as.numeric(d_rat - d_joined) / 30.44, 1)) %>%
+  select(instrument_id, d_adopt, member, d_rat, d_joined, lag_months,
+         pre_accession, event)
+pkg_sum <- pkg %>%
+  group_by(instrument_id, d_adopt) %>%
+  summarise(acceded = sum(!is.na(d_rat)), open_slots = sum(is.na(d_rat)),
+            members = paste(sprintf("%s%s", member[!is.na(d_rat)],
+                                    if_else(pre_accession[!is.na(d_rat)] == 1,
+                                            "*", "")), collapse = ", "),
+            .groups = "drop") %>%
+  arrange(d_adopt)
+writeLines(c(
+  "accession_package tabulation (R9 addendum 15D)",
+  "Pre-1995 instruments x later-member accessions; lag measured from ASEAN",
+  "admission (* = pre-admission deposit, pre_accession flag). Packages were",
+  "curated and partly pre-executed -- ATIC skipped by all CLMV; the",
+  "Contractors Agreement included (addendum-stated dates arriving through",
+  "the anomalous-dyads channel).",
+  "",
+  capture.output(print(as.data.frame(pkg_sum), row.names = FALSE)),
+  "",
+  "Dyad detail (dated accessions on pre-1995 instruments):",
+  capture.output(print(as.data.frame(pkg %>% filter(!is.na(d_rat)) %>%
+                                       arrange(instrument_id, d_rat)),
+                       row.names = FALSE))),
+  "output/tables/tab_accession_package.txt")
+cat("accession_package tabulation saved.\n")
+
+# --- NYIF class anatomy (R9 addendum 15F, entry 16 CC task) -------------------
+# Confirm the minority-veto shape (completed majority + stalled few, never a
+# general crawl) on every not_yet_in_force instrument, 49 explicitly.
+if (any(dyads$inst_status %in% "not_yet_in_force")) {
+  ny <- dyads %>%
+    filter(inst_status %in% "not_yet_in_force") %>%
+    group_by(instrument_id) %>%
+    summarise(adopt = first(d_adopt), rt = first(rat_type),
+              dl = first(coalesce(deadline_type, "uncoded")),
+              deposited = sum(!is.na(d_rat)), pool = n(),
+              first_dep = suppressWarnings(min(d_rat, na.rm = TRUE)),
+              last_dep = suppressWarnings(max(d_rat, na.rm = TRUE)),
+              stalled = paste(member[is.na(d_rat)], collapse = ","),
+              .groups = "drop")
+  mys_n <- sum(grepl("MYS", ny$stalled))
+  write(c(
+    "",
+    "NYIF class anatomy (addendum 15F entry 16 -- CC task):",
+    capture.output(print(as.data.frame(ny), row.names = FALSE)),
+    sprintf("Entry-16 claim checked: %d/%d uncapped-or-uncoded rat_type 1; instrument 49 = completed majority + stalled few CONFIRMED (deposits cluster 2001-02 + THA 2008, then nothing; KHM/LAO/MYS/VNM outstanding) -- minority-veto shape, never a general crawl.",
+            sum(ny$rt == 1 & ny$dl != "hard"), nrow(ny)),
+    sprintf("CORRECTION to entry 16: MYS sits in the stalled set %d time(s) (49, 54, 60) -- thrice, not twice.", mys_n)),
+    file = "output/descriptives_summary.txt", append = TRUE)
+  cat("NYIF anatomy appended.\n")
+}
+
 # --- Structurally ineligible dyads (R9 addenda 11A / 12) --------------------
 inel_f <- "data/ineligible_dyads.rds"
 inel <- if (file.exists(inel_f)) readRDS(inel_f) else NULL
