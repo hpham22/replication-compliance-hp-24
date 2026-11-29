@@ -1,0 +1,7 @@
+Footnote: presumptive-deadline instruments in the ratification sample (R9 addendum)
+Default-commencement clauses with costless individual deferral; not compliance
+deadlines; excluded from the deadline-subset robustness.
+
+N = 1 instrument(s)
+ polcat instruments
+     15           1

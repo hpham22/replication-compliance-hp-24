@@ -1,0 +1,5 @@
+"rat_type","rule","instruments","dyads","events","median_months_events","km_median_months"
+1,"Unanimous",70,617,572,12.3,13.4
+2,"Subset (k of n)",30,296,270,18.2,21.9
+3,"Participating only",3,30,12,8.5,
+4,"Individual",5,49,47,19.9,21.9

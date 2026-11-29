@@ -1,0 +1,22 @@
+"instrument_id","title","parent_family","track","d_adopt","rat_type_effective","eif_class","deadline_type","deadline_anchor","deadline_days","d_deadline","d_eif","in_force_at_cutoff","inst_status","overshoot_months","legacy_eif_was_deadline"
+"23","ASEAN Agreement on the Movement of Natural Persons",23,"",2012-11-19,1,"deposit_unanimous","hard","sign",180,2013-05-18,2016-06-14,1,,"+36.9",TRUE
+"24","ASEAN Agreement on Customs",24,"",2012-03-30,1,"deposit_unanimous","hard","sign",180,2012-09-26,2014-11-07,1,,"+25.4",TRUE
+"32","ASEAN Trade in Goods Agreement",32,"",2009-02-26,1,"deposit_unanimous","hard","sign",180,2009-08-25,2010-05-17,1,,"+8.7",TRUE
+"32.4","First Protocol to Amend the ASEAN Trade in Goods Agreement",32,"",2019-01-22,1,"deposit_unanimous","hard","sign",180,2019-07-21,2020-09-20,1,,"+14.0",TRUE
+"33","ASEAN Comprehensive Investment Agreement",33,"",2009-02-26,1,"deposit_unanimous","hard","sign",180,2009-08-25,2012-02-24,1,,"+30.0",TRUE
+"38.3","Protocol on the Legal Framework to Implement the ASEAN Single Window",38,"",2015-09-04,1,"deposit_unanimous","hard","adopt",180,2016-03-02,2017-08-01,1,,"+17.0",TRUE
+"52.10","ASEAN Mutual Recognition Arrangement on Tourism Professionals",52,"",2012-11-09,4,"deposit_individual","presumptive","sign",180,2013-05-08,2016-04-19,1,"in_force","+35.4",TRUE
+"61.2","Protocol to Implement the Initial Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",1997-12-15,1,"deposit_unanimous","hard","sign",106,1998-03-31,1998-09-19,1,"in_force","+5.7",TRUE
+"61.3","Protocol to Implement the Second Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",1998-12-16,1,"deposit_unanimous","hard","sign",105,1999-03-31,1999-11-08,1,"in_force","+7.3",TRUE
+"61.4","Protocol to Implement the Third Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",2001-12-31,1,"deposit_unanimous","hard","sign",90,2002-03-31,2003-12-31,1,"in_force","+21.0",TRUE
+"61.5","Protocol to Implement the Second Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services",61,"finance",2002-04-06,1,"deposit_unanimous","hard","sign",177,2002-09-30,,0,"not_yet_in_force","never",TRUE
+"61.7","Protocol to Implement the Fourth Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",2004-09-03,1,"deposit_unanimous","hard","sign",209,2005-03-31,,0,"not_yet_in_force","never",TRUE
+"61.8","Protocol to Implement the Fourth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services",61,"air",2004-11-23,1,"deposit_unanimous","hard","sign",128,2005-03-31,2007-11-13,1,"in_force","+31.4",TRUE
+"61.9","Protocol to Implement the Third Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services",61,"finance",2005-04-06,1,"deposit_unanimous","hard","sign",269,2005-12-31,2008-09-08,1,"in_force","+32.3",TRUE
+"61.20","Protocol to Implement the Sixth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services",61,"finance",2015-03-20,1,"auto_deferral","presumptive","sign",90,2015-06-18,2015-06-18,1,,"+0.0",TRUE
+"61.22","Protocol to Implement the Ninth Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",2015-11-27,1,"auto_deferral","presumptive","sign",180,2016-05-25,2016-05-25,1,,"+0.0",TRUE
+"61.23","Protocol to Implement the Seventh Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services",61,"finance",2016-06-23,1,"auto_deferral","presumptive","sign",180,2016-12-20,2016-12-20,1,,"+0.0",TRUE
+"61.25","Protocol to Implement the Tenth Package of Commitments under the ASEAN Framework Agreement on Services",61,"general",2018-11-11,1,"auto_deferral","presumptive","sign",90,2019-02-09,2019-02-09,1,,"+0.0",TRUE
+"61.26","Protocol to Implement the Eighth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services",61,"finance",2019-04-05,1,"auto_deferral","presumptive","sign",180,2019-10-02,2019-10-02,1,,"+0.0",TRUE
+"61","ASEAN Trade in Services Agreement",61,"general",2020-10-07,1,"auto_deferral","presumptive","sign",180,2021-04-05,2021-04-05,1,,"+0.0",TRUE
+"63.1","Protocol to Amend the Framework Agreement on Enhancing ASEAN Economic Cooperation",63,"",1995-12-15,1,"deposit_unanimous","hard","sign",17,1996-01-01,,0,"not_yet_in_force","never",TRUE

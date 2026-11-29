@@ -1,0 +1,62 @@
+instrument_id,portal_id,portal_detail_id,d_adopt,short_title,basis
+53,56,,1998-12-16,ASEAN Framework Agreement on the Facilitation of Goods in Transit (AFAFGIT),adoption-date match
+53.1,56.1,,1999-09-15,AFAFGIT Protocol 3 (road vehicle types and quantity),adoption-date match
+53.2,56.2,,1999-09-15,AFAFGIT Protocol 4 (technical requirements of vehicles),adoption-date match
+53.3,56.3,,2000-10-27,AFAFGIT Protocol 8 (sanitary and phytosanitary measures),adoption-date match
+53.4,56.4,,2001-04-08,AFAFGIT Protocol 5 (compulsory motor vehicle insurance); legacy d_adopt 2001-08-04 is day-month swapped,adoption-date match
+53.5,56.5,,2002-09-20,AFAFGIT Protocol 9 (dangerous goods),adoption-date match
+53.6,56.6,,2007-02-08,AFAFGIT Protocol 1 (transit transport routes and facilities),adoption-date match
+53.7,56.7,,2011-12-16,AFAFGIT Protocol 6 (railways border and interchange stations),adoption-date match
+53.8,56.8,,2015-02-24,AFAFGIT Protocol 7 (customs transit system),adoption-date match
+53.9,56.9,,2018-05-04,AFAFGIT Protocol 2 (frontier posts),adoption-date match
+54,57,,1998-10-07,Protocol on Notification Procedures,HP paste
+55,58,,1998-09-10,Agreement on the Recognition of Commercial Vehicle Inspection Certificates,HP paste
+56,59,,1998-05-22,Agreement on the Establishment of the ASEAN Centre for Energy,HP paste
+60,62,,1995-12-15,ASEAN Framework Agreement on Intellectual Property Cooperation,HP paste
+61,20,,2020-10-07,ASEAN Trade in Services Agreement (ATISA),HP paste
+61.1,20.1,,1995-12-15,ASEAN Framework Agreement on Services (AFAS),HP paste
+61.2,20.2,,1997-12-15,Protocol to Implement the Initial Package of Commitments,HP paste
+61.3,20.3,,1998-12-16,Protocol to Implement the Second Package,HP paste
+61.4,20.4,,2001-12-31,Protocol to Implement the Third Package,HP paste
+61.5,20.5,,2002-04-06,Protocol to Implement the Second Package on Financial Services,HP paste
+61.6,20.6,,2003-09-02,Protocol to Amend AFAS (title inferred from the date; confirm),HP paste
+61.7,20.7,,2004-09-03,Protocol to Implement the Fourth Package,HP paste
+61.8,20.8,,2004-11-23,Protocol to Implement the Fourth Package on Air Transport Services,HP paste
+61.9,20.9,,2005-04-06,Protocol to Implement the Third Package on Financial Services,HP paste
+61.10,20.10,195,2006-12-08,Protocol to Implement the Fifth Package,HP paste
+61.11,20.11,204,2007-02-08,Protocol to Implement the Fifth Package on Air Transport Services,HP paste
+61.12,20.12,196,2007-11-19,Protocol to Implement the Sixth Package,HP paste
+61.13,20.13,201,2008-04-04,Protocol to Implement the Fourth Package on Financial Services,HP paste
+61.14,20.14,197,2009-02-26,Protocol to Implement the Seventh Package,HP paste
+61.15,20.15,205,2009-12-10,Protocol to Implement the Sixth Package on Air Transport Services,HP paste
+61.16,20.16,198,2010-10-28,Protocol to Implement the Eighth Package,HP paste
+61.17,20.17,202,2011-05-04,Protocol to Implement the Fifth Package on Financial Services,HP paste
+61.18,20.18,206,2011-12-16,Protocol to Implement the Seventh Package on Air Transport Services,HP paste
+61.19,20.19,308,2013-12-20,Protocol to Implement the Eighth Package on Air Transport Services,HP paste
+61.20,20.20,323,2015-03-20,Protocol to Implement the Sixth Package on Financial Services,HP paste
+61.21,20.21,331,2015-11-06,Protocol to Implement the Ninth Package on Air Transport Services,HP paste
+61.22,20.22,328,2015-11-27,Protocol to Implement the Ninth Package,HP paste
+61.23,20.23,332,2016-06-23,Protocol to Implement the Seventh Package on Financial Services,HP paste
+61.24,20.24,359,2017-10-13,Protocol to Implement the Tenth Package on Air Transport Services,HP paste
+61.25,20.25,365,2018-11-11,Protocol to Implement the Tenth Package,HP paste
+61.26,20.26,369,2019-04-05,Protocol to Implement the Eighth Package on Financial Services,HP paste
+61.27,20.27,374,2019-11-15,Protocol to Implement the Eleventh Package on Air Transport Services,HP paste
+62,64,,1992-01-28,Agreement on the CEPT Scheme for AFTA (inferred from its protocol series; confirm),adoption-date match
+62.1,64.1,,1995-12-15,Protocol to Amend the CEPT Agreement,HP paste
+63,63,,1992-01-28,Framework Agreement on Enhancing ASEAN Economic Cooperation,adoption-date match
+63.1,63.1,,1995-12-15,Protocol to Amend the Framework Agreement on Enhancing ASEAN Economic Cooperation,HP paste
+65,66,,1988-09-26,Agreement for the Establishment of the ASEAN Tourism Information Centre,HP paste
+70,71,,1985-07-09,Agreement on the Conservation of Nature and Natural Resources,adoption-date match
+71,72,,1981-06-18,Basic Agreement on ASEAN Industrial Complementation,adoption-date match
+72,73,,1980-03-06,Basic Agreement on ASEAN Industrial Projects,adoption-date match
+73,74,,1979-10-04,Agreement on the ASEAN Food Security Reserve,adoption-date match
+73.1,74.1,,1982-10-22,Protocol to Amend the Agreement on the ASEAN Food Security Reserve,adoption-date match
+73.2,74.2,,1997-07-23,Second Protocol to Amend the Agreement on the ASEAN Food Security Reserve,adoption-date match
+74,75,,1977-02-24,Agreement on ASEAN Preferential Trading Arrangements,adoption-date match
+74.2,75.2,,1995-12-15,Protocol to Amend the Agreement on ASEAN Preferential Trading Arrangements,HP paste
+75,76,,1975-05-15,Agreement for the Facilitation of Search of Ships in Distress and Rescue of Survivors of Ship Accidents,adoption-date match
+76,77,,1972-04-14,Agreement for the Facilitation of Search for Aircraft in Distress and Rescue of Survivors of Aircraft Accidents,adoption-date match
+78,82,,2011-11-17,Agreement on the Establishment of the AHA Centre,adoption-date match
+79,83,,2005-09-27,Agreement on the Establishment of the ASEAN Centre for Biodiversity,adoption-date match
+80,84,,2005-07-26,ASEAN Agreement on Disaster Management and Emergency Response (AADMER),adoption-date match
+81,85,,2002-06-10,ASEAN Agreement on Transboundary Haze Pollution (AATHP),adoption-date match

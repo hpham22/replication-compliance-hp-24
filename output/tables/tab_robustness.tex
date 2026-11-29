@@ -1,0 +1,53 @@
+\begin{table}[!htbp]\centering
+\caption{Robustness of the H2 interaction (Model 3 spec)}
+\begin{tabular}{lcccccccc}
+\hline\hline
+ & baseline & incl. accession & time-varying & deadline subset & k share & excl. external & pool rt3+4 & acc. kept rt4 \\ \hline
+KOF econ. divergence (adoption yr) & 0.990 & 0.990 &  & 1.145$^{*}$$^{*}$$^{*}$ & 1.197 & 0.991 & 1.086 & 1.064 \\
+ & (0.449) & (0.449) &  & (0.043) & (0.134) & (0.449) & (0.206) & (0.665) \\
+Unanimous rule & 4.689$^{*}$$^{*}$$^{*}$ & 4.617$^{*}$$^{*}$$^{*}$ & 3.641$^{*}$$^{*}$$^{*}$ &  &  & 4.610$^{*}$$^{*}$$^{*}$ & 1.698 & 5.816$^{*}$$^{*}$$^{*}$ \\
+ & (0.468) & (0.467) & (0.428) &  &  & (0.469) & (0.361) & (0.456) \\
+Subset rule (k of n) & 4.264$^{*}$$^{*}$$^{*}$ & 4.265$^{*}$$^{*}$$^{*}$ & 3.527$^{*}$$^{*}$$^{*}$ &  &  & 4.282$^{*}$$^{*}$$^{*}$ & 1.543 & 5.291$^{*}$$^{*}$$^{*}$ \\
+ & (0.470) & (0.470) & (0.435) &  &  & (0.471) & (0.364) & (0.459) \\
+rat\_type\_findividual & 5.488$^{*}$$^{*}$$^{*}$ & 5.472$^{*}$$^{*}$$^{*}$ & 4.370$^{*}$$^{*}$$^{*}$ &  &  & 5.507$^{*}$$^{*}$$^{*}$ &  & 6.813$^{*}$$^{*}$$^{*}$ \\
+ & (0.535) & (0.534) & (0.538) &  &  & (0.535) &  & (0.524) \\
+Divergence x unanimous & 1.027 & 1.041 &  &  &  & 1.022 & 0.937 & 0.957 \\
+ & (0.451) & (0.452) &  &  &  & (0.451) & (0.210) & (0.667) \\
+Divergence x subset & 1.171 & 1.169 &  &  &  & 1.169 & 1.069 & 1.090 \\
+ & (0.456) & (0.456) &  &  &  & (0.456) & (0.219) & (0.670) \\
+zkofecgi\_adopt:rat\_type\_findividual & 1.243 & 1.243 &  &  &  & 1.242 &  & 1.156 \\
+ & (0.473) & (0.473) &  &  &  & (0.472) &  & (0.681) \\
+KOF econ. divergence (lagged yr, tv) &  &  & 1.042 &  &  &  &  &  \\
+ &  &  & (0.493) &  &  &  &  &  \\
+Divergence(tv) x unanimous &  &  & 0.907 &  &  &  &  &  \\
+ &  &  & (0.495) &  &  &  &  &  \\
+Divergence(tv) x subset &  &  & 1.087 &  &  &  &  &  \\
+ &  &  & (0.499) &  &  &  &  &  \\
+zkofecgi\_tv:rat\_type\_findividual &  &  & 1.201 &  &  &  &  &  \\
+ &  &  & (0.517) &  &  &  &  &  \\
+k share (k / members at adoption) &  &  &  &  & 1.110 &  &  &  \\
+ &  &  &  &  & (0.294) &  &  &  \\
+Divergence x k share &  &  &  &  & 0.864 &  &  &  \\
+ &  &  &  &  & (0.148) &  &  &  \\
+\hline
+N & 3,402 & 3,474 & 3,418 & 426 & 3,027 & 3,369 & 3,402 & 3,389 \\
+Events & 771 & 775 & 694 & 100 & 717 & 753 & 771 & 768 \\
+Log-likelihood & -4506.5 & -4539.9 & -4025.5 & -384.2 & -4130.3 & -4386.6 & -4523.4 & -4484.5 \\
+Wald chi2 & 21.2 & 21.0 & 17.8 & 9.9 & 6.3 & 20.6 & 8.9 & 23.3 \\
+\hline\hline
+\end{tabular}
+\begin{minipage}{0.95\linewidth}\footnotesize
+Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted). $^{*}$p$<$0.10, $^{**}$p$<$0.05, $^{***}$p$<$0.01.
+flag\_r1 note: all 61 raw-file interim censored-at-cutoff dyads (R1) are accession dyads, so the pivotal-set baseline already excludes them;
+'incl. accession' relaxes the R6 exclusion (and thereby re-admits the flag\_r1 recodes) as the informative with/without comparison.
+addendum 13 note: the baseline now RETAINS open-club joiner dyads on rat\_type 3/4 (R6 inversion) and the 3 addendum-13E pivotal-roster entries (32.2, window-closed interim until their CIL dates arrive) -- these are not accession dyads.
+'time-varying' replaces the fixed adoption-year divergence with the lagged-year z-score.
+'deadline subset' keeps the 14 instruments with deadline\_type = 'hard' (R9 addendum): the stipulated date is a compliance benchmark; presumptive-deadline instruments (costless deferral) are excluded from this check.
+All hard-deadline instruments share one activation rule, so rule terms are inestimable in that column; it reads as the divergence effect within the hard-deadline subset.
+'k share' recasts the rules as a continuous activation threshold (participating-only instruments excluded; unanimity = 1).
+'excl. external' drops externally-pivotal instruments (addendum 7): the activating pool includes non-ASEAN states, diluting the mutual-pivotality environment the theory models.
+'pool rt3+4' pools participating-only and individual activation as one non-interdependent reference (addendum 5 H2-stability check).
+'acc. kept rt4' retains accession dyads for rat\_type 4 instruments only (behaviorally identical to ratifications; nobody pivotal).
+Discrete-time cloglog cross-check reported in output/robustness\_notes.txt.
+\end{minipage}
+\end{table}

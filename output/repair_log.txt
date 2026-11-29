@@ -1,0 +1,165 @@
+==============================================================
+Repair log -- 00a_repair_ratification_data.R
+Censoring cutoff (interim, HP to refresh): 2022-05-31
+==============================================================
+Loaded 1200 rows x 39 cols; 118 distinct raw instrument IDs; 10 members; legacy no_dl attached from 'combined' sheet (row-aligned).
+
+--- Baseline facts (must reproduce before any repair) ---
+[PASS] rat_type pair counts 840/240/120 -- 840/240/120
+[PASS] instrument counts 82/24/12 (raw IDs; see R0a) -- 82/24/12
+[PASS] status 1068 ratified / 123 censored / 9 missing
+[PASS] median adoption->ratification 11.8/20.7/16.4 by rat_type -- 11.8/20.7/16.4
+
+R0a: 20 duplicated-ID rows relabeled (61.1 -> 61.10; 61.2 -> 61.20); distinct instruments now 120 (= 120 blocks). flag_r8_dupid marks relabeled rows; confirmation added to HP template.
+[PASS] R0a: no duplicated (instrument_id, member) keys remain
+[PASS] R0a: 120 distinct instruments x 10 members = 1200 rows
+
+R0c: instrument master loaded: 245 instruments.
+[PASS] R0c: master IDs unique after disambiguation
+R0d: 1 single-block truncated ID(s) relabeled via master date match: 52.1 -> 52.10.
+R0c: 120 of 120 ratification-file instruments matched to the master.
+[PASS] R0c: every ratification-file instrument found in the master
+[PASS] R0c: master adoption dates confirm the R0a relabels (61.10, 61.20)
+R0c: adoption-date cross-check vs master: 6 instrument(s) disagree (listed in HP template adopt_mismatch_days):
+    instrument 18: file 2016-10-07 vs master 2016-07-10 (+89 days) [consistent with a day/month transposition in one source]
+    instrument 38.3: file 2015-09-04 vs master 2015-04-09 (+148 days) [consistent with a day/month transposition in one source]
+    instrument 43.12: file 2006-12-08 vs master 2005-08-31 (+464 days)
+    instrument 26: file 2010-12-11 vs master 2010-11-12 (+29 days) [consistent with a day/month transposition in one source]
+    instrument 26.1: file 2010-12-11 vs master 2010-11-12 (+29 days) [consistent with a day/month transposition in one source]
+    instrument 26.2: file 2010-12-11 vs master 2010-11-12 (+29 days) [consistent with a day/month transposition in one source]
+
+R0b: 102 censored rows carried the cutoff date 2022-05-31 as a filler ratification date -> nulled (flag_cutoff_filler = 1). 2 ratified row(s) also dated exactly at the cutoff -- kept as coded but routed to the HP anomalous-dyad sheet for verification:
+    instrument 61 / MMR: d_rat = cutoff (2022-05-31)
+    instrument 61.25 / MMR: d_rat = cutoff (2022-05-31)
+[PASS] R0b: no censored rows retain a ratification date
+
+Instrument-level date propagation: t_doa NAs 9 -> 0.
+[PASS] no missing adoption dates after within-instrument fill
+
+R2: renamed t_doa->d_adopt, t_eif->d_eif, t_delay->d_rat, n_months->legacy_n_months.
+    legacy_n_months retained for documentation only; never modeled.
+
+R4a: 9 missing status resolved from d_rat presence vs cutoff (all -> censored; instrument 2, rat_type 3 non-depositors); flag_r4_status set.
+[PASS] R4a: zero missing status
+R4b: polcat filled from legal_instrument_data.xlsx for instruments 12, 12.1, 12.2, 12.3, 43.12 (50 rows): 12 -> 20, 12.1 -> 20, 12.2 -> 20, 12.3 -> 20, 43.12 -> 15.
+[PASS] R4b: zero missing polcat after master fill
+R4b: 1 polcat disagreement(s) between primary file and master (primary kept; polcat_conflict column in HP template): 3: file 20 vs master 12.
+[PASS] R4b: polcat conflicts surfaced for HP review -- 1 conflict(s)
+R4b: document-type cross-tab (numeric `type` vs master text) -> codebook confirmation:
+    type 1 = Agreement                 n = 45
+    type 2 = Protocol                  n = 62
+    type 3 = MoU                       n = 5
+    type 3 = Treaty                    n = 3
+    type 3 = Convention                n = 2
+    type 3 = MRA                       n = 2
+    type 3 = Charter                   n = 1
+
+R1: 61 rows with status = 1 but missing ratification date recoded to censored-at-cutoff (flag_r1 = 1). Interim rule; HP re-checks ASEAN Secretariat records and refreshes the cutoff. All models run with and without these rows.
+[PASS] R1: expected 61 rows -- 61 rows
+[PASS] R1: zero rows with status = 1 and missing d_rat
+
+R5: 2 pre-adoption ratification dates flagged (flag_r5 = 1), excluded from duration models pending HP source verification:
+    instrument 53.4 / VNM: d_rat 2001-07-02 < d_adopt 2001-08-04
+    instrument 68 / IDN: d_rat 1986-01-29 < d_adopt 1986-06-24
+[PASS] R5: expected anomalies are 53.4/VNM and 68/IDN
+[PASS] R5: zero unflagged negative durations
+
+R6: pivotal set = members at adoption date. 84 dyads flagged accession = 1 (member joined ASEAN after instrument adoption); excluded from main models, retained for descriptive footnote.
+R9 addendum 15D: 3 pre-admission deposit(s) flagged pre_accession (deposit before ASEAN admission; retained descriptively): 11/KHM (1997-03-27 < 1999-04-30), 11/LAO (1996-07-16 < 1997-07-23), 11/MMR (1996-07-11 < 1997-07-23).
+    accession dyads by member: BRN=8, KHM=26, LAO=18, MMR=18, VNM=14
+R6 audit (pivotal set, unanimous, complete deposits, n = 58 instruments): gap 0 days: 24; gap 1-60 days: 10; outside tolerance: 24.
+    Survivors for manual review (possible rat_type miscoding or EIF error) -> HP template eif_verify flag:
+    instrument 10: last pivotal deposit 2007-05-25, d_eif 2007-04-28, gap -27 days
+    instrument 12.1: last pivotal deposit 1988-07-11, d_eif 1988-07-02, gap -9 days
+    instrument 12.2: last pivotal deposit 1999-10-04, d_eif 2000-07-17, gap 287 days
+    instrument 12.3: last pivotal deposit 2011-11-29, d_eif 2012-06-08, gap 192 days
+    instrument 23: last pivotal deposit 2016-06-14, d_eif 2013-05-18, gap -1123 days
+    instrument 24: last pivotal deposit 2014-11-07, d_eif 2012-09-26, gap -772 days
+    instrument 32: last pivotal deposit 2010-06-14, d_eif 2009-08-25, gap -293 days
+    instrument 32.4: last pivotal deposit 2020-08-21, d_eif 2019-07-21, gap -397 days
+    instrument 33: last pivotal deposit 2012-02-24, d_eif 2009-08-25, gap -913 days
+    instrument 38.3: last pivotal deposit 2017-08-01, d_eif 2016-03-02, gap -517 days
+    instrument 52.10: last pivotal deposit 2016-04-19, d_eif 2013-05-08, gap -1077 days
+    instrument 55: last pivotal deposit 2006-11-28, d_eif 2006-11-27, gap -1 days
+    instrument 56: last pivotal deposit 2002-04-22, d_eif 2000-01-31, gap -812 days
+    instrument 61.1: last pivotal deposit 2002-03-22, d_eif 1998-08-12, gap -1318 days
+    instrument 61.17: last pivotal deposit 2013-08-22, d_eif 2011-08-04, gap -749 days
+    instrument 61.2: last pivotal deposit 1998-12-19, d_eif 1998-03-31, gap -263 days
+    instrument 61.20: last pivotal deposit 2018-08-07, d_eif 2015-06-18, gap -1146 days
+    instrument 61.22: last pivotal deposit 2019-01-21, d_eif 2016-05-25, gap -971 days
+    instrument 61.23: last pivotal deposit 2021-02-19, d_eif 2016-12-20, gap -1522 days
+    instrument 61.3: last pivotal deposit 1999-12-07, d_eif 1999-03-31, gap -251 days
+    instrument 61.4: last pivotal deposit 2003-12-31, d_eif 2002-03-31, gap -640 days
+    instrument 61.8: last pivotal deposit 2007-11-13, d_eif 2005-03-31, gap -957 days
+    instrument 61.9: last pivotal deposit 2008-09-08, d_eif 2005-12-31, gap -982 days
+    instrument 67: last pivotal deposit 1988-06-22, d_eif 1988-06-19, gap -3 days
+[PASS] R6: audit run on pivotal set; survivors routed to HP review list -- 24 survivors
+[PASS] R3: no within-instrument conflicts in delms/avzcomplex (tol 1e-6)
+
+R3: delms/avzcomplex propagated within instrument: 95 -> 350 rows (35 instruments).
+[PASS] R3: per-instrument fill count = member-row count
+[PASS] R3: coverage ~350 pairs (35 instruments x 10) -- 350 pairs
+
+R7: k_required column added (all NA -- BLOCKED on HP clause reading for 24 rat_type 2 instruments); k_share derived once filled. members_at_adoption computed from membership table.
+
+R8: 11 parent-child instrument families with fractional IDs listed for HP confirmation that each is a distinct ratifiable instrument (protocol), not a duplicate block:
+    parent 12: 12, 12.1, 12.2, 12.3
+    parent 26: 26, 26.1, 26.2, 26.3, 26.4
+    parent 29: 29, 29.3, 29.4
+    parent 30: 30, 30.1, 30.2, 30.3, 30.4, 30.5, 30.6
+    parent 32: 32, 32.1, 32.3, 32.4
+    parent 33: 33, 33.5, 33.6, 33.7, 33.8
+    parent 43: 43, 43.12, 43.13
+    parent 52: 52, 52.10, 52.12
+    parent 53: 53, 53.1, 53.2, 53.3, 53.4, 53.5, 53.6, 53.7, 53.8, 53.9
+    parent 61: 61, 61.1, 61.10, 61.11, 61.12, 61.13, 61.14, 61.15, 61.16, 61.17, 61.18, 61.19, 61.2, 61.20, 61.21, 61.22, 61.23, 61.24, 61.25, 61.26, 61.27, 61.3, 61.4, 61.5, 61.7, 61.8, 61.9
+    parent 73: 73, 73.1
+    Note: 61.10 and 61.20 are R0a relabels of Excel-truncated IDs; HP to confirm the intended IDs.
+[PASS] R8: parent-child list emitted for HP review
+
+R9 addendum 13E: instrument 32.2 (Second Pilot, adopted 2012-08-29 per the master; ID adjacent to 32.1 -- HP confirms) ENTERED with 10 dyads: 2 dated events (VNM 2014-12-19 acceptance, THA 2015-05-01 accession), 3 pivotal-roster dyads with deposit dates pending CIL (IDN/PHL/LAO; flag_r1 interim -> anomalous-dyads sheet), 5 censored. d_eif pending (= third pivotal deposit). act_type staged on both pilots' dyads (Part D: full harvest at R10).
+[PASS] A13E: corpus now 121 instruments x 10 members
+[PASS] A13E: entered rows in the post-R1-interim state (status 1 iff dated; flag_r1 only on the undated pivotal roster)
+[PASS] R9-A: d_eif_state == d_eif on the rat_type 1 pivotal set (violations -> R6 review) -- 36 instrument(s) violate -- superset of the R6 EIF-lag survivors (also catches incomplete-deposit instruments)
+
+R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_days/deadline_anchor/deadline_type + eif_lag_clause await HP; d_deadline derived from them in 00c per addendum 2; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.
+[PASS] R9: dur_adopt defined for all non-flag_r5 dyads
+[PASS] R9: no negative dur_adopt outside flag_r5
+[PASS] A16-A: R0a relabel holds (61.10 = the 2006-12-08 block, 61.20 = the 2015-03-20 block) -- 61.1=1995-12-15; 61.10=2006-12-08; 61.2=1997-12-15; 61.20=2015-03-20
+R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.
+R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.
+R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.
+R9 addendum 14: lifecycle seeds staged -- 49 not_yet_in_force (e-ASEAN candidate), 52.10 rat_type 4 presumptive coding (MRA-TP candidate; entered under the amended Part C rule), 47 TAGP sunset-clause notes flag (sunset_years awaits HP's Art VIII.4 reading); empty-cell patches only.
+R9 addendum 15A: 6 portal anchors prefilled (54->57, 55->58, 56->59 | 60->62 | 61->20 break | 65->66 new run); 0 extrapolated proposal(s) in portal_id_proposed (the single bounded run 54-56 has no non-anchor integer members).
+R9 addendum 15B: polcat pair seeds staged -- 65 (ATIC retrofit, verified 20), 16 (second direct-edit retrofit found by baseline diff, verified 15 -- HP confirms), 67 (Contractors seed conflict, verified 15); legacy cells restored; d_eif_verified for 67 entered as CIL-reported 1988-06-19 (Part C live case).
+R9 addendum 7: known TAC-protocol cases prefilled on 12.1/12.2/12.3 (cited as 14.1-14.3 in the addendum; 14.x -> 12.x mapping confirmed by HP 2026-07-23).
+R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (member outside the pool at signature; never deposits for the protocol): KHM, LAO, MMR, VNM [carries a ratification record -- DATA ERROR].
+[PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
+R9 addendum 15D/F: accession-package channel -- 5 existing R1 rows annotated in place (2 with addendum-stated verified dates: 67/KHM 1999-04-13, 54/KHM 1999-04-30), 1 new row(s) appended (54 LAO).
+R9 addendum 3B: eif_class sheet covers 245 master instruments (121 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
+R9 addendum 16 Part 0: anomalous_dyads note column header is 'dyad_note' (column J) -- no normalisation needed.
+R9 addendum 16: 11 HP-cleared cell(s) on record (data/template_snapshots/hp_cleared_cells.csv) -- never re-patched: eif_class_master!rat_type [61.10, 61.12, 61.13, 61.14, 61.16, 61.17, 61.20, 61.22, 61.23, 61.25, 61.26].
+[PASS] A16-B: no sheet of the template is protection-locked (greying is conditional formatting only) -- 4 sheets checked
+R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.
+[PASS] R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)
+
+--- Post-repair state ---
+rows 1210; instruments 121; status: 1009 ratified / 201 censored (of which 64 flag_r1 interim, 9 flag_r4_status).
+medians (ratified, unflagged) by rat_type: 1: 11.9 (n=684); 2: 20.7 (n=222); 3: 16.4 (n=101)
+medians post-R6 (pivotal set only): 1: 11.9 (n=684); 2: 21.6 (n=219); 3: 16.4 (n=101)
+[PASS] R2: codebook row count = column count -- codebook 75 rows vs 75 columns
+R2: codebook written to data/codebook.md.
+
+--- BLOCKED (awaiting HP inputs via data/hp_time_inputs_template.xlsx) ---
+R1: 61 missing ratification dates (anomalous_dyads sheet); refresh censoring cutoff.
+R0b: 2 deposit(s) recorded exactly at the cutoff (anomalous_dyads sheet).
+R4: RESOLVED -- polcat filled from legal_instrument_data.xlsx; document type confirmed via master cross-tab.
+R0c: 6 adoption-date disagreement(s) between primary file and master (d_adopt_confirmed column).
+R5: source verification of 53.4/VNM and 68/IDN (anomalous_dyads sheet).
+R6: EIF verification for 24 flagged instruments (eif_verify_flag).
+R7: k_required for 24 rat_type 2 instruments.
+R8: parent-child distinct-instrument confirmation, incl. R0a relabels 61.10/61.20.
+R9: deadline_days + deadline_anchor + deadline_type (addenda 1-2; d_deadline is now DERIVED from them in 00c), eif_lag_clause for all instruments; d_sign exceptions only (presumed = d_adopt per ASEAN testimonium practice); instrument_name from HP's 2022-23-vintage records (online DB since reorganized -- not auto-recoverable).
+Everything downstream runs on interim rules until the filled template returns.
+
+Saved data/ratification_repaired.rds (.csv) -- 1210 rows x 75 cols.

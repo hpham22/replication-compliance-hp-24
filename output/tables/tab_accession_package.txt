@@ -1,0 +1,70 @@
+accession_package tabulation (R9 addendum 15D)
+Pre-1995 instruments x later-member accessions; lag measured from ASEAN
+admission (* = pre-admission deposit, pre_accession flag). Packages were
+curated and partly pre-executed -- ATIC skipped by all CLMV; the
+Contractors Agreement included (addendum-stated dates arriving through
+the anomalous-dyads channel).
+
+ instrument_id    d_adopt acceded open_slots                 members
+            76 1972-04-14       5          0 BRN, KHM, LAO, MMR, VNM
+            75 1975-05-15       5          0 BRN, KHM, LAO, MMR, VNM
+            12 1976-02-24       0          5                        
+            13 1976-02-24       0          5                        
+            73 1979-10-04       5          0 BRN, KHM, LAO, MMR, VNM
+            72 1980-03-06       0          5                        
+            71 1981-06-18       0          5                        
+          73.1 1982-10-22       3          2           KHM, LAO, MMR
+            69 1985-07-09       0          4                        
+            70 1985-07-09       3          1           KHM, MMR, VNM
+            68 1986-06-24       0          4                        
+            67 1986-10-20       1          3                    KHM*
+          12.1 1987-12-15       0          4                        
+            65 1988-09-26       0          4                        
+
+Dyad detail (dated accessions on pre-1995 instruments):
+ instrument_id    d_adopt member      d_rat   d_joined lag_months pre_accession
+            67 1986-10-20    KHM 1999-04-13 1999-04-30       -0.6             1
+            70 1985-07-09    VNM 1997-07-03 1995-07-28       23.2             0
+            70 1985-07-09    MMR 1997-10-16 1997-07-23        2.8             0
+            70 1985-07-09    KHM 1999-04-30 1999-04-30        0.0             0
+            73 1979-10-04    BRN 1986-10-18 1984-01-07       33.3             0
+            73 1979-10-04    VNM 1996-06-17 1995-07-28       10.7             0
+            73 1979-10-04    LAO 1997-07-23 1997-07-23        0.0             0
+            73 1979-10-04    MMR 1997-07-23 1997-07-23        0.0             0
+            73 1979-10-04    KHM 1999-04-30 1999-04-30        0.0             0
+          73.1 1982-10-22    LAO 1997-07-23 1997-07-23        0.0             0
+          73.1 1982-10-22    MMR 1997-07-23 1997-07-23        0.0             0
+          73.1 1982-10-22    KHM 1999-04-30 1999-04-30        0.0             0
+            75 1975-05-15    BRN 1996-09-11 1984-01-07      152.1             0
+            75 1975-05-15    VNM 1997-02-20 1995-07-28       18.8             0
+            75 1975-05-15    LAO 1997-10-16 1997-07-23        2.8             0
+            75 1975-05-15    MMR 1997-10-16 1997-07-23        2.8             0
+            75 1975-05-15    KHM 1999-04-30 1999-04-30        0.0             0
+            76 1972-04-14    BRN 1996-09-16 1984-01-07      152.3             0
+            76 1972-04-14    VNM 1997-03-11 1995-07-28       19.4             0
+            76 1972-04-14    LAO 1997-10-16 1997-07-23        2.8             0
+            76 1972-04-14    MMR 1997-10-16 1997-07-23        2.8             0
+            76 1972-04-14    KHM 1999-04-30 1999-04-30        0.0             0
+ event
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1
+     1

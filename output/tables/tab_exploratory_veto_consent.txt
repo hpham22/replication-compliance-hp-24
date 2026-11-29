@@ -1,0 +1,15 @@
+Exploratory (addendum 13D): veto-player proxy x act_type
+Hurdle-binding test on the procedure ACTUALLY USED per deposit record:
+polity2 (rough veto-player stand-in; lagged) should dampen hazards for
+act_type = ratification dyads, not for acceptance/accession/notification.
+
+                                 coef exp(coef)   se(coef)  robust se
+polity2                 -0.0096966852 0.9903502 0.02119193 0.01962110
+hurdleother_act          0.0007031799 1.0007034 0.39987742 0.27136129
+zkofecgi_adopt           0.2468828768 1.2800292 0.16555051 0.18248940
+polity2:hurdleother_act -0.0673040081 0.9349109 0.06418832 0.04031255
+                                   z   Pr(>|z|)
+polity2                 -0.494196823 0.62116718
+hurdleother_act          0.002591305 0.99793244
+zkofecgi_adopt           1.352861486 0.17609989
+polity2:hurdleother_act -1.669554517 0.09500754

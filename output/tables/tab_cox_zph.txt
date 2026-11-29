@@ -1,0 +1,25 @@
+Grambsch-Therneau PH tests (on unclustered refits)
+
+Model 3:
+                             chisq df            p
+zkofecgi_adopt            13.69749  1 2.147409e-04
+rat_type_f                27.29407  3 5.108091e-06
+zkofecgi_adopt:rat_type_f 18.66422  3 3.207719e-04
+GLOBAL                    52.85537  7 3.959071e-09
+
+Model 4:
+                               chisq df            p
+zkofecgi_adopt              8.068491  1 4.504161e-03
+rat_type_f                 11.633434  3 8.750396e-03
+ge_wgi                     25.694312  1 4.000043e-07
+polity2                     1.869726  1 1.715064e-01
+W4                          3.702245  1 5.433932e-02
+ln_gdppc                   13.074381  1 2.993621e-04
+trade_open                 22.787842  1 1.809066e-06
+polcat_f                   14.354675  3 2.460057e-03
+decade                     49.355922  2 1.916451e-11
+consent_f                  12.414780  2 2.014489e-03
+zkofecgi_adopt:rat_type_f  17.284482  3 6.176316e-04
+GLOBAL                    131.858133 19 6.483066e-19
+
+zkofecgi_adopt violates PH (p < 0.05): Model 4 re-estimated with zkofecgi_adopt x ln(t) (draft's handling; panel is episode-split). Its main effect then reads at ln(t) = 0, i.e. one month after adoption.

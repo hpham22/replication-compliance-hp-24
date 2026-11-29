@@ -1,0 +1,18 @@
+Exploratory: deadline-as-pivotality-patch test (R9 addendum 2)
+Within unanimous-activation (rat_type 1) instruments: does a hard ratification
+deadline substitute for the missing pivotality pressure? EXPLORATORY -- deadline
+clauses are drafted with the instrument (assignment endogenous); descriptive
+pattern check only, not hypothesis-testing.
+
+Instruments: 14 hard-deadline vs 46 no-deadline (presumptive excluded).
+ hard_dl median_months n_ratified
+       0          12.4        356
+       1           9.9        127
+Log-rank chi2 = 2.5, p = 0.111.
+
+Cox (counting process, cluster-robust by instrument; divergence as control):
+                     coef exp(coef)   se(coef)  robust se         z  Pr(>|z|)
+hard_dl        0.06417326  1.066277 0.11610601 0.29985491 0.2140144 0.8305359
+zkofecgi_adopt 0.01953829  1.019730 0.05471627 0.04195946 0.4656468 0.6414683
+
+KM figure: output/figures/fig_km_deadline_rt1.pdf

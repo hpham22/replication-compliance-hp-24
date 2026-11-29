@@ -1,0 +1,11 @@
+"when","rat_type","instruments","dyads","events","median_months_events","km_median_months"
+"before (instalment 6)","1",83,747,674,11.9,13.4
+"before (instalment 6)","2",29,286,265,17.8,21.9
+"before (instalment 6)","3",4,40,19,17.2,
+"before (instalment 6)","4",5,49,47,19.9,21.9
+"before (instalment 6)","all",121,1122,1005,,
+"after (instalment 7)","1",70,617,572,12.3,13.4
+"after (instalment 7)","2",30,296,270,18.2,21.9
+"after (instalment 7)","3",3,30,12,8.5,
+"after (instalment 7)","4",5,49,47,19.9,21.9
+"after (instalment 7)","all",108,992,901,,

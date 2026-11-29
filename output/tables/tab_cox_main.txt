@@ -1,0 +1,58 @@
+Time-varying Cox models of ratification hazard (pivotal set)
+==============================================================================
+                                  (1)            (2)            (3) H2         (4)            (4f) frailty  
+KOF econ. divergence (adoption yr)1.067*         1.065*         0.990          2.631          2.734**       
+                                  (0.038)        (0.037)        (0.449)        (0.736)        (0.412)       
+Unanimous rule                                   4.674***       4.689***       2.042***       2.064**       
+                                                 (0.465)        (0.468)        (0.245)        (0.348)       
+Subset rule (k of n)                             4.256***       4.264***       1.991***       2.010**       
+                                                 (0.467)        (0.470)        (0.185)        (0.350)       
+rat_type_findividual                             5.457***       5.488***       2.481**        2.462**       
+                                                 (0.531)        (0.535)        (0.391)        (0.390)       
+Divergence x unanimous                                          1.027          0.890          0.879         
+                                                                (0.451)        (0.592)        (0.326)       
+Divergence x subset                                             1.171          0.962          0.952         
+                                                                (0.456)        (0.593)        (0.330)       
+zkofecgi_adopt:rat_type_findividual                              1.243          0.967          0.968         
+                                                                (0.473)        (0.617)        (0.384)       
+Govt effectiveness (WGI)                                                       0.963          0.900         
+                                                                               (0.217)        (0.233)       
+Polity2                                                                        1.043*         1.046*        
+                                                                               (0.024)        (0.025)       
+Winning coalition (W4)                                                         0.227***       0.204***      
+                                                                               (0.498)        (0.609)       
+ln GDP per capita                                                              1.153          1.218         
+                                                                               (0.181)        (0.195)       
+Trade openness                                                                 1.000          1.000         
+                                                                               (0.002)        (0.002)       
+polcat_fgov_ops                                                                1.038          1.039         
+                                                                               (0.229)        (0.195)       
+polcat_fother                                                                  1.249          1.260         
+                                                                               (0.221)        (0.161)       
+polcat_ftransport                                                              1.176          1.178         
+                                                                               (0.191)        (0.124)       
+decade2000s                                                                    0.827          0.815         
+                                                                               (0.373)        (0.190)       
+decade2010s                                                                    0.810          0.786         
+                                                                               (0.383)        (0.225)       
+Consent mixed (either)                                                         2.146***       2.142***      
+                                                                               (0.239)        (0.182)       
+Consent by notification                                                        1.861**        1.859***      
+                                                                               (0.292)        (0.232)       
+Divergence x ln(t)                                                             0.768***       0.766***      
+                                                                               (0.083)        (0.060)       
+------------------------------------------------------------------------------
+N                                 3,402          3,402          3,402          1,737          1,737         
+Events                            771            771            771            432            432           
+Log-likelihood                    -4532.3        -4507.9        -4506.5        -2216.7        -2213.3       
+Wald chi2                         2.9            15.5           21.2           381.6          --            
+==============================================================================
+Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted).
+* p<0.10, ** p<0.05, *** p<0.01.
+Counting-process panel, yearly episodes; covariates lagged one year.
+Reference activation rule: participating-only, so unanimity coefficients read as the flattening (H2).
+Models 1-4: cluster-robust SEs by instrument. Model 4f: gamma shared frailty by member, model-based SEs.
+Models 4/4f include polcat and decade FE (coefficients suppressed in text table; full dump below).
+Models 4/4f control for consent_act (addendum 9A; reference: ratification-type consent).
+Estimation sample excludes accession dyads (R6) -- except open-club joiner dyads on rat_type 3/4 instruments, which are events per the R6 inversion (addendum 13C) -- plus flag_r5 rows and rows missing merged covariates (listwise); MI comparison in 04_robustness.
+Reference-category note (addendum 13C): rat_type 3 remains the thinnest category even after the open-club re-baselining; if its event count stays low as HP inputs arrive, prefer the pooled participating+individual reference (04's pooled-rt3+4 column) for the headline read.

@@ -1,0 +1,266 @@
+Free-riding exhibit (R9 addendum 3): post-activation ratification
+Pivotal-set members with d_rat > collective d_eif, per instrument.
+
+By rule (rat_type 1 = structural zero by construction; rat_type 4 = share undefined, every deposit self-activating; both shown for contrast):
+                    rule instruments mean_share median_share
+               Unanimous          70       0.00        0.000
+         Subset (k of n)          29       0.48        0.444
+      Participating only           3       0.00        0.000
+ Individual (rat_type 4)           5         NA           NA
+rat_type 4: post-collective-EIF share undefined (no collective trigger); per-state immediacy -- each deposit activates the instrument for that state on the deposit date.
+
+Months between collective EIF and post-EIF deposits:
+            rule n_deposits mean_months median_months
+ Subset (k of n)        138          24          16.2
+Basis of post-EIF member EIF dates (addendum 10A): clause = 17, convention = 126. Deposit-date gaps above are unaffected; member-EIF-date (d_eif_state) statistics inherit the basis.
+
+HEADLINE (theory section): across rat_type 2/3 instruments, on average 44% of pivotal-set members ratify only after the instrument is already in force.
+Note: R6-flagged unanimous instruments with post-EIF deposits (suspected miscoding) are under review and excluded here.
+Open-club joiner deposits (addendum 13C) are excluded from these pivotal-set shares -- club growth, not free-riding (5 joiner deposit(s) on 2 open rat_type 3/4 instrument(s); events in the risk set).
+Terminated instruments (addendum 12): 32.1, 32.2 -- post-EIF shares are FINAL (ratification window closed), not still accumulating; all other shares accumulate until the cutoff.
+Dot plot: output/figures/fig_freeride_dotplot.pdf
+
+ASEAN-minus-X authorization (addendum 14D): 16 low-k instrument(s) (k_share bottom tercile, <= 0.30); of these, 0 sit under a parent CODED as club-authorizing (parent_club_auth = 1), 0 under a parent coded 0, and 16 have an unexamined parent (blank -- not unauthorized). Earliest authorization instances per the addendum: e-ASEAN 2000 Art 3(g), Tourism Agreement 2002 Art 9(1), Charter Art 21(2).
+
+==============================================================================
+R9 addendum 16, Part F (analysis cutoff unchanged: 2022-05-31)
+==============================================================================
+
+F1. Family rule sequences: 72 instruments in 10 families of three or more -> output/tables/family_rule_sequences.csv
+    (adoption order within family and track; transition = change against the previous instrument on the same track).
+    Transition labels: (first on track) 12, deadline_added 3, deadline_dropped 3, ratification_removed 2, ratification_restored 1, same 44, threshold_changed 1, threshold_dropped 2, threshold_introduced 4.
+    Steps outside the label vocabulary (shown in class_change): 32.3 (deposit_participating -> deposit_unanimous); 61.20 (auto_lapse -> auto_deferral); 61.22 (auto_lapse -> auto_deferral).
+    Fixtures: 13 of 13 reproduced.
+      [ok] AFAS general: unanimity + hard deadline on 61.2, 61.3, 61.4, 61.7
+      [ok] AFAS general: ratification_removed at 61.10
+      [ok] AFAS general: lapse of time on 61.12, 61.14, 61.16
+      [ok] AFAS general: deferral on 61.22, 61.25
+      [ok] AFAS finance: unanimity + hard deadline on 61.5, 61.9
+      [ok] AFAS finance: ratification_removed at 61.13
+      [ok] AFAS finance: lapse of time on 61.17
+      [ok] AFAS finance: deferral on 61.20, 61.23, 61.26
+      [ok] AFAS air: unanimity + hard deadline on 61.8
+      [ok] AFAS air: threshold_introduced at 61.11 (k = 6)
+      [ok] AFAS air: threshold_changed at 61.19 (k = 7)
+      [ok] AFAS air: k = 7 through 61.27
+      [ok] AFAFGIT: unanimity throughout except 53.6 and 53.9 (k = 6)
+
+F2. Never-in-force anatomy: 12 instrument(s) with inst_status = not_yet_in_force -> output/tables/nyif_anatomy.csv
+ instrument_id    d_adopt pivotal_set deposits_in_set        holdouts
+            76 1972-04-14           5               2     MYS SGP THA
+            75 1975-05-15           5               2     MYS PHL SGP
+            71 1981-06-18           5               4             SGP
+          73.1 1982-10-22           5               1 MYS PHL SGP THA
+            70 1985-07-09           6               3     BRN MYS SGP
+            60 1995-12-15           7               6             MYS
+          63.1 1995-12-15           6               5             MYS
+            54 1998-10-07           9               6     LAO MYS VNM
+            49 2000-11-24          10               6 KHM LAO MYS VNM
+          61.5 2002-04-06          10               6 BRN MMR THA VNM
+          61.7 2004-09-03          10               8         MYS MMR
+         52.12 2017-10-13          10               7     BRN IDN THA
+        anatomy n_dormant_accessions years_open_at_cutoff deadline_type
+          split                    5                 50.1          none
+          split                    5                 47.0          none
+ single_holdout                    0                 41.0          none
+        neglect                    3                 39.6          none
+          split                    3                 36.9          none
+ single_holdout                    0                 26.5          none
+ single_holdout                    3                 26.5          hard
+       minority                    1                 23.6          none
+          split                    0                 21.5          none
+          split                    0                 20.2          hard
+       minority                    0                 17.7          hard
+       minority                    0                  4.6          none
+ deadline_days
+            NA
+            NA
+            NA
+            NA
+            NA
+            NA
+            17
+            NA
+            NA
+           177
+           209
+            NA
+    Anatomy classes: minority 3, neglect 1, single_holdout 3, split 5.
+    Holdout counts by member: MYS 9, SGP 5, THA 4, BRN 3, VNM 3, LAO 2, MMR 2, PHL 2, IDN 1, KHM 1.
+    Provisional rows (deposit dates unverified in the registry): 61.5, 61.7.
+    Against the expected twelve (all rat_type 1; hard deadline on 61.5, 61.7, 63.1): no departure.
+    Not in force at the analysis cutoff although in force today (EIF after 2022-05-31, masked): 33.8 (EIF 2023-01-10), 53.7 (EIF 2022-12-06), 61.27 (EIF 2022-09-02), 7 (EIF 2025-07-31).
+
+F3. Status crosstab, estimation sample (addendum 16F replaces the addendum-14D theory cell).
+    inst_status x effective rat_type:
+                      rule
+    status             rt1 unanimous rt2 subset rt3 participating rt4 individual
+      expired                      1          0                 0              0
+      in_force                    19         11                 0              1
+      not_yet_in_force            12          0                 0              0
+      terminated                   0          0                 2              0
+      uncoded                     38         19                 1              4
+      Sum                         70         30                 3              5
+                      rule
+    status             Sum
+      expired            1
+      in_force          31
+      not_yet_in_force  12
+      terminated         2
+      uncoded           62
+      Sum              108
+    inst_status x deadline:
+                      deadline
+    status             deadline uncoded hard deadline no deadline
+      expired                         0             0           1
+      in_force                        0             5          25
+      not_yet_in_force                0             3           9
+      terminated                      0             0           2
+      uncoded                        31             6          25
+      Sum                            31            14          62
+                      deadline
+    status             presumptive deadline Sum
+      expired                             0   1
+      in_force                            1  31
+      not_yet_in_force                    0  12
+      terminated                          0   2
+      uncoded                             0  62
+      Sum                                 1 108
+    Non-entry is CONFINED to unanimity (12 of 12 not_yet_in_force instruments are rat_type 1).
+    It is NOT confined to instruments without a deadline: 3 of 12 carry a hard deadline (61.5, 61.7, 63.1); 9 have none; 0 uncoded.
+
+F4. Deadline outcomes: 21 instrument(s) with a hard or presumptive deadline (15 in the estimation sample) -> output/tables/deadline_outcomes.csv
+ instrument_id   track rat_type_effective          eif_class deadline_type
+          61.5 finance                  1  deposit_unanimous          hard
+          61.7 general                  1  deposit_unanimous          hard
+          63.1                          1  deposit_unanimous          hard
+            23                          1  deposit_unanimous          hard
+         52.10                          4 deposit_individual   presumptive
+          61.9 finance                  1  deposit_unanimous          hard
+          61.8     air                  1  deposit_unanimous          hard
+            33                          1  deposit_unanimous          hard
+            24                          1  deposit_unanimous          hard
+          61.4 general                  1  deposit_unanimous          hard
+          38.3                          1  deposit_unanimous          hard
+          32.4                          1  deposit_unanimous          hard
+            32                          1  deposit_unanimous          hard
+          61.3 general                  1  deposit_unanimous          hard
+ deadline_days d_deadline      d_eif overshoot_months
+           177 2002-09-30       <NA>            never
+           209 2005-03-31       <NA>            never
+            17 1996-01-01       <NA>            never
+           180 2013-05-18 2016-06-14            +36.9
+           180 2013-05-08 2016-04-19            +35.4
+           269 2005-12-31 2008-09-08            +32.3
+           128 2005-03-31 2007-11-13            +31.4
+           180 2009-08-25 2012-02-24            +30.0
+           180 2012-09-26 2014-11-07            +25.4
+            90 2002-03-31 2003-12-31            +21.0
+           180 2016-03-02 2017-08-01            +17.0
+           180 2019-07-21 2020-09-20            +14.0
+           180 2009-08-25 2010-05-17             +8.7
+           105 1999-03-31 1999-11-08             +7.3
+    Estimation sample: 3 never entered into force; 12 entered late (median overshoot 23.2 months); 0 on or before the deadline.
+    Expected overshoots for the 'not later than <date>' family: 61.2 +5.7, 61.3 +7.3, 61.4 +21.0, 61.8 +31.4, 61.9 +32.3, 61.5 never, 61.7 never, 63.1 never.
+    8 of 8 reproduced.
+
+F5. Closers -> output/tables/closers.csv (230 rows), closers_summary.csv
+    Unanimity, in force: 56 instruments (54 with an ASEAN-internal pool; 2 with external pivots shown but not tallied; 0 closed by a same-day tie; 3 with the closing deposit or EIF after the cutoff).
+    Subset rule: 30 instruments with an activating (kth) depositor; 144 post-activation deposits.
+    By member (ties counted for each tied member):
+     member last_on_unanimity last_on_unanimity_in_window activating_on_subset
+        IDN                14                          13                    1
+        THA                 7                           7                    8
+        BRN                 6                           6                    3
+        PHL                 6                           6                    3
+        KHM                 5                           5                    2
+        MYS                 5                           5                    5
+        SGP                 4                           3                    0
+        LAO                 3                           2                    1
+        MMR                 2                           2                    4
+        VNM                 2                           2                    3
+     post_activation_on_subset median_lag_after_eif_months
+                            25                        24.7
+                             6                         2.9
+                            17                         7.2
+                            17                         9.8
+                            22                        19.0
+                            11                         2.0
+                             3                        93.3
+                            19                        16.2
+                            10                        19.4
+                            14                         2.8
+    Longest waits for the last depositor (months after the previous deposit):
+     instrument_id member      d_rat gap_to_previous_deposit_months      d_eif
+                52    LAO 2009-02-06                           72.3 2009-02-06
+                50    MMR 2010-04-26                           46.8 2010-04-26
+                55    MYS 2006-11-28                           33.7 2006-11-27
+                46    IDN 2007-02-26                           30.7 2007-02-26
+              53.7    IDN 2022-12-06                           28.9 2022-12-06
+                18    IDN 2021-08-09                           24.6 2021-09-08
+                39    THA 2012-10-17                           21.0 2012-10-17
+              53.5    MYS 2017-09-13                           19.7 2017-09-13
+    Orientation check (legacy dates, legacy rat_type 1, without the twelve reclassified instruments, every pivotal dyad dated): 54 completed instruments; last depositor IDN 13, THA 9, PHL 7, MYS 6, BRN 5, KHM 5, SGP 3, LAO 2, MMR 2, VNM 2. HP's figure for orientation: IDN 13 of 54, THA 9, PHL 7, MYS 6.
+
+F6. Deposit batches (same member, same final date, two or more instruments) -> output/tables/deposit_batches.csv
+    121 batches cover 361 of 1050 dated dyads (34%); size distribution 72x2, 24x3, 13x4, 2x5, 3x6, 1x7, 1x8, 1x9, 3x10, 1x11.
+    44 batches stay inside one family, 77 span families; 1 documented joint instrument(s) (one document, several instruments).
+    Estimation-sample events: 299 of 900 (33%) belong to a batch -- dyads within a family are not independent (04 clusters by family and re-estimates on one dyad per batch).
+    Largest batches:
+     member      d_rat n_instruments n_families
+        KHM 1999-04-30            11          8
+        SGP 2009-07-23            10          2
+        THA 2009-11-23            10          2
+        VNM 2009-12-22            10          2
+        BRN 2010-03-30             9          2
+        MYS 2010-01-23             8          2
+        LAO 2011-03-17             7          1
+        KHM 2011-06-24             6          1
+        KHM 2014-03-26             6          1
+        PHL 2018-01-31             6          1
+                                                instruments
+       76; 75; 73; 73.1; 70; 61.1; 63.1; 61.2; 54; 53; 61.3
+     29; 29.3; 29.4; 30; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+     29; 29.3; 29.4; 30; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+     29; 29.3; 29.4; 30; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+         29.3; 29.4; 30; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+             29.3; 29.4; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+                     30; 30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+                         30.1; 30.2; 30.3; 30.4; 30.5; 30.6
+                     61.5; 61.7; 61.10; 61.12; 61.14; 61.16
+                     61.5; 61.7; 61.10; 61.14; 61.16; 61.22
+
+F7. Dormant accessions (accession acts on instruments not in force at the time) -> output/tables/dormant_accessions.csv
+    27 act(s) by 5 member(s) on 10 instrument(s); 21 on instruments that are still not in force.
+     member n still_not_in_force      first       last
+        BRN 2                  2 1996-09-11 1996-09-16
+        KHM 8                  6 1999-04-30 1999-04-30
+        LAO 6                  4 1996-07-16 1997-10-16
+        MMR 7                  5 1996-07-11 1997-10-16
+        VNM 4                  4 1995-12-15 1997-07-03
+                       instruments
+                             75 76
+     53 54 61.3 63.1 70 73.1 75 76
+           11 61.1 63.1 73.1 75 76
+        11 61.1 63.1 73.1 70 75 76
+                     63.1 75 76 70
+
+F8. Duration by activation rule, estimation sample (pivotal set; open-club joiners in; medians in months from adoption):
+     rat_type               rule instruments dyads events median_months_events
+            1          Unanimous          70   617    572                 12.3
+            2    Subset (k of n)          30   296    270                 18.2
+            3 Participating only           3    30     12                  8.5
+            4         Individual           5    49     47                 19.9
+     km_median_months
+                 13.4
+                 21.9
+                   NA
+                 21.9
+    Free-riding share (rat_type 2/3, within the analysis window): 44% of pivotal-set members ratify after collective EIF.
+
+Structurally ineligible dyads (addenda 11A/12): 2 -- gated instruments where the member never ratified the parent (ineligible = 1) or entered at/after the endpoint (= 2); participants-only clubs where the member never joined (= 3, addendum 12). Excluded from the risk set; NOT censored laggards:
+ instrument_id ineligible n
+          30.2          2 1
+          30.3          2 1
+
+Censoring classes (addendum 12): 132 cutoff-censored ('still pending') / 9 window-closed (terminated instrument; administratively censored at d_terminated -- 'window closed', not still pending).
