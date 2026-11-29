@@ -1,0 +1,446 @@
+# R9 addendum 16 — dyad layer, lineage, anomaly registry, family descriptives, a full run, and the R10 pilot
+
+Addendum to `data_repair_panel_construction_plan.md`, task R9. Paste as-is. Series order: base task, addenda 1–2, 3 consolidated, 4–15, 16 (this). Record it verbatim under `docs/` as with earlier addenda. Where it conflicts with an earlier addendum, this one governs; say so in the report.
+
+**Context.** HP has pushed the template with the `instruments` sheet complete and `anomalous_dyads` and `eif_class_master` nearly complete. This addendum clears everything parked since addendum 15, asks for a full run on the new template, and asks for a status report and a small R10 pilot.
+
+**IDs.** Every instrument ID in this document is a corpus ID (`instrument_id`) unless it is labelled "portal". Dates are ISO (YYYY-MM-DD). The template displays dates as month/day/year.
+
+## Part 0 — Order of work
+
+1. Snapshot and merge the template HP just pushed (continuity rules, addendum 10). Accept either `notes` or `dyad_note` as the header of column J on `anomalous_dyads` and normalise it to `dyad_note` in place.
+2. Implement Parts A–I. Commit per part.
+3. Run end to end: `00a` → `00c` → `00b` → `01`–`05`. Run the model scripts only if all hard gates are green. Model output is preliminary. Do not change the censoring cutoff (Part J).
+4. Report as set out in Part K.
+5. Then run the R10 pilot (Part L) and report it separately.
+
+## Part A — ID discipline and note pointers
+
+- Instrument keys are corpus IDs. Portal numbers belong only in `portal_id`. Appendix A lists the corpus-to-portal pairs confirmed so far. Save it as `data/crosswalk/portal_seed.csv` and check it against HP's `portal_id` cells: a disagreement is a review row and is never overwritten. Add `portal_detail_id` (the number in the portal's `/agreement/detail/<n>.html` URL) as a derived crosswalk field. It is the portal's stable key.
+- Confirm the R0a relabel still holds: in the legacy file the 2006-12-08 block under "61.1" is 61.10 and the 2015-03-20 block under "61.2" is 61.20.
+- HP's free-text notes contain pointers such as "Same as <ID>", "As <ID> but …", "Sibling of <ID>" and "Amends <ID>". In some families the number in the note is the portal number:
+  - "56" and "56.1"–"56.9" on AFAFGIT rows and on AFAS rows mean corpus 53 and 53.1–53.9. Corpus 56 is the ASEAN Centre for Energy agreement.
+  - "71"–"77", "74.1" and "74.2" mean corpus 70–76, 73.1 and 73.2.
+  - "82"–"85" mean corpus 78–81.
+  - Pointers in the 12.x, 32.x, 33.x, 52.x, 61.x and 63.x families are corpus IDs.
+- Do not resolve a pointer by string match alone. Write `output/review/note_pointers.csv` with the row, the token, the target and title under the corpus reading, the target and title under the portal reading, and the resolution proposed by the rule above. Treat it as informational until HP confirms. "Same as" pointers are documentation; they never copy cell values.
+
+## Part B — Class, sample composition and the template
+
+- `eif_class` is read from the `eif_class_master` sheet only. For excluded rows HP also writes the class word in the notes column of `instruments`; that text is a human marker and is never parsed as the class. Consistency check: note text containing `auto_lapse` or `auto_deferral` on an instrument whose master class is blank or different goes to the review list.
+- Twelve instruments should leave the estimation sample in this instalment. All are coded rat_type 1 in the legacy file.
+  - `auto_lapse`: 61.10, 61.12, 61.13, 61.14, 61.16, 61.17.
+  - `auto_deferral`: 61, 61.20, 61.22, 61.23, 61.25, 61.26.
+  - 61.6 is also `auto_lapse` (fixed date) but was never in the dyad file.
+- Report the composition before and after (instruments, dyads and events by effective rat_type) and the change in the rat_type 1 median duration. This is a reclassification, not a regression.
+- Deferral extension. The decision is pending with HP; implement the switch with the default off. A pipeline option `include_deferral_extension` brings the six `auto_deferral` instruments back as rat_type 4 with `eif_trigger = fixed_date_individual`: the collective date is `d_sign + deadline_days`, a member's own notification or deposit is its event, and nobody is pivotal. It stays off in every headline model. With it on, re-estimate the main specification as one robustness column. Report how many dated dyads these six instruments carry.
+- Reverse check: list master rows whose class is `deposit_*` but which have no rows in the dyad data, in `output/review/master_without_dyads.csv`. Known cases are 62.1 (Protocol to Amend the CEPT Agreement, 1995) and 74.2 (Protocol to Amend the PTA Agreement, 1995), both "Terminated" on the portal. These are R10 targets, not HP entry.
+- Template fix. On row 99 (61.27) the `k_required` cell would not take the value 7. The legacy `rat_type` there is 3 and HP recodes it through `rat_type_corrected = 2`. Make sure the greying of `k_required` follows the effective type, `coalesce(rat_type_corrected, rat_type)`, and that no HP-input cell anywhere is protection-locked (addendum 4: conditional formatting only). Re-check the rows for 61.11, 61.15, 61.18, 61.19, 61.21, 61.24 and 61.27.
+
+## Part C — The dyad layer
+
+**Verified-absent precedence.** This mirrors addendum 14 Part B at dyad level. `rat_verify_flag = 1` with a blank `d_rat_verified` forces `d_rat_final = NA`. It never coalesces to the legacy date or to the cutoff placeholder. Guard: where the legacy value being overridden is a real date (not missing and not the placeholder), apply the override and also list the dyad on the review list as "verified-absent overrides a legacy deposit date".
+
+**HP-added rows.** HP may append rows to `anomalous_dyads` for dyads the validator never flagged. Accept any instrument × member that exists in the panel. `issue` is free text on those rows.
+
+**Backlog of HP's portal reads.** Appendix B holds 161 dyad records on 23 instruments that HP read from the Secretariat portal during the clause pass.
+- Save it as `data/hp_inputs/dyad_backlog.csv` and ingest it as a second verified source.
+- Precedence for `d_rat_final`: template entry (a row where HP has set `rat_verify_flag` or entered `d_rat_verified`), then backlog, then (later) an accepted R10 scrape, then legacy.
+- Rows with `absent = 1` are verified-absent.
+- Rows with `hold = 1` are not applied. They go to the review list for HP's one look.
+- Where the template and the backlog disagree, the template wins and the pair is listed.
+- Never write backlog values into HP-input cells.
+- List every case where an applied backlog value differs from the legacy value.
+
+**Resolved view.** Write `output/dyads_resolved.csv`: one row per dyad with the legacy, template and backlog values, the final value, the source that won, and the act type. HP uses it to spot-check. It replaces the earlier idea of a full dyads sheet in the workbook.
+
+**Act type, interim.** Parse the text of `dyad_note` before the first ";": ratified → ratification, acceded → accession, notified → notification, approved → approval, accepted → acceptance. Backlog rows carry `act_type` directly. Notes that do not parse go on an informational list. When R10 runs, compare with the harvested "Document Type" and list disagreements.
+
+**Accession-typed acts and the pool.** A dyad whose act is `accession` is outside the pivotal set under R6, even if the member had joined ASEAN before the adoption date. The open-club exception of addendum 13 is unchanged.
+- Seed case 63.1: Viet Nam's record is its protocol of accession to the parent Agreement "as amended", dated the signing day. It is not a ratification of 63.1 and must not appear as a zero-duration event.
+- Where `signatory_defined = 1` and `n_signatories` equals members at adoption minus the members whose act is an accession, treat the pool as reconciled. Print an informational line in place of the "should be rat_type 3" suggestion.
+
+**Signing-day dates.** `d_rat_final = d_sign` is a review row with resolution values `default_suspected`, `other_act` and `genuine`. Seeds: 61.2/MMR and 61.4/MYS (not yet read), 63.1/VNM (`other_act`, resolved above).
+
+**Deposit batches.** Derive `deposit_batch_id` for the same member depositing on the same `d_rat_final` on two or more instruments. No HP entry. Report the size distribution and the largest batches. A `joint_instrument` is the documented subset where one document covers several instruments. Seed: Brunei's instrument received 2019-11-20 covers 61.19 and 61.21.
+
+## Part D — Anomaly registry, resolution codes and validators
+
+- Create `data/anomaly_registry.csv` with columns `instrument_id`, `member` (blank for an instrument-level entry), `type`, `resolution`, `note`, `with_without`.
+- Resolution codes: `source_error` (a source was wrong and has been corrected), `wrong_eif` (the recorded EIF was wrong and has been corrected), `practice_differs` (the depositary's practice departs from the clause; dates stand as sourced), `other_act` (the date belongs to a different legal act), `unresolved`.
+- Carry existing review-list resolutions into the registry where they fit these codes.
+- Seed rows:
+
+| instrument | member | what | resolution | with_without |
+|---|---|---|---|---|
+| 61.1 | MYS | Instrument of Notification dated 2002-03-22, after EIF 1998-08-12; no document on the portal | unresolved | 1 |
+| 61.3 | IDN | Deposit 1999-12-07, after the listed EIF 1999-11-08. No deposit in the legacy file is dated 1999-11-08, so the EIF date may be the wrong element | unresolved | 1 |
+| 61.15 | | Clause says sixth instrument. EIF 2012-01-14 is the seventh stamped deposit (BRN 2011-11-14) plus 61 days; the sixth was IDN 2011-01-06. Receipt stamps checked on BRN, IDN, VNM | practice_differs | 1 |
+| 61.18 | | Clause says sixth instrument. EIF 2014-01-11 is the seventh stamped deposit (PHL 2013-11-12) plus 60 days; the sixth was BRN 2013-03-06. Receipt stamps checked on BRN, PHL, VNM | practice_differs | 1 |
+| 61.2 | MMR | Date equals the signing day (1997-12-15); no document on the portal | unresolved | 1 |
+| 61.4 | MYS | Date equals the signing day (2001-12-31) | unresolved | 1 |
+| 61.5 | | The legacy deposit block is identical to that of 61.14 (signed 2009) on all six dated dyads. HP's portal read differs: no record for LAO, MYS, MMR, SGP. Awaiting HP's re-read of portal 20.5 | unresolved | 1 |
+| 61.7 | | The legacy deposit block matches that of 61.16 (signed 2010) on seven of eight dated dyads; the dates run 2011–2018 for a 2004 protocol. HP's portal read: no record for MYS and MMR. Awaiting HP's re-read of portal 20.7 | unresolved | 1 |
+| 63.1 | VNM | Accession protocol to the parent agreement, dated the signing day | other_act | 0 |
+| 67 | | CIL gives EIF 1988-06-19; the Secretariat gives 1988-07-22, which is PHL 1988-06-22 plus 30 days | wrong_eif | 0 |
+
+- `04_robustness.R`: re-estimate the main specification excluding every instrument or dyad with `with_without = 1`.
+- The threshold check will fail on 61.15 and 61.18 by design. Do not adjust `k_required` or any date. Pre- and post-activation status is always derived from `d_eif_final`.
+- New validators:
+  1. `legacy_eif_equals_deadline` (informational): legacy `d_eif` equals `d_sign + deadline_days` on a hard-deadline instrument. Expected on 61.2, 61.3, 61.4, 61.5, 61.7, 61.8, 61.9 and 63.1. For this clause family ("… which shall be done not later than <date>") the legacy file recorded the deadline as the EIF date, which is why `legacy_n_months` is negative there.
+  2. Day-month swap test: for every review row caused by date ordering, test whether swapping day and month in either date resolves it, and say so in the review text. Known case: legacy `d_adopt` for 53.4 is 2001-08-04; the signing date is 2001-04-08.
+  3. Every template date cell must be date-typed. A text-typed date is an error for that cell only: list the cell addresses, read nothing from those cells, and continue the merge with them treated as blank.
+  4. Lapse arithmetic on excluded rows is informational only and must accept either N days or N/30 calendar months from signature. The Secretariat lists three calendar months on 61.12, 61.13, 61.14, 61.16 and 61.17.
+  5. Duplicate deposit blocks: two instruments whose dated dyads coincide on five or more members, or on all of them. Where the two were signed within a year of each other this is informational (siblings ratified together; see batches in Part C). Where they were signed more than a year apart it is a review row. Known cases in the legacy file: 61.5 (2002) against 61.14 (2009), and 61.7 (2004) against 61.16 (2010). The dates fit the later instruments, so treat the legacy deposit dates on 61.5 and 61.7 as unverified until HP re-reads the portal.
+
+## Part E — Lineage and source hierarchy
+
+- Add `related_instrument` and `relation_type` to the `instruments` sheet, in place. They are optional HP input. Vocabulary: `amends`, `implements`, `succeeded_by`, `preceded_by`, `rival_to`, `sibling_of`, `pursuant_to`, `absorbed_into_external`. Separate multiple links with ";".
+- Migration: parse lineage phrases in the notes ("Amends", "Implements", "Sibling of", "pursuant to", "successor", "Absorbed into … outside corpus") into proposed values in `output/review/lineage_proposed.csv`, resolving IDs under Part A. Promote them to the HP columns only when HP confirms. "Same as" is not lineage.
+- Known lineages to check the parse against:
+  - 12.1, 12.2, 12.3 amend 12.
+  - 32.1 and 32.2 are `rival_to` each other and both are `succeeded_by` 32.4 (see case-illustrations entry 11).
+  - 53.1–53.9 implement 53.
+  - 61.2–61.5 and 61.7–61.27 implement 61.1; 61.6 amends 61.1 (if 61.6 is the 2003 Protocol to Amend AFAS, as its date suggests); 61.1 is `succeeded_by` 61.
+  - 62.1 amends 62; 63.1 amends 63; 74.2 amends 74.
+  - 73.1 and 73.2 amend 73; 73 is `absorbed_into_external` (APTERR 2011, outside the corpus).
+  - 76 is `sibling_of` 75.
+  - 78 is `pursuant_to` 80 (AADMER Art 20).
+  - 71 is `succeeded_by` the 1983 AIJV and 1996 AICO agreements if they are in the corpus (resolve by title).
+- Source hierarchy for every merge, now and in R10: Secretariat portal, then CIL, then the legacy file. CIL copies Secretariat records and occasionally introduces errors (see instrument 67).
+
+## Part F — Descriptives (`01_descriptives.R`)
+
+- Order every family table by `d_adopt`, never by ID. Instrument 61 is the 2020 successor and 61.1 is the 1995 founding agreement.
+- AFAS track tag, derived from the title: `air` ("Air Transport Services"), `finance` ("Financial Services"), `general` otherwise.
+- `output/tables/family_rule_sequences.csv`. For each `parent_family` with three or more instruments, in adoption order: ID, title, `d_adopt`, effective rat_type, `eif_class`, `k_required`, `eif_lag_clause`, `deadline_type`, `deadline_days`, `consent_act`, `inst_status`, months from adoption to EIF (or "never"), and a transition label against the previous instrument on the same track: `same`, `deadline_added`, `deadline_dropped`, `threshold_introduced`, `threshold_changed`, `threshold_dropped`, `ratification_removed`, `ratification_restored`. Fixtures to reproduce:
+  - AFAS general track: unanimity with a hard deadline on 61.2, 61.3, 61.4, 61.7; `ratification_removed` at 61.10; lapse of time on 61.12, 61.14, 61.16; deferral on 61.22 and 61.25.
+  - AFAS finance track: unanimity with a hard deadline on 61.5 and 61.9; `ratification_removed` at 61.13; lapse on 61.17; deferral on 61.20, 61.23, 61.26.
+  - AFAS air track: unanimity with a hard deadline on 61.8; `threshold_introduced` at 61.11 (k = 6); `threshold_changed` at 61.19 (k = 7); k = 7 through 61.27.
+  - AFAFGIT (53.x): unanimity throughout except 53.6 and 53.9 (k = 6).
+- `output/tables/nyif_anatomy.csv`. For each instrument with `inst_status = not_yet_in_force`: size of the pivotal set, deposits within it, holdouts (ISO3 list), dormant accessions, years open at the cutoff, `deadline_type`, `deadline_days`, and an anatomy class: `single_holdout` (one missing), `minority` (two or more missing, at most a third of the pool), `split` (more than a third missing, at least two deposits), `neglect` (at most one deposit). Add a column for whether the instrument was in force at the analysis cutoff. Expected: twelve instruments (49, 52.12, 54, 60, 61.5, 61.7, 63.1, 70, 71, 73.1, 75, 76), all effective rat_type 1, three with a hard deadline (61.5, 61.7, 63.1). Report any departure.
+- The theory cell from addendum 14 Part D changes: non-entry is confined to unanimity, but it is no longer confined to instruments without a deadline. Re-run the status crosstab and print both margins.
+- `output/tables/deadline_outcomes.csv`. For every instrument with `deadline_type` hard or presumptive: `d_deadline` (anchor plus `deadline_days`), EIF, overshoot in months or "never", effective rat_type, family, track. Expected overshoots for the "not later than <date>" family: 61.2 +5.7 months, 61.3 +7.3, 61.4 +21.0, 61.8 +31.4, 61.9 +32.3; 61.5, 61.7 and 63.1 never.
+- `output/tables/closers.csv`. For each in-force rat_type 1 instrument: the last pivotal depositor, its date, and the gap in months to the previous deposit. For each rat_type 2 instrument: the activating (kth) depositor and each post-activation depositor with its lag from EIF. Summarise last-depositor counts by member. For orientation only: in the uncorrected legacy file, without the twelve reclassified instruments, Indonesia is last on 13 of 54 completed unanimity instruments, Thailand on 9, the Philippines on 7, Malaysia on 6.
+- Batch summary from Part C.
+- Dormant accessions: tabulate accession acts on instruments that were not in force when the accession was made, by member and date.
+
+## Part G — Models
+
+No change to the headline specification. Add to `04_robustness.R`:
+1. The anomaly exclusion of Part D.
+2. Standard errors clustered by family (`parent_family`) alongside clustering by instrument.
+3. A family-level random effect alongside the member frailty, if the model converges. Say so if it does not.
+4. Batch sensitivity: keep one dyad per `deposit_batch_id` (the earliest-adopted instrument) and re-estimate.
+5. The deferral extension switched on (Part B).
+6. `avzcomplex` as a technicality control where it is available. State the subsample size.
+
+## Part H — Coding memo additions (`docs/coding_memo.md`)
+
+- Corpus IDs are the keys. Portal numbers appear only in `portal_id`.
+- Protocols that serve a framework take the family's policy code: the SPS, insurance and customs protocols under AFAFGIT are 10; AFAS packages are 15 as a family, including the financial-services and air-transport packages, unless HP's `polcat_verified` says otherwise.
+- `auto_lapse` covers entry into force on signature, on a fixed date, or N days after signature, with or without an undertaking to complete internal procedures, and with or without a clause on late submission of commitments. The portal shows these as "Not Required" or with no deposit trigger in the clause.
+- `auto_deferral` is lapse of time plus individual deferred commencement for a member that notifies or deposits late. A late member's own act sets when it is bound. Nobody is pivotal.
+- A sentence in which members "undertake to complete" internal procedures, with no date and no consequence, is not a deadline.
+- The threshold is coded from the clause text even where depositary practice differed (61.15, 61.18).
+- A deposit date is the Secretariat's date of record. Where the instrument carries a receipt stamp, that is the receipt date. On older, bulk-entered records it can be the date written on the document (61.9/MYS). The chain is national issuance, a note from the Permanent Mission, then the Secretariat's stamp; the three full chains read so far ran 14, 17 and 29 days.
+- A deposit dated on the signing day may be a different legal act filed on the same page (63.1/VNM). Read the scan before calling it a default.
+- On a never-in-force instrument, deposits are events, signatories with no record are censored at the cutoff, and accessions are dormant.
+- Source hierarchy: Secretariat portal, CIL, legacy file.
+
+## Part I — Case illustrations (append to `docs/case_illustrations.md` as entries 18–33)
+
+18. **Conservation of Nature agreement, 1985 (70; portal 71).** Sixth-of-six unanimity with a 30-day lag, not in force after 41 years. Indonesia, the Philippines and Thailand ratified in 1986; Brunei, Malaysia and Singapore never did. This is a three-three split, not a minority veto. Viet Nam, Myanmar and Cambodia acceded in 1997–99; Laos did not. With six instruments on deposit the Secretariat still lists it as not in force, so accessions do not count toward the "sixth instrument of ratification". Depositary practice confirms the R6 pivotal-set rule. Admission packages were assembled member by member.
+19. **Industrial cooperation pair: BAAIC 1981 (71; portal 72) and AIP 1980 (72; portal 73).** Same clause (fifth-of-five, 30 days), same five members, same drafters. AIP entered into force in 19 months. BAAIC received four ratifications within eight months and has waited on Singapore for 45 years. The rule was identical; the configuration of preferences decided the outcome. Under a subset rule BAAIC would have entered into force within a year, with Singapore outside. AIP's poor implementation record is a reminder that ratification is not implementation.
+20. **Food Security Reserve family (73, 73.1, 73.2; portal 74, 74.1, 74.2).** The 1979 parent entered into force in ten months under five-member unanimity. The 1982 amending protocol drew one approval (Indonesia, 1983); the other four signatories never acted. Laos, Myanmar and Cambodia nonetheless acceded to it in 1997–99 as part of their admission packages, which shows accession was administrative. The 1997 second protocol entered into force on signature: ratification was dropped. The parent was later absorbed into APTERR, an ASEAN+3 instrument outside the corpus.
+21. **Search-and-rescue siblings: aircraft 1972 (76; portal 77) and ships 1975 (75; portal 76).** The two oldest instruments in the corpus, both fifth-of-five, both never in force. Indonesia and the Philippines ratified the aircraft agreement on the same day in 1977. Indonesia ratified the ships agreement in 1976 and Thailand in 1994; that deposit, 18 years late on a dormant instrument, is genuine and should not be "corrected". Global regimes (ICAO Annex 12; SOLAS and the 1979 Hamburg Convention) made both redundant: external substitution as a cause of permanent non-entry. The depositary for each was a member's foreign ministry, and Singapore never ratified the instrument it holds.
+22. **Organ-founding pair: AHA Centre 2011 (78; portal 82) and Centre for Biodiversity 2005 (79; portal 83).** Opposite rules for the same kind of instrument. The AHA Centre agreement required all ten notifications and entered into force in 29 months. The Biodiversity Centre agreement required six of ten ratifications and took 46 months. Both centres were operating before their agreements entered into force. The rule does not set the pace.
+23. **AADMER 2005 (80; portal 84).** Tenth-of-ten with a 60-day lag, in force 2009-12-24 after 53 months. The clause counts accession toward the tenth instrument, so the R6 exclusion depends on the clause in principle. It is the parent of the AHA Centre agreement (Art 20). The last deposit in the legacy file is the Philippines on 2009-10-26; confirm against the portal.
+24. **AATHP 2002 (81; portal 85).** Sixth-of-ten with a 60-day lag, in force 2003-11-25, 17.5 months after signing. Indonesia, the main source of the haze, has a legacy deposit date of 2015-01-20, more than eleven years after entry into force. The subset rule prevented a veto and activated the agreement without the state whose participation mattered most. Pair it with BAAIC: under unanimity one divergent state blocks everyone; under a subset rule it stays outside. Each rule moves the divergent state's leverage.
+25. **AFAFGIT family (53 and 53.1–53.9; portal 56 and 56.1–56.9).** A 1998 parent (in force in 22 months) and nine protocols signed between 1999 and 2018 that took between 17 and 180 months to enter into force. Seven use all-parties unanimity. Protocol 1 (53.6, 2007) and Protocol 2 (53.9, 2018) use sixth-of-ten with a 60-day lag. The two fast unanimity protocols, insurance (53.4, 30 months) and customs transit (53.8, 48 months), were the operationally indispensable ones; the slow ones were technical. The two threshold protocols cover designations (routes, frontier posts) that early movers can operate among themselves. Protocols 3 and 4 share a signing date and an entry-into-force date. On Protocol 6 (53.7) nine members were in by July 2020 and Indonesia closed on 2022-12-06. Timor-Leste's accession to Protocol 6 is dated 2025-11-24.
+26. **AFAS: three tracks, three responses to stalls (61.1–61.27; portal 20.1–20.27).** All packages began under one clause: deposit by all signatory governments by a calendar date.
+    - General packages missed that date by 6, 7 and 21 months (61.2, 61.3, 61.4); the fourth (61.7, 2004) never entered into force. From the fifth (61.10, 2006) they enter into force 90 days after signature with no ratification trigger, and from the ninth (61.22, 2015) by deferral.
+    - Financial-services packages: the second (61.5, 2002) never entered into force and the third (61.9, 2005) was 32 months late. The fourth (61.13, 2008) dropped ratification; it was signed while the third was still waiting and entered into force two months before it. Deferral follows from the sixth (61.20, 2015).
+    - Air-transport packages: the fourth (61.8, 2004) was 31 months late. From the fifth (61.11, 2007) the rule is a threshold of six, from the eighth (61.19, 2013) seven.
+    - The protocol signed on 2003-09-02 (61.6, by its date the Protocol to Amend AFAS) entered into force on a fixed date, 2004-12-31, with no ratification.
+27. **Never-in-force instruments, updated.** Twelve instruments, all unanimity. Nine have no deadline; three had hard deadlines (61.5, 61.7, 63.1). The anatomies differ: a single holdout (71 Singapore; 60 and 63.1 Malaysia), a small minority (61.7 Malaysia and Myanmar, to be re-confirmed), splits (70), neglect (73.1), and substitution by a global regime (75, 76). Non-entry is confined to unanimity. It is not confined to instruments without a deadline.
+28. **Clause and practice diverge (61.15, 61.18).** Both clauses say entry into force follows the sixth instrument. In both, the Secretariat held six stamped instruments (by 2011-01-06 and by 2013-03-06) and computed entry into force from the seventh, 61 and 60 days later. Receipt stamps on the sixth and seventh instruments and on Viet Nam's match the portal dates, so late receipt does not explain it. The next protocol (61.19) writes "seventh" into the clause. Unexplained by any document on the portal; a question for the Treaty Division.
+29. **One document, several deposits.** Brunei's instrument received on 2019-11-20 ratifies both 61.19 and 61.21. It arrived three years after the first had entered into force and was the pivotal seventh deposit on the second. Same-day deposits by one member across instruments are common: Indonesia on 2024-07-31 (61.21, 61.24, 61.27); Cambodia on 2021-02-16 (61.21, 61.24) and 2016-10-17 (61.18, 61.19); the Philippines on 2022-06-23 (61.24, 61.27) and 2012-04-17 (61.11, 61.15). The 1995 Bangkok instruments (60, 61.1, 63.1) share Singapore 1995-12-29, Indonesia 1995-12-30 and the Philippines 1996-03-18. Dyads within a family are not independent.
+30. **What a deposit date is.** The chain runs from national issuance to a note from the Permanent Mission to the Secretariat's receipt stamp. Brunei on 61.18: issued 2013-02-20, notified 2013-03-05, stamped 2013-03-06. The Philippines on 61.18: 2013-10-14, 2013-11-07, 2013-11-12. Viet Nam on 61.18: 2012-10-12, 2012-10-24, 2012-10-29. The portal shows the stamp date on these. On an older record (Malaysia, 61.9) it shows the date written on the instrument. The recorded date therefore trails domestic completion by a few weeks, which is small against durations measured in months.
+31. **Removing ratification moves the delay (61.14).** The seventh package enters into force 90 days after signature for all signatories and lets a member submit its commitments later, with effect on submission. The drafters removed the consent step where members had been stalling; the lateness reappears at the next step, in the schedules.
+32. **The 1995 Bangkok package.** At least five economic instruments were signed on 1995-12-15 under the same all-signatories clause: AFAS (61.1), the IP Framework (60), the protocol amending the Framework Agreement (63.1), and the protocols amending the CEPT and PTA agreements (62.1, 74.2). The last three set a deadline of 1996-01-01, 17 days after signing. Malaysia has no record on 60 or 63.1, both still not in force, and a notification dated 2002-03-22 on 61.1, which has been listed as in force since 1998-08-12. The legacy file recorded 1996-01-01 as the EIF of 63.1; it is the clause deadline. Viet Nam's "accession" on 63.1 is its protocol of accession to the parent agreement as amended, effective 1996-01-01: a new member bound itself to an amendment that has never entered into force for the original parties. Pending: what the Secretariat treated as the last instrument for AFAS in August 1998.
+33. **State patterns.** Indonesia is the last depositor on 61.3, 61.4, 61.8 and 61.9 and deposited after activation on six of the seven air-transport threshold protocols (all but 61.15). Malaysia is the holdout on 60 and 63.1 and, with Myanmar, on 61.7 (to be re-confirmed), and is the pivotal depositor on 61.11 and 61.27. Myanmar has no record on the last three air packages (61.21, 61.24, 61.27); its last deposit in that series is dated 2015-07-08. Replace these with the counts from `closers.csv` once it exists.
+
+## Part J — Cutoff
+
+- Keep the analysis cutoff where it is and print its value in the report. The move to a refreshed cutoff happens once, after R10 coverage is declared complete.
+- HP's verified columns and the backlog now hold dates later than the legacy cutoff of 2022-05-31. Examples: 53.7 EIF 2022-12-06; 61.27 EIF 2022-09-02 with deposits to 2026-03-27; Indonesia 2024-07-31 on 61.21, 61.24 and 61.27. They stay in the data. In analysis they are masked: a deposit after the cutoff is a censored dyad, and an EIF after the cutoff means the instrument counts as not yet in force within the window. Confirm that this masking exists for both `d_rat_final` and `d_eif_final` and report the counts.
+- Timor-Leste has accession records dated 2025-11-24 on at least 53.7 and 61.1. No Timor-Leste dyad enters any risk set. R10 should harvest these records for a descriptive footnote.
+
+## Part K — Report
+
+1. **Template merge.** Snapshot name, cell-level diff summary, hard-gate results, and any HP-input cell that failed validation, with its address.
+2. **Composition.** Instruments, dyads and events by effective rat_type before and after this instalment; counts by `eif_class` over all master rows; the list of instruments that moved.
+3. **What is left for HP.** For each HP-input column on each sheet: filled, applicable, outstanding. List the outstanding cells by instrument, and separately what remains on `anomalous_dyads` and `eif_class_master`.
+4. **Review list.** Counts by type; what is new since instalment 5; what this instalment resolved; a compact table of the items that need HP.
+5. **Backlog.** Rows applied, rows that confirmed the legacy value, rows that changed it (table), rows on hold.
+6. **Descriptives.** Paths of the new outputs, plus: median duration by rat_type, the free-riding share, the top of `nyif_anatomy`, `deadline_outcomes` and `closers`.
+7. **Models.** Whether they ran. If they did: the H2 interaction estimate with instruments, dyads and events, labelled preliminary and under the current cutoff, and the six robustness columns of Part G.
+8. **Task ledger.** Status of R0–R10 and of scripts `00a`–`05` (done, partial, blocked on HP, not started), and the next three jobs that need no HP input.
+9. **Departures.** Anything in this addendum that could not be implemented as written, and why.
+
+## Part L — R10 pilot
+
+- **Purpose.** Test the scraper and the crosswalk on instruments HP has already read by hand, before any full scrape.
+- **Source.** `https://agreement.asean.org`. A listing row carries the portal number, the title (linked to the text PDF under `/media/download/<YYYYMMDDhhmmss>.pdf`), place and date of signature, the entry-into-force clause quoted as text, the status (linked to `/agreement/detail/<n>.html`), and the EIF date. A detail page carries the "Instruments of Ratification" table: member, date, document type (linked to the instrument PDF).
+- **Reachability.** Check first that the site can be reached from this environment. If it cannot, stop, say so, and propose the fallback: HP saves the pages locally and the parser runs offline. Do not work around a block.
+- **Conduct.** Honour robots.txt. At most one request every two seconds. Cache raw HTML under `data/portal/raw/` with the fetch time. Never fetch a cached page twice in one run.
+- **Scope.** The AFAS family (portal 20 and 20.1–20.27; detail IDs for 20.10–20.27 are in Appendix A) and the other instruments in Appendix B.
+- **Harvest per instrument.** `portal_id`, `portal_detail_id`, title, text PDF URL, signature place and date, `eif_clause_text`, status text, EIF date.
+- **Harvest per deposit.** Member, date, document type (→ `act_type`), PDF URL, and `upload_ts` parsed from the PDF filename.
+- **Derive.** `joint_instrument` where one PDF URL appears under two instruments. `upload_lag_days = upload_ts − date`, an upper bound on receipt for files uploaded after 2014; earlier files were uploaded in bulk and are uninformative.
+- **Acceptance.**
+  1. Every Appendix B row with `basis = table` is reproduced exactly.
+  2. Rows with `basis = notes` are compared and the differences listed.
+  3. Scraped status and EIF date are compared with HP's `inst_status` and `d_eif_verified`, and the differences listed.
+  4. `eif_clause_text` is captured for every pilot instrument.
+- **Output.** `data/portal/pilot_instruments.csv`, `data/portal/pilot_deposits.csv`, `output/review/r10_pilot_mismatch.csv`. Nothing from the pilot is written into final values or into the template.
+- **After the pilot.** The full scrape and its ingestion wait for HP's go-ahead. When it runs, `eif_clause_text` for every listed instrument lets the blank `eif_class` cells on the master be proposed by pattern, for HP to confirm ("N days after the date of signature" → `auto_lapse`; "the kth Instrument of Ratification" → `deposit_subset` with k; "all signatory governments" → `deposit_unanimous`), and instruments present on the portal but missing from the corpus, or the reverse, can be listed.
+
+## Appendix A — Corpus-to-portal seed (`data/crosswalk/portal_seed.csv`)
+
+`basis` is "HP paste" where HP supplied the portal row and "adoption-date match" where the pair was confirmed by matching the portal's signing date to the corpus adoption date.
+
+```csv
+instrument_id,portal_id,portal_detail_id,d_adopt,short_title,basis
+53,56,,1998-12-16,ASEAN Framework Agreement on the Facilitation of Goods in Transit (AFAFGIT),adoption-date match
+53.1,56.1,,1999-09-15,AFAFGIT Protocol 3 (road vehicle types and quantity),adoption-date match
+53.2,56.2,,1999-09-15,AFAFGIT Protocol 4 (technical requirements of vehicles),adoption-date match
+53.3,56.3,,2000-10-27,AFAFGIT Protocol 8 (sanitary and phytosanitary measures),adoption-date match
+53.4,56.4,,2001-04-08,AFAFGIT Protocol 5 (compulsory motor vehicle insurance); legacy d_adopt 2001-08-04 is day-month swapped,adoption-date match
+53.5,56.5,,2002-09-20,AFAFGIT Protocol 9 (dangerous goods),adoption-date match
+53.6,56.6,,2007-02-08,AFAFGIT Protocol 1 (transit transport routes and facilities),adoption-date match
+53.7,56.7,,2011-12-16,AFAFGIT Protocol 6 (railways border and interchange stations),adoption-date match
+53.8,56.8,,2015-02-24,AFAFGIT Protocol 7 (customs transit system),adoption-date match
+53.9,56.9,,2018-05-04,AFAFGIT Protocol 2 (frontier posts),adoption-date match
+54,57,,1998-10-07,Protocol on Notification Procedures,HP paste
+55,58,,1998-09-10,Agreement on the Recognition of Commercial Vehicle Inspection Certificates,HP paste
+56,59,,1998-05-22,Agreement on the Establishment of the ASEAN Centre for Energy,HP paste
+60,62,,1995-12-15,ASEAN Framework Agreement on Intellectual Property Cooperation,HP paste
+61,20,,2020-10-07,ASEAN Trade in Services Agreement (ATISA),HP paste
+61.1,20.1,,1995-12-15,ASEAN Framework Agreement on Services (AFAS),HP paste
+61.2,20.2,,1997-12-15,Protocol to Implement the Initial Package of Commitments,HP paste
+61.3,20.3,,1998-12-16,Protocol to Implement the Second Package,HP paste
+61.4,20.4,,2001-12-31,Protocol to Implement the Third Package,HP paste
+61.5,20.5,,2002-04-06,Protocol to Implement the Second Package on Financial Services,HP paste
+61.6,20.6,,2003-09-02,Protocol to Amend AFAS (title inferred from the date; confirm),HP paste
+61.7,20.7,,2004-09-03,Protocol to Implement the Fourth Package,HP paste
+61.8,20.8,,2004-11-23,Protocol to Implement the Fourth Package on Air Transport Services,HP paste
+61.9,20.9,,2005-04-06,Protocol to Implement the Third Package on Financial Services,HP paste
+61.10,20.10,195,2006-12-08,Protocol to Implement the Fifth Package,HP paste
+61.11,20.11,204,2007-02-08,Protocol to Implement the Fifth Package on Air Transport Services,HP paste
+61.12,20.12,196,2007-11-19,Protocol to Implement the Sixth Package,HP paste
+61.13,20.13,201,2008-04-04,Protocol to Implement the Fourth Package on Financial Services,HP paste
+61.14,20.14,197,2009-02-26,Protocol to Implement the Seventh Package,HP paste
+61.15,20.15,205,2009-12-10,Protocol to Implement the Sixth Package on Air Transport Services,HP paste
+61.16,20.16,198,2010-10-28,Protocol to Implement the Eighth Package,HP paste
+61.17,20.17,202,2011-05-04,Protocol to Implement the Fifth Package on Financial Services,HP paste
+61.18,20.18,206,2011-12-16,Protocol to Implement the Seventh Package on Air Transport Services,HP paste
+61.19,20.19,308,2013-12-20,Protocol to Implement the Eighth Package on Air Transport Services,HP paste
+61.20,20.20,323,2015-03-20,Protocol to Implement the Sixth Package on Financial Services,HP paste
+61.21,20.21,331,2015-11-06,Protocol to Implement the Ninth Package on Air Transport Services,HP paste
+61.22,20.22,328,2015-11-27,Protocol to Implement the Ninth Package,HP paste
+61.23,20.23,332,2016-06-23,Protocol to Implement the Seventh Package on Financial Services,HP paste
+61.24,20.24,359,2017-10-13,Protocol to Implement the Tenth Package on Air Transport Services,HP paste
+61.25,20.25,365,2018-11-11,Protocol to Implement the Tenth Package,HP paste
+61.26,20.26,369,2019-04-05,Protocol to Implement the Eighth Package on Financial Services,HP paste
+61.27,20.27,374,2019-11-15,Protocol to Implement the Eleventh Package on Air Transport Services,HP paste
+62,64,,1992-01-28,Agreement on the CEPT Scheme for AFTA (inferred from its protocol series; confirm),adoption-date match
+62.1,64.1,,1995-12-15,Protocol to Amend the CEPT Agreement,HP paste
+63,63,,1992-01-28,Framework Agreement on Enhancing ASEAN Economic Cooperation,adoption-date match
+63.1,63.1,,1995-12-15,Protocol to Amend the Framework Agreement on Enhancing ASEAN Economic Cooperation,HP paste
+65,66,,1988-09-26,Agreement for the Establishment of the ASEAN Tourism Information Centre,HP paste
+70,71,,1985-07-09,Agreement on the Conservation of Nature and Natural Resources,adoption-date match
+71,72,,1981-06-18,Basic Agreement on ASEAN Industrial Complementation,adoption-date match
+72,73,,1980-03-06,Basic Agreement on ASEAN Industrial Projects,adoption-date match
+73,74,,1979-10-04,Agreement on the ASEAN Food Security Reserve,adoption-date match
+73.1,74.1,,1982-10-22,Protocol to Amend the Agreement on the ASEAN Food Security Reserve,adoption-date match
+73.2,74.2,,1997-07-23,Second Protocol to Amend the Agreement on the ASEAN Food Security Reserve,adoption-date match
+74,75,,1977-02-24,Agreement on ASEAN Preferential Trading Arrangements,adoption-date match
+74.2,75.2,,1995-12-15,Protocol to Amend the Agreement on ASEAN Preferential Trading Arrangements,HP paste
+75,76,,1975-05-15,Agreement for the Facilitation of Search of Ships in Distress and Rescue of Survivors of Ship Accidents,adoption-date match
+76,77,,1972-04-14,Agreement for the Facilitation of Search for Aircraft in Distress and Rescue of Survivors of Aircraft Accidents,adoption-date match
+78,82,,2011-11-17,Agreement on the Establishment of the AHA Centre,adoption-date match
+79,83,,2005-09-27,Agreement on the Establishment of the ASEAN Centre for Biodiversity,adoption-date match
+80,84,,2005-07-26,ASEAN Agreement on Disaster Management and Emergency Response (AADMER),adoption-date match
+81,85,,2002-06-10,ASEAN Agreement on Transboundary Haze Pollution (AATHP),adoption-date match
+```
+
+## Appendix B — Backlog of HP's portal reads (`data/hp_inputs/dyad_backlog.csv`)
+
+`d_rat` is the portal's date for the member's act. `absent = 1` means the portal shows no record. `hold = 1` means do not apply; list for HP. `basis = table` means the row was transcribed from a portal table HP pasted in full; `basis = notes` means it was recorded from HP's reading during the clause pass.
+
+```csv
+instrument_id,portal_id,member,d_rat,act_type,absent,hold,basis,note
+70,71,THA,1986-05-19,ratification,0,0,notes,
+70,71,IDN,1986-07-10,ratification,0,0,notes,
+70,71,PHL,1986-09-04,ratification,0,0,notes,
+70,71,BRN,,,1,0,notes,no record; verified-absent
+70,71,MYS,,,1,0,notes,no record; verified-absent
+70,71,SGP,,,1,0,notes,no record; verified-absent
+70,71,VNM,1997-07-03,accession,0,0,notes,dormant (instrument not in force)
+70,71,MMR,1997-10-16,accession,0,0,notes,dormant (instrument not in force)
+70,71,KHM,1999-04-30,accession,0,0,notes,dormant (instrument not in force)
+70,71,LAO,,,1,0,notes,never acceded; no row expected
+71,72,MYS,1981-09-29,ratification,0,1,notes,HP read 1981-09-29; legacy file has 1981-11-29; confirm on portal
+71,72,PHL,1981-10-05,ratification,0,0,notes,
+71,72,IDN,1981-11-13,ratification,0,0,notes,
+71,72,THA,1982-02-24,ratification,0,0,notes,
+71,72,SGP,,,1,0,notes,no record; verified-absent (sole holdout)
+73.1,74.1,IDN,1983-09-19,approval,0,0,notes,sole approval
+73.1,74.1,MYS,,,1,0,notes,no record; verified-absent
+73.1,74.1,PHL,,,1,0,notes,no record; verified-absent
+73.1,74.1,SGP,,,1,0,notes,no record; verified-absent
+73.1,74.1,THA,,,1,0,notes,no record; verified-absent
+73.1,74.1,LAO,1997-07-23,accession,0,0,notes,dormant
+73.1,74.1,MMR,1997-07-23,accession,0,0,notes,dormant
+73.1,74.1,KHM,1999-04-30,accession,0,0,notes,dormant
+75,76,IDN,1976-08-10,ratification,0,0,notes,
+75,76,THA,1994-08-02,ratification,0,0,notes,"18 years after signing; genuine, do not correct"
+75,76,MYS,,,1,0,notes,no record; verified-absent
+75,76,PHL,,,1,0,notes,no record; verified-absent
+75,76,SGP,,,1,0,notes,no record; verified-absent
+75,76,BRN,1996-09-11,accession,0,0,notes,dormant
+75,76,VNM,1997-02-20,accession,0,0,notes,dormant
+75,76,LAO,1997-10-16,accession,0,0,notes,dormant
+75,76,MMR,1997-10-16,accession,0,0,notes,dormant
+75,76,KHM,1999-04-30,accession,0,0,notes,dormant
+76,77,IDN,1977-03-02,ratification,0,0,notes,same day as PHL
+76,77,PHL,1977-03-02,ratification,0,0,notes,same day as IDN
+76,77,MYS,,,1,0,notes,no record; verified-absent
+76,77,SGP,,,1,0,notes,no record; verified-absent
+76,77,THA,,,1,0,notes,no record; verified-absent
+76,77,BRN,1996-09-16,accession,0,0,notes,dormant
+76,77,VNM,1997-03-11,accession,0,0,notes,dormant
+76,77,LAO,1997-10-16,accession,0,0,notes,dormant
+76,77,MMR,1997-10-16,accession,0,0,notes,dormant
+76,77,KHM,1999-04-30,accession,0,0,notes,dormant
+53.5,56.5,IDN,2011-11-29,ratification,0,1,notes,HP read 2011-11-29; legacy file has 2003-08-29; confirm on portal
+53.7,56.7,THA,2012-09-24,ratification,0,0,notes,
+53.7,56.7,VNM,2012-12-12,acceptance,0,0,notes,
+53.7,56.7,KHM,2013-10-17,ratification,0,0,notes,
+53.7,56.7,MMR,2014-02-25,ratification,0,0,notes,
+53.7,56.7,SGP,2016-02-19,ratification,0,0,notes,
+53.7,56.7,LAO,2017-01-25,acceptance,0,0,notes,
+53.7,56.7,PHL,2017-02-28,ratification,0,0,notes,
+53.7,56.7,MYS,2017-08-22,ratification,0,0,notes,
+53.7,56.7,BRN,2020-07-09,ratification,0,0,notes,
+53.7,56.7,IDN,2022-12-06,ratification,0,0,notes,closer; = EIF
+61.1,20.1,SGP,1995-12-29,ratification,0,0,notes,
+61.1,20.1,IDN,1995-12-30,ratification,0,0,notes,
+61.1,20.1,PHL,1996-03-18,ratification,0,0,notes,
+61.1,20.1,VNM,1997-02-20,acceptance,0,0,notes,
+61.1,20.1,THA,1997-07-30,ratification,0,0,notes,
+61.1,20.1,BRN,1998-08-12,ratification,0,0,notes,= EIF
+61.1,20.1,MYS,2002-03-22,notification,0,0,notes,after EIF; no document on portal; PENDING
+61.1,20.1,LAO,1997-07-23,accession,0,0,notes,"pre-EIF, dormant to EIF"
+61.1,20.1,MMR,1997-07-23,accession,0,0,notes,"pre-EIF, dormant to EIF"
+61.1,20.1,KHM,1999-04-30,accession,0,0,notes,
+61.2,20.2,MMR,1997-12-15,ratification,0,0,notes,date = signing day; no document on portal
+61.2,20.2,MYS,1998-03-17,ratification,0,0,notes,
+61.2,20.2,LAO,1998-06-26,ratification,0,0,notes,
+61.2,20.2,BRN,1998-09-19,ratification,0,0,notes,closer; = EIF
+61.3,20.3,BRN,1999-08-02,ratification,0,0,notes,
+61.3,20.3,IDN,1999-12-07,ratification,0,0,notes,after listed EIF 1999-11-08; PENDING
+61.4,20.4,MYS,2001-12-31,ratification,0,0,notes,date = signing day
+61.4,20.4,IDN,2003-12-31,ratification,0,0,notes,closer; = EIF
+61.5,20.5,LAO,,,1,1,notes,HP read: no record; legacy file has 2010-02-01; confirm on portal
+61.5,20.5,MYS,,,1,1,notes,HP read: no record; legacy file has 2009-07-16; confirm on portal
+61.5,20.5,MMR,,,1,0,notes,no record; verified-absent
+61.5,20.5,SGP,,,1,1,notes,HP read: no record; legacy file has 2009-04-02; confirm on portal
+61.7,20.7,MYS,,,1,0,notes,no record; verified-absent
+61.7,20.7,MMR,,,1,0,notes,no record; verified-absent
+61.8,20.8,IDN,2007-11-13,ratification,0,0,notes,closer; = EIF
+61.9,20.9,MYS,2005-06-02,ratification,0,0,notes,scan confirms document date
+61.9,20.9,IDN,2008-09-08,ratification,0,0,notes,closer; = EIF
+61.11,20.11,SGP,2008-05-20,ratification,0,0,table,
+61.11,20.11,MMR,2008-06-18,ratification,0,0,table,
+61.11,20.11,LAO,2008-10-14,acceptance,0,0,table,
+61.11,20.11,KHM,2009-03-25,acceptance,0,0,table,
+61.11,20.11,THA,2009-07-24,ratification,0,0,table,
+61.11,20.11,MYS,2010-01-06,ratification,0,0,table,sixth; pivotal
+61.11,20.11,VNM,2010-06-15,approval,0,0,table,post-EIF
+61.11,20.11,IDN,2010-10-26,ratification,0,0,table,post-EIF
+61.11,20.11,BRN,2011-11-15,ratification,0,0,table,post-EIF
+61.11,20.11,PHL,2012-04-17,ratification,0,0,table,post-EIF
+61.15,20.15,MMR,2010-05-07,ratification,0,0,table,
+61.15,20.15,MYS,2010-07-19,ratification,0,0,table,
+61.15,20.15,VNM,2010-08-16,approval,0,0,table,stamp matches
+61.15,20.15,THA,2010-11-20,ratification,0,0,table,
+61.15,20.15,SGP,2010-11-22,ratification,0,0,table,
+61.15,20.15,IDN,2011-01-06,ratification,0,0,table,sixth listed; stamp matches
+61.15,20.15,BRN,2011-11-14,ratification,0,0,table,seventh listed; EIF computed from this; stamp matches
+61.15,20.15,PHL,2012-04-17,ratification,0,0,table,post-EIF
+61.15,20.15,LAO,2013-07-08,acceptance,0,0,table,post-EIF
+61.15,20.15,KHM,2013-09-09,ratification,0,0,table,post-EIF
+61.18,20.18,MMR,2012-05-23,ratification,0,0,table,
+61.18,20.18,MYS,2012-10-12,ratification,0,0,table,
+61.18,20.18,SGP,2012-10-23,ratification,0,0,table,
+61.18,20.18,VNM,2012-10-29,acceptance,0,0,table,stamp 29 Oct 2012
+61.18,20.18,LAO,2012-12-24,acceptance,0,0,table,
+61.18,20.18,BRN,2013-03-06,ratification,0,0,table,sixth listed; stamp 6 Mar 2013
+61.18,20.18,PHL,2013-11-12,ratification,0,0,table,seventh listed; EIF computed from this; stamp 12 Nov 2013
+61.18,20.18,IDN,2014-06-05,ratification,0,0,table,post-EIF
+61.18,20.18,THA,2015-02-06,ratification,0,0,table,post-EIF
+61.18,20.18,KHM,2016-10-17,ratification,0,0,table,post-EIF
+61.19,20.19,MYS,2015-01-26,ratification,0,0,table,
+61.19,20.19,SGP,2015-05-26,ratification,0,0,table,
+61.19,20.19,MMR,2015-07-08,ratification,0,0,table,
+61.19,20.19,THA,2015-09-18,ratification,0,0,table,
+61.19,20.19,VNM,2015-11-16,approval,0,0,table,
+61.19,20.19,PHL,2016-10-07,ratification,0,0,table,
+61.19,20.19,KHM,2016-10-17,ratification,0,0,table,seventh; pivotal
+61.19,20.19,LAO,2017-04-25,acceptance,0,0,table,post-EIF
+61.19,20.19,IDN,2019-01-07,ratification,0,0,table,post-EIF
+61.19,20.19,BRN,2019-11-20,ratification,0,0,table,"post-EIF; one instrument covers 61.19 and 61.21; note dated 12 Nov 2019, received 20 Nov 2019"
+61.21,20.21,SGP,2016-05-31,ratification,0,0,table,
+61.21,20.21,MYS,2016-10-11,ratification,0,0,table,
+61.21,20.21,VNM,2016-10-20,acceptance,0,0,table,
+61.21,20.21,PHL,2017-02-28,ratification,0,0,table,
+61.21,20.21,LAO,2017-03-14,acceptance,0,0,table,
+61.21,20.21,THA,2017-04-26,ratification,0,0,table,
+61.21,20.21,BRN,2019-11-20,ratification,0,0,table,seventh; pivotal; one instrument covers 61.19 and 61.21
+61.21,20.21,KHM,2021-02-16,ratification,0,0,table,post-EIF
+61.21,20.21,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.21,20.21,MMR,,,1,0,table,no record; verified-absent
+61.24,20.24,VNM,2018-11-26,acceptance,0,0,table,
+61.24,20.24,SGP,2019-01-03,ratification,0,0,table,
+61.24,20.24,MYS,2019-03-15,ratification,0,0,table,
+61.24,20.24,THA,2019-06-26,ratification,0,0,table,
+61.24,20.24,BRN,2020-08-24,ratification,0,0,table,
+61.24,20.24,LAO,2020-12-08,acceptance,0,0,table,
+61.24,20.24,KHM,2021-02-16,ratification,0,0,table,seventh; pivotal
+61.24,20.24,PHL,2022-06-23,ratification,0,0,table,post-EIF
+61.24,20.24,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.24,20.24,MMR,,,1,0,table,no record; verified-absent
+61.27,20.27,LAO,2021-01-08,acceptance,0,0,table,
+61.27,20.27,SGP,2021-04-22,ratification,0,0,table,
+61.27,20.27,VNM,2021-06-11,approval,0,0,table,
+61.27,20.27,BRN,2021-10-29,ratification,0,0,table,
+61.27,20.27,THA,2022-03-23,ratification,0,0,table,
+61.27,20.27,PHL,2022-06-23,ratification,0,0,table,
+61.27,20.27,MYS,2022-07-04,ratification,0,0,table,seventh; pivotal
+61.27,20.27,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.27,20.27,KHM,2026-03-27,ratification,0,0,table,post-EIF
+61.27,20.27,MMR,,,1,0,table,no record; verified-absent
+63.1,63.1,THA,1995-12-28,ratification,0,0,table,no document on portal
+63.1,63.1,SGP,1995-12-29,ratification,0,0,table,
+63.1,63.1,IDN,1995-12-30,ratification,0,0,table,
+63.1,63.1,PHL,1996-03-18,ratification,0,0,table,
+63.1,63.1,BRN,1999-06-14,ratification,0,0,table,
+63.1,63.1,MYS,,,1,0,table,no record; verified-absent (holdout)
+63.1,63.1,VNM,1995-12-15,accession,0,0,table,accession protocol to the parent Agreement as amended; not a ratification of 63.1
+63.1,63.1,LAO,1997-07-23,accession,0,0,table,dormant
+63.1,63.1,MMR,1997-07-23,accession,0,0,table,dormant
+63.1,63.1,KHM,1999-04-30,accession,0,0,table,dormant
+```

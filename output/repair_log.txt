@@ -125,6 +125,7 @@ R9 addendum 13E: instrument 32.2 (Second Pilot, adopted 2012-08-29 per the maste
 R9: temporal schema implemented (d_sign = d_adopt with HP exceptions; deadline_days/deadline_anchor/deadline_type + eif_lag_clause await HP; d_deadline derived from them in 00c per addendum 2; d_cutoff, dur_adopt, dur_sign, dur_eif_legacy, eif_lag_obs derived). eif_lag_obs for rat_type 2 requires k_required and is NA pending R7.
 [PASS] R9: dur_adopt defined for all non-flag_r5 dyads
 [PASS] R9: no negative dur_adopt outside flag_r5
+[PASS] A16-A: R0a relabel holds (61.10 = the 2006-12-08 block, 61.20 = the 2015-03-20 block) -- 61.1=1995-12-15; 61.10=2006-12-08; 61.2=1997-12-15; 61.20=2015-03-20
 R9 addendum 11C: MAAS family prefills staged on 30/30.1-30.6 (mapping assumed; HP confirms); applied to the authoritative template as empty-cell patches only.
 R9 addendum 12: instrument-32.1 prefills staged (terminated club MoU; d_terminated pending portal/CIL verification -> review list); applied to the authoritative template as empty-cell patches only.
 R9 addendum 13: pilot prefills staged -- d_terminated = 2020-09-20 on 32.1/32.2 (Part E resolves the addendum-12 date hunt), accession_open = open on both, full 32.2 coding, 32.4 clause-cap candidate note; empty-cell patches only.
@@ -136,9 +137,10 @@ R9 addendum 7 (immediate 12.1 check): 4 accession dyad(s) are phantom entries (m
 [PASS] addendum 7: 12.1 phantom entries surfaced for review -- 4 dyads, of which 1 with ratification records
 R9 addendum 15D/F: accession-package channel -- 5 existing R1 rows annotated in place (2 with addendum-stated verified dates: 67/KHM 1999-04-13, 54/KHM 1999-04-30), 1 new row(s) appended (54 LAO).
 R9 addendum 3B: eif_class sheet covers 245 master instruments (121 in-sample pre-filled from rat_type; HP confirms). NOTE: the plan says 244 instruments; the master file carries 245 rows -- count discrepancy for HP to reconcile.
-R9 addendum 14A: no stored 3-value inst_status dropdown found to widen on the live copy (already widened, or stored outside the known fields) -- validators accept 'expired' regardless; HP can type/paste it.
-R9 addendum 10B/11C: 11 empty cell(s) patched with spec prefills (HP fills untouched).
-R9 addendum 10B: in-place template update applied -- 0 column(s) appended (), 0 README row(s), 0 data row(s) appended; snapshot pre_update_20261024T104443Z.xlsx; cell-level diff: 0 previously filled cells altered; code baseline regenerated from spec.
+R9 addendum 16 Part 0: anomalous_dyads note column header is 'dyad_note' (column J) -- no normalisation needed.
+R9 addendum 16: 11 HP-cleared cell(s) on record (data/template_snapshots/hp_cleared_cells.csv) -- never re-patched: eif_class_master!rat_type [61.10, 61.12, 61.13, 61.14, 61.16, 61.17, 61.20, 61.22, 61.23, 61.25, 61.26].
+[PASS] A16-B: no sheet of the template is protection-locked (greying is conditional formatting only) -- 4 sheets checked
+R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.
 [PASS] R9: authoritative template present with instrument + anomalous-dyad sheets (count re-baselined, addendum 13E)
 
 --- Post-repair state ---

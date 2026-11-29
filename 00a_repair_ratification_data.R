@@ -30,6 +30,7 @@ suppressMessages({
   library(lubridate)
   library(openxlsx)
 })
+source("_template_io.R")   # shared template I/O (date-aware cell normalisation)
 
 RAW_FILE    <- "data/asean_rati_factors_tbfixed.xlsx"
 MASTER_FILE <- "data/legal_instrument_data.xlsx"
@@ -620,6 +621,21 @@ check("R9: dur_adopt defined for all non-flag_r5 dyads",
 check("R9: no negative dur_adopt outside flag_r5",
       all(d$dur_adopt[d$flag_r5 == 0] >= 0))
 
+# --- R9 addendum 16A: confirm the R0a relabel still holds -------------------
+# In the legacy file the 2006-12-08 block stored under "61.1" is 61.10 and the
+# 2015-03-20 block stored under "61.2" is 61.20 (Excel dropped the trailing
+# zero); 61.1 itself is the 1995 founding agreement, 61.2 the 1997 protocol.
+r0a_chk <- d %>%
+  filter(instrument_id %in% c("61.1", "61.10", "61.2", "61.20")) %>%
+  distinct(instrument_id, d_adopt) %>%
+  arrange(instrument_id)
+r0a_exp <- c(`61.1` = "1995-12-15", `61.10` = "2006-12-08",
+             `61.2` = "1997-12-15", `61.20` = "2015-03-20")
+check("A16-A: R0a relabel holds (61.10 = the 2006-12-08 block, 61.20 = the 2015-03-20 block)",
+      nrow(r0a_chk) == 4 &&
+        all(as.character(r0a_chk$d_adopt) == r0a_exp[r0a_chk$instrument_id]),
+      paste(sprintf("%s=%s", r0a_chk$instrument_id, r0a_chk$d_adopt), collapse = "; "))
+
 # --- R9: HP input template --------------------------------------------------
 inst_sheet <- d %>%
   group_by(instrument_id) %>%
@@ -685,6 +701,13 @@ inst_sheet <- d %>%
                                        # polcat is never overwritten by hand
     polcat_verify_flag = NA_integer_,  # addendum 15B: 1 = checked (same value
                                        # = confirmed correct)
+    related_instrument = NA_character_, # addendum 16E: optional lineage link(s),
+                                       # corpus IDs, ";"-separated
+    relation_type     = NA_character_, # addendum 16E: amends / implements /
+                                       # succeeded_by / preceded_by / rival_to /
+                                       # sibling_of / pursuant_to /
+                                       # absorbed_into_external (";"-separated,
+                                       # one per related_instrument entry)
     inst_status       = NA_character_, # addendum 12: in_force / terminated /
                                        # not_yet_in_force; harvested wholesale
                                        # from the agreements portal at R10
@@ -931,7 +954,7 @@ dyad_sheet <- d %>%
             rat_verify_flag = NA_integer_,   # addendum 4: 1 = checked
             d_rat_verified = NA_character_,  # date; same date = confirmed correct
             source = NA_character_,
-            notes = NA_character_) %>%
+            dyad_note = NA_character_) %>%   # addendum 16: header normalised
   arrange(issue, as.numeric(instrument_id), member)
 # addendum 15D/F: accession-package deposits. Five of the six dyads are
 # ALREADY on the sheet as R1 rows (the raw file recorded the accessions
@@ -947,7 +970,7 @@ a15_fix <- tibble(
   d_rat_verified  = c("1999-04-13", NA, NA, NA, "1999-04-30", NA),
   source = c("addendum 15D (HP-stated)", NA, NA, NA,
              "addendum 15F entry 13 (HP-stated)", NA),
-  notes = c("pre-admission accession (KHM admitted 1999-04-30) -> pre_accession flag; curated package (addendum 15D)",
+  dyad_note = c("pre-admission accession (KHM admitted 1999-04-30) -> pre_accession flag; curated package (addendum 15D)",
             "acceded 1997 per addendum 15D -- exact date wanted",
             "acceded Oct 1997 per addendum 15D -- exact date wanted",
             "acceded Oct 1997 per addendum 15D -- exact date wanted",
@@ -956,7 +979,7 @@ a15_fix <- tibble(
 ds_key <- paste(dyad_sheet$instrument_id, dyad_sheet$member)
 a15_key <- paste(a15_fix$instrument_id, a15_fix$member)
 hit <- match(a15_key, ds_key)
-for (cc in c("rat_verify_flag", "d_rat_verified", "source", "notes")) {
+for (cc in c("rat_verify_flag", "d_rat_verified", "source", "dyad_note")) {
   at <- hit[!is.na(hit)]
   dyad_sheet[[cc]][at] <- coalesce(dyad_sheet[[cc]][at],
                                    a15_fix[[cc]][!is.na(hit)])
@@ -968,7 +991,7 @@ a15_new <- a15_fix[is.na(hit), , drop = FALSE] %>%
   left_join(d %>% select(instrument_id, member, d_rat_current = d_rat),
             by = c("instrument_id", "member")) %>%
   select(instrument_id, member, rat_type, issue, d_adopt, d_rat_current,
-         rat_verify_flag, d_rat_verified, source, notes)
+         rat_verify_flag, d_rat_verified, source, dyad_note)
 dyad_sheet <- bind_rows(dyad_sheet, a15_new)
 logit(sprintf("R9 addendum 15D/F: accession-package channel -- %d existing R1 rows annotated in place (2 with addendum-stated verified dates: 67/KHM 1999-04-13, 54/KHM 1999-04-30), %d new row(s) appended (%s).",
               sum(!is.na(hit)), nrow(a15_new),
@@ -987,6 +1010,7 @@ readme_sheet <- tibble(field = c(
   "accession_open",
   "sunset_years / deadline_modality / parent_club_auth (addendum 14)",
   "portal_id / portal_id_proposed / polcat_verified / polcat_verify_flag (addendum 15)",
+  "addendum 16: date cells, dyad sheet, lineage, class, portal_id",
   "eif_review_flag / eif_verify_flag / d_eif_verified",
   "polcat / polcat_source / doc_type",
   "d_adopt_master / adopt_mismatch_days / d_adopt_confirmed",
@@ -1016,6 +1040,7 @@ readme_sheet <- tibble(field = c(
     "R9 addendum 13A. accession_open (dropdown), coded from the ACCESSION/PARTICIPATION ARTICLE (never inferred from observed joining): open = the article admits non-signatory member states, before or after EIF; closed = named parties only, no accession route; staged = accession opens at a clause-specified point -- record the trigger in eif_note (eif_class_master sheet). MANDATORY for rat_type 3 and 4 instruments; optional elsewhere (blank = not applicable). Risk-set effect (addendum 13B/C): open -> all member states at risk from adoption (staged: from the trigger), any consent act -- ratification, acceptance, approval, or accession -- is the event whenever it occurs, non-joiners censored at min(d_terminated, cutoff), and joiner deposits are EXCLUDED from the pivotal set but INCLUDED as events (the R6 inversion; R6 stays as-is for rat_type 1/2); closed -> non-named members are structurally ineligible (no dyads, tallied, never censored) -- a closed coding alongside recorded joiner deposits is flagged as a contradiction. NOTE: addendum 13B SUPERSEDES the 32.1 notes-cell sentence 'dyads for participants only' (addendum-12 vintage; the cell is yours to edit).",
     "R9 addendum 14. sunset_years (integer): stipulated validity period in YEARS where the text carries one (e.g. TAGP MoU Art VIII.4); blank = indefinite. inst_status gains the value 'expired': where sunset_years is filled, no extension is documented (extension date + source go in eif_note and override), and no early termination applies (addendum 12 overrides), code derives d_terminated = d_eif_final + sunset_years and inst_status = expired; expired closes the ratification window exactly like terminated. Every sunset_years instrument gets an extension-verification review row (AMEM/sectoral-body records). not_yet_in_force precedence (Part B): a not_yet_in_force status forces d_eif_final = NA regardless of the legacy d_eif (coalesce cannot encode verified-absent; a legacy d_eif on such an instrument is review-listed as a contradiction); record the BASIS for any status entry -- yours or the portal's -- in inst_status_source (free text/URL). Presumptive x rat_type 4 (Part C): deadline_type = presumptive is LEGITIMATE structure under individual activation and is no longer review-flagged there (the flag stays for rat_type 1-3). deadline_modality (dropdown): the deadline clause's modal verb {shall, should}, fill only where actually read. parent_club_auth (0/1, OPTIONAL): 1 where the family parent contains explicit club-sequencing authorization (e-ASEAN 2000 Art 3(g); Tourism Agreement 2002 Art 9(1); Charter Art 21(2) generalizes); blank = UNEXAMINED, not unauthorized -- fill only after actually reading the parent's article.",
     "R9 addendum 15. portal_id (integer): the instrument's number on the official agreements portal -- opportunistic fill during your verification pass; blank = not yet matched. portal_id_proposed is DERIVED: code extrapolates only inside runs bounded by two confirmed anchors with a constant offset (never across a break); promote a proposal by copying it into portal_id. Known anchors prefilled: 54->57, 55->58, 56->59 (+3); 60->62 (+2); 61->20 (break); 65->66 (new run). polcat verified pair (Part B): legacy polcat is NEVER overwritten by hand -- when you check a classification, set polcat_verify_flag = 1 and enter the verified code in polcat_verified (same value = confirmed correct); polcat_final = coalesce(verified, legacy) in code, conflicts derived and logged (the template's polcat_conflict column is the OLDER primary-vs-master comparison, a different thing). The two pre-column direct edits (65 ATIC -> 20; 16 -> 15) were restored to legacy and re-entered through the pair -- confirm 16. Coding-memo rules for the polcat sweep are in docs/coding_memo.md (organ-founding -> 20/2016; person-credential MRAs -> 15; thing-certificates -> sector; soft titles in sample on mechanics).",
+    "R9 addendum 16. DATE CELLS must be date-typed: a date typed as text is listed by cell address and NOT read (the merge continues with that cell as blank); placeholders such as NA in a date cell are read as blank. DYAD SHEET (anomalous_dyads): the note column is dyad_note -- start it with the act word (ratified / acceded / notified / approved / accepted) before the first ';' so the act type can be read; rat_verify_flag = 1 with a BLANK d_rat_verified is VERIFIED-ABSENT (forces no deposit, even over a legacy date -- such overrides are review-listed); you may APPEND rows for any instrument x member in the panel (issue is free text; type the ID as text so 61.10 is not read as 61.1). HP's portal reads also arrive through data/hp_inputs/dyad_backlog.csv (precedence: this sheet, then the backlog, then the legacy file) -- backlog values are never written into these cells; output/dyads_resolved.csv shows every dyad's legacy/template/backlog/final value. LINEAGE (optional): related_instrument = corpus ID(s) separated by ';', relation_type = one of amends / implements / succeeded_by / preceded_by / rival_to / sibling_of / pursuant_to / absorbed_into_external per link; proposals parsed from your notes are in output/review/lineage_proposed.csv and are promoted only when you confirm. CLASS: eif_class is read from the eif_class_master sheet ONLY; a class word in the notes column is a human marker and is never parsed (a mismatch is review-listed). portal_id is a TEXT id: numeric cells lose the trailing zero (20.10 shows as 20.1) -- data/crosswalk/portal_seed.csv holds the canonical value. k_required greys on the EFFECTIVE type coalesce(rat_type_corrected, rat_type); no cell is locked.",
     "Verified-pair discipline (R9 addendum 4): legacy d_eif is NEVER overwritten by hand. eif_review_flag = 1 (pre-filled) marks instruments failing the pivotal-set EIF-lag audit -- please prioritize those. When you CHECK an instrument's EIF date, set eif_verify_flag = 1 and enter the verified date in d_eif_verified -- enter the SAME date if the legacy value is confirmed correct, so 'confirmed correct' is distinguishable from 'never examined'. Code derives d_eif_final = coalesce(d_eif_verified, d_eif).",
     "RESOLVED: polcat now complete -- 5 instruments filled from legal_instrument_data.xlsx (polcat_source = 'master fill (R4b)'); doc_type is the master's document-type text. Where polcat_conflict = 1 the primary file and master disagree (primary kept) -- confirm which is right.",
     "Independent adoption date from legal_instrument_data.xlsx; where adopt_mismatch_days is non-zero the two sources disagree -- enter the verified date in d_adopt_confirmed (YYYY-MM-DD).",
@@ -1078,9 +1103,13 @@ TEMPLATE_PATH <- "data/hp_time_inputs_template.xlsx"
 SNAP_DIR      <- "data/template_snapshots"
 BASELINE_PATH <- file.path(SNAP_DIR, "code_baseline.xlsx")
 dir.create(SNAP_DIR, showWarnings = FALSE)
-norm_cells <- function(x) {
-  x <- trimws(as.character(x)); x[!nzchar(x) | is.na(x)] <- NA_character_; x
-}
+# norm_cells / norm_col come from _template_io.R (date-aware comparison)
+LAST_SEEN_PATH <- file.path(SNAP_DIR, "last_seen.xlsx")
+# addendum 16 D3: code writes its own date prefills as DATE-TYPED cells
+for (cc in TPL_HP_DATE_COLS$instruments)
+  inst_sheet[[cc]] <- as_date_col(inst_sheet[[cc]])
+for (cc in TPL_HP_DATE_COLS$anomalous_dyads)
+  dyad_sheet[[cc]] <- as_date_col(dyad_sheet[[cc]])
 build_template_wb <- function() {
   wb <- createWorkbook()
   addWorksheet(wb, "README"); writeData(wb, "README", readme_sheet)
@@ -1117,7 +1146,11 @@ build_template_wb <- function() {
   conditionalFormatting(wb, "instruments",
                         cols = which(names(inst_sheet) == "k_required"),
                         rows = 2:n_i, style = grey,
-                        rule = paste0("$", col_letter("rat_type"), "2<>2"))
+                        # addendum 16B: greys on the EFFECTIVE type
+                        # coalesce(rat_type_corrected, rat_type)
+                        rule = paste0('IF($', col_letter("rat_type_corrected"),
+                                      '2<>"",$', col_letter("rat_type_corrected"),
+                                      '2,$', col_letter("rat_type"), '2)<>2'))
   for (cc in c("deadline_days", "deadline_anchor"))
     conditionalFormatting(wb, "instruments",
                           cols = which(names(inst_sheet) == cc),
@@ -1151,6 +1184,24 @@ if (!file.exists(TEMPLATE_PATH)) {
     anomalous_dyads = function(df) paste(norm_cells(df$instrument_id),
                                          norm_cells(df$member)),
     eif_class_master = function(df) norm_cells(df$instrument_id))
+  stamp <- function() format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC")
+  # addendum 16 Part 0: accept either `notes` or `dyad_note` as the header of
+  # the anomalous_dyads note column and normalise it to `dyad_note` IN PLACE
+  hdr_td <- names(readWorkbook(TEMPLATE_PATH, sheet = "anomalous_dyads"))
+  if ("notes" %in% hdr_td && !"dyad_note" %in% hdr_td) {
+    snap_h <- file.path(SNAP_DIR, paste0("pre_header_", stamp(), ".xlsx"))
+    file.copy(TEMPLATE_PATH, snap_h, overwrite = TRUE)
+    wbh <- loadWorkbook(TEMPLATE_PATH)
+    writeData(wbh, "anomalous_dyads", "dyad_note",
+              startCol = match("notes", hdr_td), startRow = 1, colNames = FALSE)
+    saveWorkbook(wbh, TEMPLATE_PATH, overwrite = TRUE)
+    logit(sprintf("R9 addendum 16 Part 0: anomalous_dyads header 'notes' normalised to 'dyad_note' in place (column %s; snapshot %s).",
+                  int2col(match("notes", hdr_td)), basename(snap_h)))
+  } else {
+    logit(sprintf("R9 addendum 16 Part 0: anomalous_dyads note column header is '%s' (column %s) -- no normalisation needed.",
+                  if ("dyad_note" %in% hdr_td) "dyad_note" else "MISSING",
+                  int2col(match("dyad_note", hdr_td))))
+  }
   live <- lapply(names(spec), function(sn) readWorkbook(TEMPLATE_PATH, sheet = sn))
   names(live) <- names(spec)
   live0 <- live   # pristine copy: the cell-diff guard compares against THIS
@@ -1168,47 +1219,169 @@ if (!file.exists(TEMPLATE_PATH)) {
   })
   names(new_rows) <- names(spec)
   n_new_rows <- sum(vapply(new_rows, nrow, integer(1)))
-  pending_patches <- 0L
-  for (sn in c("instruments", "eif_class_master", "anomalous_dyads")) {
-    lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
-    for (cc in setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
-                       c("instrument_id", "member"))) {
-      sv <- norm_cells(spec[[sn]][[cc]][match(lk, sk)])
-      lv <- norm_cells(live[[sn]][[cc]])
-      pending_patches <- pending_patches + sum(!is.na(sv) & is.na(lv))
-    }
+  # addendum 16: HP's DELETIONS win too. An empty live cell is patched with a
+  # spec prefill only if HP did not clear it: last_seen.xlsx is the template
+  # as it stood at the end of the previous 00a run; a cell that held a value
+  # there and is empty now was cleared by HP and is left alone. (An upload
+  # that lacks columns last_seen had descends from an older copy -- then
+  # empties are "never filled", and everything is patched as before.)
+  # The deletion must OUTLIVE the run that detects it (last_seen is refreshed
+  # at the end of every run, after which the cell is empty there too), so
+  # every cleared cell is recorded in hp_cleared_cells.csv and is never
+  # patched again. If HP later types a value into such a cell it is simply
+  # his value.
+  CLEARED_PATH <- file.path(SNAP_DIR, "hp_cleared_cells.csv")
+  cleared_reg <- if (file.exists(CLEARED_PATH))
+    read.csv(CLEARED_PATH, colClasses = "character", stringsAsFactors = FALSE) else
+    data.frame(sheet = character(0), key = character(0), column = character(0),
+               first_seen = character(0), stringsAsFactors = FALSE)
+  ls_frames <- NULL
+  if (file.exists(LAST_SEEN_PATH)) {
+    ls_frames <- lapply(names(spec), function(sn)
+      tryCatch(readWorkbook(LAST_SEEN_PATH, sheet = sn), error = function(e) NULL))
+    names(ls_frames) <- names(spec)
+    if (!is.null(ls_frames$anomalous_dyads))
+      names(ls_frames$anomalous_dyads)[names(ls_frames$anomalous_dyads) == "notes"] <- "dyad_note"
   }
+  descends <- function(sn) !is.null(ls_frames) && !is.null(ls_frames[[sn]]) &&
+    all(names(ls_frames[[sn]]) %in% names(live0[[sn]]))
+  hp_cleared <- function(sn, cc, lk) {
+    in_reg <- paste(sn, lk, cc) %in%
+      paste(cleared_reg$sheet, cleared_reg$key, cleared_reg$column)
+    if (!descends(sn) || !cc %in% names(ls_frames[[sn]]))
+      return(in_reg)
+    lsk <- keyfun[[sn]](ls_frames[[sn]])
+    in_reg | !is.na(norm_col(ls_frames[[sn]], cc, sn)[match(lk, lsk)])
+  }
+  patch_plan <- function(sn, cc) {
+    lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
+    m <- match(lk, sk)
+    sv <- norm_col(spec[[sn]], cc, sn)[m]
+    lv <- norm_col(live[[sn]], cc, sn)
+    cand <- !is.na(sv) & is.na(lv)
+    cl <- cand & hp_cleared(sn, cc, lk)
+    list(idx = which(cand & !cl), cleared = which(cl), m = m, keys = lk)
+  }
+  patch_cols <- function(sn) setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
+                                     c("instrument_id", "member"))
+  pending_patches <- 0L
+  for (sn in names(spec))
+    for (cc in patch_cols(sn)) {
+      pl <- patch_plan(sn, cc)
+      pending_patches <- pending_patches + length(pl$idx)
+      if (length(pl$cleared)) {
+        ck <- pl$keys[pl$cleared]
+        ck <- ck[!paste(sn, ck, cc) %in%
+                   paste(cleared_reg$sheet, cleared_reg$key, cleared_reg$column)]
+        if (length(ck))
+          cleared_reg <- rbind(cleared_reg, data.frame(
+            sheet = sn, key = ck, column = cc, first_seen = format(Sys.Date()),
+            stringsAsFactors = FALSE))
+      }
+    }
+  if (nrow(cleared_reg) > 0) {
+    write.csv(cleared_reg, CLEARED_PATH, row.names = FALSE)
+    logit(sprintf("R9 addendum 16: %d HP-cleared cell(s) on record (%s) -- never re-patched: %s.",
+                  nrow(cleared_reg), CLEARED_PATH,
+                  paste(vapply(split(cleared_reg, paste0(cleared_reg$sheet, "!", cleared_reg$column)),
+                               function(g) sprintf("%s!%s [%s]", g$sheet[1], g$column[1],
+                                                   paste(g$key, collapse = ", ")), character(1)),
+                        collapse = "; ")))
+  }
+  # workbook METADATA fixes (rules, not cell content -- outside the 10B guard,
+  # which protects cell values): addendum 16B k_required greying on the
+  # effective type; addendum 14A d_terminated greying for terminated OR
+  # expired; every rule/validation range extended to the last data row
+  extend_sqref <- function(z, last_row) {
+    m <- regmatches(z, regexec("^([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$", z))[[1]]
+    if (length(m) != 5 || as.integer(m[5]) >= last_row) return(z)
+    paste0(m[2], m[3], ":", m[4], last_row)
+  }
+  fix_template_meta <- function(wb, live) {
+    n <- 0L; what <- character(0)
+    for (sn in c("instruments", "eif_class_master")) {
+      si <- match(sn, names(wb))
+      last_row <- nrow(live[[sn]]) + 1L
+      hdr <- names(live[[sn]])
+      L <- function(nm) int2col(match(nm, hdr))
+      cf <- wb$worksheets[[si]]$conditionalFormatting
+      if (length(cf)) {
+        new_cf <- cf
+        if (sn == "instruments") {
+          old_k <- sprintf("<formula>$%s2&lt;&gt;2</formula>", L("rat_type"))
+          new_k <- sprintf("<formula>IF($%s2&lt;&gt;\"\",$%s2,$%s2)&lt;&gt;2</formula>",
+                           L("rat_type_corrected"), L("rat_type_corrected"),
+                           L("rat_type"))
+          if (any(grepl(old_k, new_cf, fixed = TRUE))) {
+            new_cf <- sub(old_k, new_k, new_cf, fixed = TRUE)
+            what <- c(what, "k_required greying now follows coalesce(rat_type_corrected, rat_type)")
+          }
+          old_t <- sprintf("<formula>$%s2&lt;&gt;\"terminated\"</formula>", L("inst_status"))
+          new_t <- sprintf("<formula>AND($%s2&lt;&gt;\"terminated\",$%s2&lt;&gt;\"expired\")</formula>",
+                           L("inst_status"), L("inst_status"))
+          if (any(grepl(old_t, new_cf, fixed = TRUE))) {
+            new_cf <- sub(old_t, new_t, new_cf, fixed = TRUE)
+            what <- c(what, "d_terminated greying widened to terminated OR expired")
+          }
+        }
+        nm2 <- vapply(names(new_cf), extend_sqref, character(1), last_row = last_row)
+        if (any(nm2 != names(new_cf)))
+          what <- c(what, sprintf("%s: %d conditional-format range(s) extended to row %d",
+                                  sn, sum(nm2 != names(new_cf)), last_row))
+        n <- n + sum(new_cf != cf) + sum(nm2 != names(cf))
+        names(new_cf) <- unname(nm2)
+        wb$worksheets[[si]]$conditionalFormatting <- new_cf
+      }
+      dv <- wb$worksheets[[si]]$dataValidations
+      if (length(dv)) {
+        new_dv <- vapply(dv, function(z) {
+          sq <- regmatches(z, regexec('sqref="([^"]+)"', z))[[1]]
+          if (length(sq) != 2) return(z)
+          sub(sprintf('sqref="%s"', sq[2]),
+              sprintf('sqref="%s"', extend_sqref(sq[2], last_row)), z, fixed = TRUE)
+        }, character(1), USE.NAMES = FALSE)
+        if (any(new_dv != dv))
+          what <- c(what, sprintf("%s: %d dropdown range(s) extended to row %d",
+                                  sn, sum(new_dv != dv), last_row))
+        n <- n + sum(new_dv != dv)
+        wb$worksheets[[si]]$dataValidations <- new_dv
+      }
+    }
+    list(n = n, what = what)
+  }
+  meta_probe <- fix_template_meta(loadWorkbook(TEMPLATE_PATH), live)
+  # protection audit (addendum 16B / addendum 4: conditional formatting only,
+  # no HP-input cell may be protection-locked)
+  wb_p <- loadWorkbook(TEMPLATE_PATH)
+  prot <- vapply(seq_along(wb_p$worksheets), function(i)
+    length(wb_p$worksheets[[i]]$sheetProtection) > 0 &&
+      any(nzchar(wb_p$worksheets[[i]]$sheetProtection)), logical(1))
+  check("A16-B: no sheet of the template is protection-locked (greying is conditional formatting only)",
+        !any(prot),
+        if (any(prot)) paste("protected:", paste(names(wb_p)[prot], collapse = ", "))
+        else sprintf("%d sheets checked", length(prot)))
   if (all(lengths(missing_cols) == 0) && nrow(readme_new) == 0 &&
-      pending_patches == 0 && n_new_rows == 0) {
+      pending_patches == 0 && n_new_rows == 0 && meta_probe$n == 0) {
     logit("R9 addendum 10B: authoritative template already carries the full schema; no in-place modification needed.")
   } else {
-    snap <- file.path(SNAP_DIR, paste0(
-      "pre_update_", format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"), ".xlsx"))
+    snap <- file.path(SNAP_DIR, paste0("pre_update_", stamp(), ".xlsx"))
     file.copy(TEMPLATE_PATH, snap, overwrite = TRUE)
     wb <- loadWorkbook(TEMPLATE_PATH)
+    meta <- fix_template_meta(wb, live)
+    if (meta$n > 0)
+      logit(sprintf("R9 addendum 16B: %d workbook rule(s) rewritten in place (metadata, no cell values): %s.",
+                    meta$n, paste(meta$what, collapse = "; ")))
     # addendum 14A: widen the stored inst_status dropdown on the LIVE copy
-    # to admit 'expired' -- a validation rule is workbook metadata, not cell
-    # content, so the 10B guard (which protects cell values) is not in play;
-    # idempotent via the negative lookahead
+    # to admit 'expired' (idempotent via the negative lookahead)
     dv_widen <- function(x)
       gsub("in_force,terminated,not_yet_in_force(?!,expired)",
            "in_force,terminated,not_yet_in_force,expired", x, perl = TRUE)
-    dv_hits <- 0L
     for (wsn in seq_along(wb$worksheets)) {
-      for (fld in c("dataValidations", "extLst")) {
-        cur <- tryCatch(wb$worksheets[[wsn]][[fld]], error = function(e) NULL)
-        if (is.null(cur) || !length(cur)) next
-        new <- dv_widen(cur)
-        if (!identical(new, cur)) {
-          wb$worksheets[[wsn]][[fld]] <- new
-          dv_hits <- dv_hits + sum(new != cur)
-        }
+      cur <- wb$worksheets[[wsn]]$dataValidations
+      if (length(cur) && !identical(dv_widen(cur), cur)) {
+        wb$worksheets[[wsn]]$dataValidations <- dv_widen(cur)
+        logit("R9 addendum 14A: live inst_status dropdown widened to include 'expired'.")
       }
-    }
-    if (dv_hits > 0) {
-      logit(sprintf("R9 addendum 14A: live inst_status dropdown widened to include 'expired' (%d stored validation rule(s) rewritten).", dv_hits))
-    } else {
-      logit("R9 addendum 14A: no stored 3-value inst_status dropdown found to widen on the live copy (already widened, or stored outside the known fields) -- validators accept 'expired' regardless; HP can type/paste it.")
     }
     # append new rows FIRST (values for the live sheet's existing columns;
     # new-column values follow via the column append, which runs on the
@@ -1247,7 +1420,7 @@ if (!file.exists(TEMPLATE_PATH)) {
         n_added <- n_added + 1L
       }
       # registry hook: dropdowns/formatting for newly added columns go here
-      # (eif_lag_late needs none)
+      # (eif_lag_late, related_instrument, relation_type need none)
       if (sn == "instruments" && "deadline_modality" %in% mcs)
         dataValidation(wb, sn,
                        col = ncol(live[[sn]]) + match("deadline_modality", mcs),
@@ -1262,53 +1435,59 @@ if (!file.exists(TEMPLATE_PATH)) {
         pos_status <- ncol(live[[sn]]) + match("inst_status", mcs)
         dataValidation(wb, sn, col = pos_status,
                        rows = 2:(nrow(live[[sn]]) + 1), type = "list",
-                       value = '"in_force,terminated,not_yet_in_force"')
+                       value = '"in_force,terminated,not_yet_in_force,expired"')
         if ("d_terminated" %in% mcs) {
           grey12 <- createStyle(bgFill = "#D9D9D9")
           conditionalFormatting(wb, sn,
                                 cols = ncol(live[[sn]]) + match("d_terminated", mcs),
                                 rows = 2:(nrow(live[[sn]]) + 1), style = grey12,
-                                rule = paste0("$", int2col(pos_status),
-                                              '2<>"terminated"'))
+                                rule = paste0("AND($", int2col(pos_status),
+                                              '2<>"terminated",$',
+                                              int2col(pos_status), '2<>"expired")'))
         }
       }
     }
     if (nrow(readme_new) > 0)
       writeData(wb, "README", readme_new,
                 startRow = nrow(live_readme) + 2, colNames = FALSE)
-    # empty-cell prefill patches: spec values (e.g. MAAS facts) written only
-    # where the live cell is EMPTY -- HP fills always win; every patch is
-    # itself checked by the cell diff below (empty -> value is permitted)
-    n_patched <- 0L
-    for (sn in c("instruments", "eif_class_master", "anomalous_dyads")) {
-      lk <- keyfun[[sn]](live[[sn]]); sk <- keyfun[[sn]](spec[[sn]])
-      common <- setdiff(intersect(names(spec[[sn]]), names(live[[sn]])),
-                        c("instrument_id", "member"))
-      for (cc in common) {
-        sv <- spec[[sn]][[cc]][match(lk, sk)]
-        lv <- norm_cells(live[[sn]][[cc]])
-        idx <- which(!is.na(norm_cells(sv)) & is.na(lv))
-        for (i in idx) {
+    # empty-cell prefill patches: spec values written only where the live
+    # cell is EMPTY and HP has not cleared it -- HP fills AND deletions win;
+    # every patch is itself checked by the cell diff below (empty -> value is
+    # permitted). Date prefills are written as DATE-TYPED cells.
+    n_patched <- 0L; n_respected <- 0L; respected <- character(0)
+    for (sn in names(spec)) {
+      for (cc in patch_cols(sn)) {
+        pl <- patch_plan(sn, cc)
+        sv <- spec[[sn]][[cc]][pl$m]
+        for (i in pl$idx) {
           writeData(wb, sn, sv[i],
                     startCol = match(cc, names(live[[sn]])), startRow = i + 1,
                     colNames = FALSE)
           n_patched <- n_patched + 1L
+        }
+        if (length(pl$cleared)) {
+          n_respected <- n_respected + length(pl$cleared)
+          respected <- c(respected, sprintf("%s!%s [%s]", sn, cc,
+                                            paste(pl$keys[pl$cleared], collapse = ", ")))
         }
       }
     }
     if (n_patched > 0)
       logit(sprintf("R9 addendum 10B/11C: %d empty cell(s) patched with spec prefills (HP fills untouched).",
                     n_patched))
+    if (n_respected > 0)
+      logit(sprintf("R9 addendum 16: %d HP-CLEARED cell(s) left empty (a code prefill was deleted by HP since the last run; deletions win): %s.",
+                    n_respected, paste(respected, collapse = "; ")))
     saveWorkbook(wb, TEMPLATE_PATH, overwrite = TRUE)
     # cell-level diff guard: no previously present cell may change (compared
-    # against the PRISTINE pre-update frames -- appended rows are additions,
-    # not alterations, and are not diffed)
+    # against the PRISTINE pre-update frames, date-aware -- appended rows are
+    # additions, not alterations, and are not diffed)
     altered <- character(0)
     for (sn in names(spec)) {
       post <- readWorkbook(TEMPLATE_PATH, sheet = sn)
       for (cc in names(live0[[sn]])) {
-        pre_v <- norm_cells(live0[[sn]][[cc]])
-        post_v <- norm_cells(post[[cc]])[seq_along(pre_v)]
+        pre_v <- norm_col(live0[[sn]], cc, sn)
+        post_v <- norm_col(post, cc, sn)[seq_along(pre_v)]
         bad <- which(!is.na(pre_v) & (is.na(post_v) | pre_v != post_v))
         if (length(bad))
           altered <- c(altered, sprintf("%s!%s rows %s", sn, cc,
@@ -1327,6 +1506,9 @@ if (!file.exists(TEMPLATE_PATH)) {
                   paste(unlist(missing_cols), collapse = ", "),
                   nrow(readme_new), n_new_rows, basename(snap)))
   }
+  # the template as this run leaves it = the reference for detecting HP's
+  # deletions on the next run
+  file.copy(TEMPLATE_PATH, LAST_SEEN_PATH, overwrite = TRUE)
 }
 # re-baselined per addendum 13E: the anomalous-dyad sheet also carries the
 # entered Second Pilot pivotal-roster rows (flag_a13e x flag_r1), so the
