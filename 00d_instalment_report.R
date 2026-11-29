@@ -200,10 +200,15 @@ moved <- moved %>% arrange(d_adopt) %>% mutate(title = substr(title, 1, 70))
 add(sprintf("**Instruments that moved (%d), in adoption order:**", nrow(moved)), "", md_table(moved), "")
 TWELVE <- c("61.10", "61.12", "61.13", "61.14", "61.16", "61.17", "61", "61.20", "61.22", "61.23", "61.25", "61.26")
 extra <- setdiff(inst_now$instrument_id[inst_now$in_estimation_sample == 0], TWELVE)
-if (length(extra))
-  add(sprintf("The addendum names twelve; **%d leave**. The extra one is %s: its master class is `%s`, and the class rule is applied uniformly.",
+replies <- rd_csv("data/hp_inputs/hp_replies.csv")
+reply_on <- function(it) if (is.null(replies)) NULL else { r <- replies[replies$item %in% it, , drop = FALSE]; if (nrow(r)) r[nrow(r), ] else NULL }
+if (length(extra)) {
+  r43 <- reply_on("sample_43")
+  add(sprintf("The addendum names twelve; **%d leave**. The extra one is %s: its master class is `%s`, and the class rule is applied uniformly.%s",
               sum(inst_now$in_estimation_sample == 0), ids(extra),
-              paste(unique(inst_now$class_excluded[inst_now$instrument_id %in% extra]), collapse = "/")), "")
+              paste(unique(inst_now$class_excluded[inst_now$instrument_id %in% extra]), collapse = "/"),
+              if (!is.null(r43) && "43" %in% extra) sprintf(" HP confirmed this on %s: \"%s\"", r43$date, r43$reply) else ""), "")
+}
 def <- fin %>% filter(deferral_ext == 1)
 add(sprintf("**Deferral extension (default off):** the %d `auto_deferral` instruments carry %d dyads, %d of them dated (%d inside the window). With the switch on they return as rat_type 4 / `fixed_date_individual`.",
             n_distinct(def$instrument_id), nrow(def), sum(!is.na(def$d_rat)), sum(def$status == 1)), "")
@@ -415,6 +420,9 @@ add("## 8. Task ledger", "")
 n_r1 <- sum(fin$flag_r1); n_r5 <- sum(fin$flag_r5)
 ho_get <- function(col, f) if (is.null(ho)) NA else ho[[f]][ho$column == col][1]
 pilot_done <- file.exists("data/portal/pilot_instruments.csv")
+HOLD_FILE <- "data/portal/HOLD.txt"
+hold_on <- file.exists(HOLD_FILE)
+hold_since <- if (hold_on) trimws(sub("^[^:]*:", "", grep("^\\s*since\\s*:", readLines(HOLD_FILE, warn = FALSE), value = TRUE, ignore.case = TRUE)[1])) else NA_character_
 pilot_note <- if (file.exists("output/review/r10_pilot_status.txt")) paste(readLines("output/review/r10_pilot_status.txt"), collapse = " ") else
   "not yet attempted in this run (see the separate Part L report)"
 ledger <- tibble::tribble(
@@ -434,7 +442,9 @@ ledger <- tibble::tribble(
   "R8 fractional IDs distinct", "blocked on HP", "fractional_confirm_distinct untouched (blank is read as distinct)",
   "R9 HP template and merge (addenda 1-16)", "partial", sprintf("instalment %d merged; see item 3 for what is open", INSTALMENT),
   "R10 portal scrape",
-  if (pilot_done) "partial (pilot run)" else if (grepl("^BLOCKED", pilot_note)) "blocked (portal not reachable from this environment)" else "not started",
+  if (hold_on) sprintf("on hold since %s (HP reports the portal compromised)%s", hold_since, if (pilot_done) "; pilot run on pages captured earlier" else "; pilot not run")
+  else if (pilot_done) "partial (pilot run)"
+  else if (grepl("^BLOCKED", pilot_note)) "blocked (portal not reachable from this environment)" else "not started",
   pilot_note,
   "00a repair + template update", "done", "in-place updater now keeps HP's deletions as well as HP's fills",
   "00c merge", "done", "runs clean on instalment 7; all hard gates green",
@@ -452,7 +462,8 @@ add(md_table(ledger), "",
     "2. **A run driver and a regression suite for the updater and the merge.** One script that runs `00a -> 00c -> 00b -> 01-05 -> 00d` and refuses the model scripts unless every hard gate is green, plus small fixture workbooks for the cases met so far (a cell HP cleared, a text-typed date, a numeric ID that lost its zero, a duplicate dyad row), so that no future change can touch a filled HP cell unnoticed.",
     "3. **Ready-made alternates for the two decisions pending with HP.** The main table (`02`) re-estimated with the deferral extension on, and with participating-only and individual activation pooled as the reference (the participating-only reference rests on 3 instruments and 12 events), so each decision can be read off a table.",
     "",
-    "The R10 pilot itself is not on this list: the parser is written, but it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", "")
+    if (hold_on) sprintf("The R10 pilot is not on this list: it is on hold since %s, when HP reported the portal compromised (`%s`). Once HP lifts the hold it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", hold_since, HOLD_FILE)
+    else "The R10 pilot itself is not on this list: the parser is written, but it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", "")
 
 # --- 9. Departures -----------------------------------------------------------------------
 add("## 9. Departures from the addendum as written", "")
@@ -464,6 +475,33 @@ if (length(i0)) {
   add(dep[(i0[1] + 1):(if (length(i1)) i1[1] - 1 else length(dep))])
 } else add("_See the implementation notes at the end of the recorded addendum._")
 add("")
+
+# --- 10. Since the first report ------------------------------------------------------------
+wt <- rd_csv("output/review/waiting_on_portal.csv")
+if ((!is.null(replies) && nrow(replies)) || hold_on || !is.null(wt)) {
+  add("## 10. Since the first report: HP's replies, the portal hold, what waits on the portal", "")
+  if (!is.null(replies) && nrow(replies))
+    add("**HP's replies on file** (`data/hp_inputs/hp_replies.csv`; a reply changes no value by itself):", "",
+        md_table(replies %>% transmute(date, about = ifelse(is.na(instrument_id), item, paste0(item, " (", instrument_id, ")")),
+                                       `HP's words` = reply, effect)), "")
+  if (hold_on)
+    add(sprintf("**Portal hold, in force since %s** (`%s`). While it stands, `r10_portal_pilot.R` makes no request to the portal and reads a saved page only if `data/portal/raw/_provenance.csv` gives it a capture date before the hold. Only HP lifts it. The report of a compromise was not checked from the build environment, which could never reach the host.",
+                hold_since, HOLD_FILE), "")
+  if (!is.null(wt) && nrow(wt)) {
+    add("**What waits on the portal** (`output/review/waiting_on_portal.csv`, built by the merge):", "",
+        md_table(wt %>% group_by(group) %>%
+                   summarise(rows = n(), `portal is the only source` = sum(portal_needed %in% c("yes", "yes (the record and its scan)", "yes (the title on the listing row)")),
+                             `CIL or the text also serves` = sum(grepl("CIL|only where|no for HP", portal_needed)), .groups = "drop")), "")
+    wa <- wt %>% filter(grepl("^A\\.|^E\\.", group)) %>%
+      transmute(group = sub("^([A-Z])\\..*$", "\\1", group),
+                item = ifelse(!is.na(instrument_id), paste0(instrument_id, ifelse(is.na(member), "", paste0("/", member))),
+                              sprintf("%s item(s)", n)),
+                `what waits` = ifelse(nchar(what) > 150, paste0(substr(what, 1, 147), "..."), what),
+                `portal needed` = portal_needed,
+                meanwhile = ifelse(nchar(meanwhile) > 90, paste0(substr(meanwhile, 1, 87), "..."), meanwhile))
+    add("HP's own reads (group A) and the two open items the portal cannot settle (group E):", "", md_table(wa), "")
+  }
+}
 
 writeLines(out, "output/instalment_report.md")
 cat(sprintf("Instalment report written to output/instalment_report.md (%d lines).\n", length(out)))

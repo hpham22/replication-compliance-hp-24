@@ -489,8 +489,9 @@ Recorded 2026-11-29 with the merge of HP's seventh template instalment
 
 1. **Thirteen instruments leave the estimation sample, not twelve.** The
    twelve named ones and instrument 43, whose master class is `auto_lapse`
-   (fixed-date EIF 2005-08-31). The class rule is applied uniformly; if 43
-   should stay, the master class is the lever.
+   (fixed-date EIF 2005-08-31). The class rule is applied uniformly. HP
+   confirmed on 2026-11-29 that 43 stays out: "Yes, 43 should stay out of
+   sample since it's an "auto_lapse"."
 2. **Commit per part.** Parts A-E and J are implemented in one merge script
    and were committed together, with the Part A, C and D input files in
    their own commits. Parts 0, F, G, H and I each have a commit.
@@ -548,11 +549,15 @@ Recorded 2026-11-29 with the merge of HP's seventh template instalment
   covers 26.3 and 26.4; the Philippines 2012-04-17 also covers 78.
 * The master note on row 76 reads "Absorbed into APTERR (outside corpus)".
   The known lineages give that to 73. It is listed for HP's look in
-  `lineage_proposed.csv`; the note may sit on the wrong row.
+  `lineage_proposed.csv`; the note may sit on the wrong row. (HP replied on
+  2026-11-29; see the last section.)
 * On 61.3 Indonesia's deposit is last in date order but falls after the
   listed EIF, so `closers.csv` names Brunei there (registry: unresolved).
 
-### Part L: outcome of the R10 pilot (reported separately)
+### Part L: outcome of the R10 pilot (as reported on 2026-11-29)
+
+*This block is the record of the first report. The section after it says
+what has changed since: the hold, and the corrections to the script.*
 
 * **Reachability check, 2026-11-29:** one request for
   `https://agreement.asean.org/robots.txt`. The environment's outbound proxy
@@ -577,3 +582,126 @@ Recorded 2026-11-29 with the merge of HP's seventh template instalment
   real page. Its code paths were exercised on made-up pages outside the
   repository; that shows the script runs, not that it reads the portal
   correctly. The listing URL pattern is also unknown until first contact.
+
+### After the report: HP's replies of 2026-11-29, and the portal hold
+
+The report closed with three questions. HP's replies, verbatim:
+
+> 1. Yes, 43 should stay out of sample since it's an "auto_lapse".
+> 2. 76 in the current dataset, but could be 73 on portal_id. I cannot check
+>    this yet, since the ASEAN official database has been hijacked.
+> 3. Remind of what this pilot is about, and the nature of my task in
+>    relation to your two questions.
+
+Replies 1 and 2 are kept in `data/hp_inputs/hp_replies.csv`, which the merge
+reads. A reply changes no value by itself.
+
+**43.** Confirmed out. No number moves: the class rule had already excluded
+it. The merge log's departure line now cites the reply.
+
+**The note on master row 76.** Untouched, and parked until HP can check. The
+note stays where HP typed it, no `absorbed_into_external` link is promoted,
+and the reply is shown beside the proposal in
+`output/review/lineage_proposed.csv` (column `hp_reply`). What the files
+already hold, so that the check is short when HP comes to it:
+
+| corpus ID | instrument | portal number (HP's `portal_id` cell) |
+|---|---|---|
+| 72 | Basic Agreement on ASEAN Industrial Projects, 1980 | 73 |
+| 73 | Agreement on the ASEAN Food Security Reserve, 1979 | 74 |
+| 75 | Search-and-rescue agreement for ships, 1975 | 76 |
+| 76 | Search-and-rescue agreement for aircraft, 1972 | 77 |
+
+HP's own note on master row 73 already records the absorption into APTERR,
+and the known lineages of Part E give it to corpus 73. Read as portal
+numbers, 73 is the Industrial Projects agreement and 76 the ships agreement.
+The only place where a corpus ID and its portal number differ by three is
+the block corpus 53 to 56 (portal 56 to 59). All of these pairs are HP's own
+portal reads: they agree with one another, and none was checked against the
+portal from here.
+
+**The portal.** HP reports it hijacked. The pilot is on hold:
+`data/portal/HOLD.txt`. While that file exists `r10_portal_pilot.R` makes no
+request, whatever flag it is given, and reads a saved page only if
+`data/portal/raw/_provenance.csv` gives it a capture date before the hold.
+Only HP lifts the hold. The report was not checked from the build
+environment, which could never reach the host.
+
+**Question 3** was answered in conversation. The short version is in
+`data/portal/raw/README.md` ("What the pilot is, and HP's part").
+
+**What waits on the portal.** `output/review/waiting_on_portal.csv`, built by
+the merge from the data: HP's own reads (holds, the 61.5 and 61.7 re-reads,
+unresolved registry entries, undated deposit records, the coverage gap), the
+pilot, and what the full scrape is to bring. A column says where CIL or the
+treaty text serves as well, and two open items are listed apart because the
+portal cannot settle them (61.1/MYS and 61.2/MMR: HP's read is on file and
+found no document there).
+
+**Two review rows added, one closed.**
+
+* Added: a closing deposit that an examined EIF implies but the file does
+  not hold. Unanimity, EIF examined by HP, nine of ten deposits on file:
+  7/MYS (EIF 2025-07-31) and 33.8/KHM (EIF 2023-01-10). Both fall after the
+  cutoff, so no model changes before the cutoff refresh; meanwhile
+  `closers.csv` names the ninth depositor on each.
+* Closed: the "Flight Crew Licensing MRA: no confident ID match" seed row.
+  52.12 carries that name, `not_yet_in_force` and its status source.
+
+**Corrections to `r10_portal_pilot.R`.** A review of the script against
+made-up pages found faults. None had touched any data, because the pilot
+never ran. Corrected:
+
+* Offline is now the default and `--online` the only mode that makes a
+  request. Any other argument stops the script, so a mistyped flag cannot
+  reach the portal.
+* A "no record" row of the backlog agrees only on a page whose deposit table
+  was read under its heading and shows at least one member's row. Before, an
+  unreadable or empty page confirmed every "no record" row, which on 61.5 and
+  61.7 is every backlog row.
+* The script no longer stops with an error when only listing pages, or only
+  detail pages, are present.
+* Detail-page ids: the crosswalk now also takes them from HP's
+  `inst_status_source` cells. 32 of the 36 pilot instruments have one on file
+  (18 before); only portal 56.5, 56.7, 20 and 20.6 are missing.
+* Test 1 compares the document type as well as the date, reports a second
+  row for one member, and reports portal rows that HP's pasted table lacks. A
+  Timor-Leste row is listed, not failed.
+* Test 3 compares in both directions and lists the portal's value where HP's
+  cell is blank. The EIF date is never taken from a date quoted inside the
+  clause.
+* A listing row is matched on the detail-page id where one is on file, and
+  the portal number printed on the page is compared with the one on file, so
+  the crosswalk is tested directly. A page whose title belongs to another
+  instrument is reported and not used.
+* robots.txt: wildcards, end anchors, Crawl-delay, a byte-order mark and
+  CR-only line ends are handled; an HTML page served in its place stops the
+  run.
+* A refusal, a throttle or a time-out at any point ends the requests of that
+  run. Redirects are followed only inside the host, one polite request per
+  hop. A page that does not look like a portal page is not cached under the
+  expected name. Every request is logged.
+* The capture date of a hand-saved page comes from `_provenance.csv`, since a
+  file's time stamp does not survive an upload.
+* The status file no longer erases an earlier record:
+  `output/review/r10_pilot_log.txt` keeps every state reported, and the
+  status line gives a verdict per test.
+* The addendum-9 check is coded: `consent_act` against the portal's record
+  type, for information.
+
+Still open in the script: the address of the listing pages other than the
+site root is not known, so the online mode requests the root and the detail
+pages only. `tests/test_r10_pilot.R` runs 82 checks on made-up pages with no
+network request. They show the script's logic. They do not show that the
+parser reads the real portal: that needs real pages.
+
+**Noticed in passing, for HP (nothing changed).**
+
+* The master note on 81 (AATHP) says "In force 15.5 months after signing".
+  The dates on file give 17.5 months (2002-06-10 to 2003-11-25), which is
+  what case entry 24 says.
+* 43.12 and 43.13 are in the estimation sample as `deposit_unanimous` on the
+  code prefill. Their EIF on file is 2007-03-08, 90 days after signing, and
+  all five deposits on each are later, which is what entry into force by
+  lapse of time looks like. Both are on the review list (pivotal deposits
+  after the EIF under unanimity). Their class is HP's call.

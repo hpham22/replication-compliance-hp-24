@@ -1,0 +1,4 @@
+date,item,instrument_id,member,reply,effect
+2026-11-29,sample_43,43,,"Yes, 43 should stay out of sample since it's an ""auto_lapse"".","43 stays outside the estimation sample on its master class (auto_lapse). No value changes: the class rule had already excluded it."
+2026-11-29,lineage_note_76,76,,"76 in the current dataset, but could be 73 on portal_id. I cannot check this yet, since the ASEAN official database has been hijacked.","Parked until HP can check on the portal. The note stays on master row 76 as HP typed it and no absorbed_into_external link is promoted."
+2026-11-29,portal_state,,,"I cannot check this yet, since the ASEAN official database has been hijacked.","R10 pilot on hold (data/portal/HOLD.txt): no request to the portal, and no page saved from it since the hold is read, until HP says the portal is restored."

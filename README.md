@@ -15,7 +15,7 @@ All analysis in R. Run scripts in order from the repository root:
 | `03_discretion.R` | H3 delms models on the delegation-coded subsample | `output/tables/tab_cox_discretion.*` |
 | `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addenda, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them; addendum 16G columns (anomaly exclusion, family-clustered SEs, family random effect alongside the member frailty, one dyad per deposit batch, deferral extension on, `avzcomplex` control) | `output/tables/tab_robustness*.txt`, `tab_robustness_a16.*`, `output/robustness_notes.txt` |
 | `05_exploratory.R` | Deadline-as-pivotality-patch test (R9 addendum 2): within rat_type 1, hard-deadline vs no-deadline hazards; exploratory only; activates after 00c merges `deadline_type` | `output/tables/tab_exploratory_deadline_rt1.txt`, `output/figures/fig_km_deadline_rt1.pdf` |
-| `r10_portal_pilot.R` | R10 pilot (addendum 16L): reachability check, polite cached fetch of the pilot pages, parse, four acceptance tests. `--offline` parses pages saved under `data/portal/raw/` and never touches the network. The portal is not reachable from the build environment, so the pilot has not run (see `output/review/r10_pilot_status.txt`, `data/portal/raw/README.md`) | `data/portal/pilot_scope.csv`; once pages exist: `data/portal/pilot_instruments.csv`, `pilot_deposits.csv`, `output/review/r10_pilot_mismatch.csv` |
+| `r10_portal_pilot.R` | R10 pilot (addendum 16L): parse the pilot pages and run the four acceptance tests against HP's hand reads. The default parses pages saved under `data/portal/raw/` and never touches the network; `--online` (reachability check, then a polite cached fetch) is the only mode that makes a request. **On hold since 2026-11-29** (`data/portal/HOLD.txt`: HP reports the portal compromised): while that file exists the script makes no request and reads only pages captured before the hold. The pilot has not run (see `output/review/r10_pilot_status.txt`, `data/portal/raw/README.md`). `tests/test_r10_pilot.R` checks the script on made-up pages, with no network request | `data/portal/pilot_scope.csv`; once pages exist: `data/portal/pilot_instruments.csv`, `pilot_deposits.csv`, `output/review/r10_pilot_checks.csv`, `r10_pilot_mismatch.csv` |
 | `00d_instalment_report.R` | Run last. Assembles the nine-item instalment report of addendum 16K from the outputs above and from the previous instalment's committed outputs (read from git history) | `output/instalment_report.md`, `output/tables/composition_by_instalment.csv` |
 
 `docs/case_illustrations.md` is the case-illustrations log (R9 addendum 8):
@@ -36,8 +36,10 @@ and the sample loaders. `_template_io.R` holds the template readers shared by
 * *Inputs kept beside the template:* `data/hp_inputs/dyad_backlog.csv` (HP's
   portal reads; never written into HP-input cells),
   `data/hp_inputs/joint_instruments.csv`, `data/anomaly_registry.csv`
-  (resolution codes and the `with_without` flag), and
-  `data/crosswalk/portal_seed.csv` (confirmed corpus-to-portal pairs).
+  (resolution codes and the `with_without` flag),
+  `data/crosswalk/portal_seed.csv` (confirmed corpus-to-portal pairs), and
+  `data/hp_inputs/hp_replies.csv` (answers HP gave in conversation, verbatim
+  and dated; a reply changes no value by itself).
   Instrument keys are corpus IDs everywhere; portal numbers live only in
   `portal_id`.
 * *Deposit dates:* `d_rat_final` takes the template entry, then the backlog,
@@ -65,7 +67,10 @@ and the sample loaders. `_template_io.R` holds the template readers shared by
 * *For HP:* `output/hp_review_list.csv` carries a `type` and a `needs`
   column; `output/review/hp_outstanding.csv` gives filled / applicable /
   outstanding per column; `output/review/note_pointers.csv` and
-  `lineage_proposed.csv` wait for confirmation.
+  `lineage_proposed.csv` wait for confirmation;
+  `output/review/waiting_on_portal.csv` lists everything that needs the
+  Secretariat's portal (HP's own reads, the pilot, the full scrape) and says
+  where CIL or the treaty text serves as well.
 
 **Blocked on HP inputs** (see the BLOCKED section of `output/repair_log.txt`):
 fill and return `data/hp_time_inputs_template.xlsx` — instrument names
