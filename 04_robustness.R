@@ -10,7 +10,13 @@
 #   BLOCKED until HP template returns: signature-anchored DV (d_sign),
 #   true deadline subset (d_deadline), k_share continuous moderator
 #   (k_required). flag_r5 rows are already excluded upstream (00b).
+#   R9 addendum 16, Part G (separate table): anomaly exclusion, family-
+#   clustered SEs, family random effect alongside the member frailty, one
+#   dyad per deposit batch, deferral extension on, avzcomplex control.
+# The estimation sample excludes the class-excluded instruments (addendum
+# 16B); the deferral extension enters one robustness column only.
 # Outputs: output/tables/tab_robustness.txt/.tex, tab_robustness_mi.txt,
+#          output/tables/tab_robustness_a16.txt/.tex/.csv,
 #          output/robustness_notes.txt
 # =============================================================================
 
@@ -43,7 +49,7 @@ m3   <- coxph(fS(f3), data = panel, cluster = instrument_id)      # baseline
 # dyads (flag_a13e) also carry flag_r1 (deposit dates pending CIL) but are
 # NOT accession dyads -- they stay in the baseline as window-closed
 # censored interim, so the zero-flag_r1 identity holds only outside them.
-panel_full <- readRDS("data/panel_main.rds")
+panel_full <- load_full_panel()   # estimation sample incl. accession dyads
 if (!"flag_a13e" %in% names(panel)) panel$flag_a13e <- 0L
 stopifnot(sum(panel$flag_r1[panel$flag_a13e == 0]) == 0)
 m_acc <- coxph(fS(f3), data = panel_full, cluster = instrument_id)
@@ -191,7 +197,7 @@ if (has_rt4) {
                                 ref = "non-interdependent"))
   m_pool <- coxph(fS(event_ivl ~ zkofecgi_adopt * rat_type_f),
                   data = panel_pool, cluster = instrument_id)
-  panel_acc4 <- readRDS("data/panel_main.rds") %>%
+  panel_acc4 <- load_full_panel() %>%
     filter(accession == 0 | rat_type == 4)
   m_acc4 <- coxph(fS(f3), data = panel_acc4, cluster = instrument_id)
 }
@@ -245,6 +251,216 @@ write_hr_table(
     if (has_rt4) "'acc. kept rt4' retains accession dyads for rat_type 4 instruments only (behaviorally identical to ratifications; nobody pivotal).",
     "Discrete-time cloglog cross-check reported in output/robustness_notes.txt."),
   term_labels = term_labels)
+
+# =============================================================================
+# R9 addendum 16, Part G: six additions. The headline specification (Model 3)
+# is unchanged; each column below is that specification on a different sample
+# or with a different error structure.
+#   1. anomaly exclusion: every instrument or dyad with with_without = 1 in
+#      data/anomaly_registry.csv dropped
+#   2. standard errors clustered by family (parent_family) instead of instrument
+#   3. a family-level random effect alongside the member frailty
+#   4. batch sensitivity: one dyad per deposit_batch_id (earliest-adopted
+#      instrument)
+#   5. the deferral extension switched on (six auto_deferral instruments back
+#      as rat_type 4 / fixed_date_individual; OFF in every headline model)
+#   6. avzcomplex as a technicality control on the subsample that has it
+# =============================================================================
+for (cc in c("anomaly_ww", "deposit_batch_id", "parent_family"))
+  if (!cc %in% names(panel)) stop(sprintf("panel lacks %s -- re-run 00c and 00b", cc))
+# sample actually used by the model: rows with the adoption-year divergence
+# score (KOF coverage at the adoption year decides this; listwise)
+samp <- function(p) {
+  p <- p %>% filter(!is.na(zkofecgi_adopt))
+  c(instruments = n_distinct(p$instrument_id),
+    dyads = nrow(distinct(p, instrument_id, member)),
+    events = sum(p$event_ivl))
+}
+samp_all <- function(p) c(instruments = n_distinct(p$instrument_id),
+                          dyads = nrow(distinct(p, instrument_id, member)),
+                          events = sum(p$event_ivl))
+# 1. anomaly exclusion
+p_anom <- panel %>% filter(anomaly_ww == 0)
+m_anom <- coxph(fS(f3), data = p_anom, cluster = instrument_id)
+# 2. family-clustered SEs (same point estimates as the baseline)
+m_fam <- coxph(fS(f3), data = panel, cluster = parent_family)
+# 4. one dyad per deposit batch: among EVENT dyads that share a batch, keep
+#    the earliest-adopted instrument's dyad and drop the rest of the batch
+batch_keep <- panel %>%
+  filter(event == 1, !is.na(deposit_batch_id)) %>%
+  distinct(instrument_id, member, deposit_batch_id, d_adopt) %>%
+  group_by(deposit_batch_id) %>%
+  arrange(d_adopt, suppressWarnings(as.numeric(instrument_id)), .by_group = TRUE) %>%
+  mutate(keep = row_number() == 1, in_panel_batch = n()) %>%
+  ungroup()
+batch_drop <- batch_keep %>% filter(!keep) %>%
+  transmute(key = paste(instrument_id, member)) %>% pull(key)
+p_batch <- panel %>% filter(!paste(instrument_id, member) %in% batch_drop)
+m_batch <- coxph(fS(f3), data = p_batch, cluster = instrument_id)
+# 5. deferral extension on
+p_def <- load_main_panel(include_deferral_extension = TRUE)
+m_def <- coxph(fS(f3), data = p_def, cluster = instrument_id)
+n_def_dyads <- nrow(distinct(p_def %>% filter(deferral_ext == 1), instrument_id, member))
+n_def_used <- nrow(distinct(p_def %>% filter(deferral_ext == 1, !is.na(zkofecgi_adopt)),
+                            instrument_id, member))
+n_def_inst_used <- n_distinct(p_def$instrument_id[p_def$deferral_ext == 1 & !is.na(p_def$zkofecgi_adopt)])
+# 6. avzcomplex control
+p_avz <- panel %>% filter(!is.na(avzcomplex)) %>% droplevels()
+m_avz <- tryCatch(coxph(fS(update(f3, . ~ . + avzcomplex)), data = p_avz,
+                        cluster = instrument_id), error = function(e) NULL)
+m_avz_base <- tryCatch(coxph(fS(f3), data = p_avz, cluster = instrument_id),
+                       error = function(e) NULL)
+# 3. family random effect alongside the member frailty. coxph() takes one
+#    frailty term only; coxme (crossed random effects in a Cox model) is the
+#    natural tool and is used when installed. Otherwise the model is fitted
+#    in discrete time (lme4): cloglog hazard on the same yearly episodes with
+#    a log-duration baseline and crossed random intercepts for member and
+#    family -- the mixed-effects counterpart of the cloglog cross-check below.
+re_engine <- if (requireNamespace("coxme", quietly = TRUE)) "coxme" else
+  if (requireNamespace("lme4", quietly = TRUE)) "lme4 (discrete-time cloglog)" else "none"
+p_re <- panel %>% filter(!is.na(zkofecgi_adopt)) %>%
+  mutate(fam = factor(parent_family), member = factor(member))
+re_fit <- NULL; re_status <- "not attempted"; re_terms <- NULL; re_sd <- c(member = NA, family = NA)
+if (re_engine == "coxme") {
+  re_fit <- tryCatch(coxme::coxme(Surv(t_start, t_stop, event_ivl) ~ zkofecgi_adopt * rat_type_f +
+                                    (1 | member) + (1 | fam), data = p_re),
+                     error = function(e) e)
+  if (inherits(re_fit, "error")) {
+    re_status <- paste("did NOT converge:", conditionMessage(re_fit)); re_fit <- NULL
+  } else {
+    b <- coxme::fixef(re_fit); se <- sqrt(diag(as.matrix(vcov(re_fit))))
+    re_terms <- tibble(term = names(b), hr = exp(b), se = se, p = 2 * pnorm(-abs(b / se)))
+    v <- coxme::VarCorr(re_fit)
+    re_sd <- c(member = sqrt(v$member[[1]]), family = sqrt(v$fam[[1]]))
+    re_status <- "converged"
+  }
+} else if (re_engine != "none") {
+  warn <- character(0)
+  re_fit <- tryCatch(withCallingHandlers(
+    lme4::glmer(event_ivl ~ zkofecgi_adopt * rat_type_f + log(t_stop) +
+                  (1 | member) + (1 | fam),
+                family = binomial(link = "cloglog"), data = p_re,
+                control = lme4::glmerControl(optimizer = "bobyqa",
+                                             optCtrl = list(maxfun = 2e5))),
+    warning = function(w) { warn <<- c(warn, conditionMessage(w)); invokeRestart("muffleWarning") }),
+    error = function(e) e)
+  if (inherits(re_fit, "error")) {
+    re_status <- paste("did NOT converge:", conditionMessage(re_fit)); re_fit <- NULL
+  } else {
+    co <- summary(re_fit)$coefficients
+    re_terms <- tibble(term = rownames(co), hr = exp(co[, 1]), se = co[, 2], p = co[, 4])
+    v <- as.data.frame(lme4::VarCorr(re_fit))
+    re_sd <- c(member = v$sdcor[v$grp == "member"], family = v$sdcor[v$grp == "fam"])
+    conv_msg <- re_fit@optinfo$conv$lme4$messages
+    re_status <- if (lme4::isSingular(re_fit))
+      "converged to a SINGULAR fit (a random-effect variance is estimated at zero)"
+    else if (length(conv_msg) || length(warn))
+      paste("fitted WITH convergence warnings:", paste(unique(c(conv_msg, warn)), collapse = " | "))
+    else "converged"
+  }
+}
+
+a16_models <- list(m3, m_anom, m_fam, m_batch, m_def)
+a16_labels <- c("baseline", "excl. anomaly", "family-clust.", "one per batch", "deferral ext.")
+a16_data <- list(panel, p_anom, panel, p_batch, p_def)
+if (!is.null(m_avz)) {
+  a16_models <- c(a16_models, list(m_avz)); a16_labels <- c(a16_labels, "avzcomplex")
+  a16_data <- c(a16_data, list(p_avz))
+}
+term_labels_a16 <- c(term_labels,
+                     "rat_type_findividual" = "Individual activation",
+                     "zkofecgi_adopt:rat_type_findividual" = "Divergence x individual",
+                     avzcomplex = "Complexity (avzcomplex)")
+a16_samp <- t(sapply(a16_data, samp))
+a16_notes <- c(
+  "R9 addendum 16, Part G. PRELIMINARY: HP's inputs are incomplete and the analysis cutoff is unchanged.",
+  sprintf("Samples used (instruments / dyads / events; rows with the adoption-year divergence score): %s.",
+          paste(sprintf("%s %d / %d / %d", a16_labels, a16_samp[, "instruments"],
+                        a16_samp[, "dyads"], a16_samp[, "events"]), collapse = "; ")),
+  sprintf("Before listwise deletion the estimation sample is %d instruments / %d dyads / %d events; the divergence score is missing where the harvested KOF series does not cover the adoption year (pre-1995 and 2018 onward, mostly).",
+          samp_all(panel)[["instruments"]], samp_all(panel)[["dyads"]], samp_all(panel)[["events"]]),
+  sprintf("'excl. anomaly' drops every instrument or dyad with with_without = 1 in data/anomaly_registry.csv (%d dyad(s) in the estimation sample, %d of them in the rows used).",
+          nrow(distinct(panel %>% filter(anomaly_ww == 1), instrument_id, member)),
+          nrow(distinct(panel %>% filter(anomaly_ww == 1, !is.na(zkofecgi_adopt)), instrument_id, member))),
+  sprintf("'family-clust.' is the baseline with standard errors clustered by parent_family (%d clusters) instead of instrument (%d).",
+          n_distinct(panel$parent_family), n_distinct(panel$instrument_id)),
+  sprintf("'one per batch' keeps one dyad per deposit_batch_id, the earliest-adopted instrument's (%d event dyad(s) in %d batch(es) dropped).",
+          length(batch_drop), n_distinct(batch_keep$deposit_batch_id[batch_keep$in_panel_batch > 1])),
+  sprintf("'deferral ext.' switches the deferral extension ON: the six auto_deferral instruments return as rat_type 4 / fixed_date_individual (%d dyad(s); %d on %d instrument(s) carry the divergence score and enter the fit -- the 2018-2020 instruments have no score). It is OFF in every headline model.",
+          n_def_dyads, n_def_used, n_def_inst_used),
+  if (!is.null(m_avz))
+    sprintf("'avzcomplex' adds the complexity score as a technicality control on the subsample that has it: %d instruments, %d dyads, %d events (rules present: %s). The same subsample WITHOUT the control gives divergence x unanimous HR %s -- the shift against the baseline column comes from the subsample, not from the control.",
+            samp(p_avz)[["instruments"]], samp(p_avz)[["dyads"]], samp(p_avz)[["events"]],
+            paste(levels(p_avz$rat_type_f), collapse = ", "),
+            if (is.null(m_avz_base)) "(not estimable)" else {
+              bb <- cox_block(m_avz_base); r <- bb[bb$term == "zkofecgi_adopt:rat_type_funanimous", ]
+              if (nrow(r)) sprintf("%.3f (p %.3f)", r$hr, r$p) else "(term not estimable)" })
+  else "'avzcomplex' column omitted: the model could not be estimated on the avzcomplex subsample.",
+  if (!is.null(m_avz)) {
+    rf <- p_avz %>% filter(!is.na(zkofecgi_adopt), rat_type_f == levels(p_avz$rat_type_f)[1])
+    sprintf("  CAUTION: in the avzcomplex subsample the reference rule (%s) rests on %d instrument(s) and %d event(s); the rule terms and their standard errors there are not reliable. Read that column for the avzcomplex coefficient only.",
+            levels(p_avz$rat_type_f)[1], n_distinct(rf$instrument_id), sum(rf$event_ivl))
+  },
+  {
+    rf <- panel %>% filter(!is.na(zkofecgi_adopt), rat_type_f == levels(panel$rat_type_f)[1])
+    sprintf("Reference rule in every column: %s -- %d instrument(s), %d event(s) in the rows used. It is thin; the pooled participating + individual reference ('pool rt3+4' in tab_robustness) is the steadier read.",
+            levels(panel$rat_type_f)[1], n_distinct(rf$instrument_id), sum(rf$event_ivl))
+  },
+  sprintf("Family random effect alongside the member frailty (engine: %s): %s.", re_engine, re_status),
+  if (!is.null(re_terms)) {
+    it <- re_terms[grepl("^zkofecgi_adopt:rat_type_f", re_terms$term), ]
+    c(sprintf("  random-effect SDs: member %.3f, family %.3f; %d rows, %d events, %d members, %d families.",
+              re_sd[["member"]], re_sd[["family"]], nrow(p_re), sum(p_re$event_ivl),
+              nlevels(droplevels(p_re$member)), nlevels(droplevels(p_re$fam))),
+      sprintf("  %-38s exp(b) = %.3f (SE %.3f), p = %.3f", it$term, it$hr, it$se, it$p))
+  },
+  if (re_engine != "coxme")
+    "  (coxme is not installed in this environment and CRAN is unreachable; coxph() accepts a single frailty term, so the two random effects are fitted in discrete time. Re-run with coxme installed for the Cox version.)")
+write_hr_table(a16_models, a16_labels, "output/tables/tab_robustness_a16",
+               "Addendum 16 robustness of the H2 interaction (Model 3 spec)",
+               notes = a16_notes, term_labels = term_labels_a16)
+# machine-readable summary for the instalment report
+a16_row <- function(m, lab, p) {
+  b <- cox_block(m); g <- function(tm, col) { r <- b[b$term == tm, ]; if (nrow(r)) r[[col]] else NA_real_ }
+  s <- samp(p)
+  tibble(spec = lab, instruments = s[["instruments"]], dyads = s[["dyads"]], events = s[["events"]],
+         hr_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "hr"),
+         se_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "se"),
+         p_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "p"),
+         hr_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "hr"),
+         se_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "se"),
+         p_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "p"),
+         hr_divergence = g("zkofecgi_adopt", "hr"), p_divergence = g("zkofecgi_adopt", "p"),
+         reference_rule = levels(p$rat_type_f)[1])
+}
+a16_tab <- bind_rows(Map(a16_row, a16_models, a16_labels, a16_data))
+if (!is.null(re_terms)) {
+  g <- function(tm, col) { r <- re_terms[re_terms$term == tm, ]; if (nrow(r)) r[[col]] else NA_real_ }
+  s <- samp(p_re)
+  a16_tab <- bind_rows(a16_tab, tibble(
+    spec = sprintf("member + family RE [%s; %s]", re_engine, re_status),
+    instruments = s[["instruments"]], dyads = s[["dyads"]], events = s[["events"]],
+    hr_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "hr"),
+    se_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "se"),
+    p_div_x_unanimous = g("zkofecgi_adopt:rat_type_funanimous", "p"),
+    hr_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "hr"),
+    se_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "se"),
+    p_div_x_subset = g("zkofecgi_adopt:rat_type_fsubset", "p"),
+    hr_divergence = g("zkofecgi_adopt", "hr"), p_divergence = g("zkofecgi_adopt", "p"),
+    reference_rule = levels(p_re$rat_type_f)[1]))
+} else {
+  a16_tab <- bind_rows(a16_tab, tibble(spec = sprintf("member + family RE [%s; %s]", re_engine, re_status)))
+}
+write.csv(a16_tab, "output/tables/tab_robustness_a16.csv", row.names = FALSE, na = "")
+note("")
+note("R9 addendum 16, Part G (output/tables/tab_robustness_a16.txt/.tex/.csv):")
+for (i in seq_len(nrow(a16_tab)))
+  note(sprintf("  %-34s divergence x unanimous HR %s (p %s); %s instruments, %s dyads, %s events",
+               substr(a16_tab$spec[i], 1, 34),
+               ifelse(is.na(a16_tab$hr_div_x_unanimous[i]), "--", sprintf("%.3f", a16_tab$hr_div_x_unanimous[i])),
+               ifelse(is.na(a16_tab$p_div_x_unanimous[i]), "--", sprintf("%.3f", a16_tab$p_div_x_unanimous[i])),
+               a16_tab$instruments[i], a16_tab$dyads[i], a16_tab$events[i]))
+note(sprintf("  family random effect alongside the member frailty: %s (engine: %s).", re_status, re_engine))
 
 # --- (i) MI vs listwise on the full-controls spec ---------------------------
 imp <- readRDS("data/panel_mi.rds")
