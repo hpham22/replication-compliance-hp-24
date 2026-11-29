@@ -1,0 +1,162 @@
+instrument_id,portal_id,member,d_rat,act_type,absent,hold,basis,note
+70,71,THA,1986-05-19,ratification,0,0,notes,
+70,71,IDN,1986-07-10,ratification,0,0,notes,
+70,71,PHL,1986-09-04,ratification,0,0,notes,
+70,71,BRN,,,1,0,notes,no record; verified-absent
+70,71,MYS,,,1,0,notes,no record; verified-absent
+70,71,SGP,,,1,0,notes,no record; verified-absent
+70,71,VNM,1997-07-03,accession,0,0,notes,dormant (instrument not in force)
+70,71,MMR,1997-10-16,accession,0,0,notes,dormant (instrument not in force)
+70,71,KHM,1999-04-30,accession,0,0,notes,dormant (instrument not in force)
+70,71,LAO,,,1,0,notes,never acceded; no row expected
+71,72,MYS,1981-09-29,ratification,0,1,notes,HP read 1981-09-29; legacy file has 1981-11-29; confirm on portal
+71,72,PHL,1981-10-05,ratification,0,0,notes,
+71,72,IDN,1981-11-13,ratification,0,0,notes,
+71,72,THA,1982-02-24,ratification,0,0,notes,
+71,72,SGP,,,1,0,notes,no record; verified-absent (sole holdout)
+73.1,74.1,IDN,1983-09-19,approval,0,0,notes,sole approval
+73.1,74.1,MYS,,,1,0,notes,no record; verified-absent
+73.1,74.1,PHL,,,1,0,notes,no record; verified-absent
+73.1,74.1,SGP,,,1,0,notes,no record; verified-absent
+73.1,74.1,THA,,,1,0,notes,no record; verified-absent
+73.1,74.1,LAO,1997-07-23,accession,0,0,notes,dormant
+73.1,74.1,MMR,1997-07-23,accession,0,0,notes,dormant
+73.1,74.1,KHM,1999-04-30,accession,0,0,notes,dormant
+75,76,IDN,1976-08-10,ratification,0,0,notes,
+75,76,THA,1994-08-02,ratification,0,0,notes,"18 years after signing; genuine, do not correct"
+75,76,MYS,,,1,0,notes,no record; verified-absent
+75,76,PHL,,,1,0,notes,no record; verified-absent
+75,76,SGP,,,1,0,notes,no record; verified-absent
+75,76,BRN,1996-09-11,accession,0,0,notes,dormant
+75,76,VNM,1997-02-20,accession,0,0,notes,dormant
+75,76,LAO,1997-10-16,accession,0,0,notes,dormant
+75,76,MMR,1997-10-16,accession,0,0,notes,dormant
+75,76,KHM,1999-04-30,accession,0,0,notes,dormant
+76,77,IDN,1977-03-02,ratification,0,0,notes,same day as PHL
+76,77,PHL,1977-03-02,ratification,0,0,notes,same day as IDN
+76,77,MYS,,,1,0,notes,no record; verified-absent
+76,77,SGP,,,1,0,notes,no record; verified-absent
+76,77,THA,,,1,0,notes,no record; verified-absent
+76,77,BRN,1996-09-16,accession,0,0,notes,dormant
+76,77,VNM,1997-03-11,accession,0,0,notes,dormant
+76,77,LAO,1997-10-16,accession,0,0,notes,dormant
+76,77,MMR,1997-10-16,accession,0,0,notes,dormant
+76,77,KHM,1999-04-30,accession,0,0,notes,dormant
+53.5,56.5,IDN,2011-11-29,ratification,0,1,notes,HP read 2011-11-29; legacy file has 2003-08-29; confirm on portal
+53.7,56.7,THA,2012-09-24,ratification,0,0,notes,
+53.7,56.7,VNM,2012-12-12,acceptance,0,0,notes,
+53.7,56.7,KHM,2013-10-17,ratification,0,0,notes,
+53.7,56.7,MMR,2014-02-25,ratification,0,0,notes,
+53.7,56.7,SGP,2016-02-19,ratification,0,0,notes,
+53.7,56.7,LAO,2017-01-25,acceptance,0,0,notes,
+53.7,56.7,PHL,2017-02-28,ratification,0,0,notes,
+53.7,56.7,MYS,2017-08-22,ratification,0,0,notes,
+53.7,56.7,BRN,2020-07-09,ratification,0,0,notes,
+53.7,56.7,IDN,2022-12-06,ratification,0,0,notes,closer; = EIF
+61.1,20.1,SGP,1995-12-29,ratification,0,0,notes,
+61.1,20.1,IDN,1995-12-30,ratification,0,0,notes,
+61.1,20.1,PHL,1996-03-18,ratification,0,0,notes,
+61.1,20.1,VNM,1997-02-20,acceptance,0,0,notes,
+61.1,20.1,THA,1997-07-30,ratification,0,0,notes,
+61.1,20.1,BRN,1998-08-12,ratification,0,0,notes,= EIF
+61.1,20.1,MYS,2002-03-22,notification,0,0,notes,after EIF; no document on portal; PENDING
+61.1,20.1,LAO,1997-07-23,accession,0,0,notes,"pre-EIF, dormant to EIF"
+61.1,20.1,MMR,1997-07-23,accession,0,0,notes,"pre-EIF, dormant to EIF"
+61.1,20.1,KHM,1999-04-30,accession,0,0,notes,
+61.2,20.2,MMR,1997-12-15,ratification,0,0,notes,date = signing day; no document on portal
+61.2,20.2,MYS,1998-03-17,ratification,0,0,notes,
+61.2,20.2,LAO,1998-06-26,ratification,0,0,notes,
+61.2,20.2,BRN,1998-09-19,ratification,0,0,notes,closer; = EIF
+61.3,20.3,BRN,1999-08-02,ratification,0,0,notes,
+61.3,20.3,IDN,1999-12-07,ratification,0,0,notes,after listed EIF 1999-11-08; PENDING
+61.4,20.4,MYS,2001-12-31,ratification,0,0,notes,date = signing day
+61.4,20.4,IDN,2003-12-31,ratification,0,0,notes,closer; = EIF
+61.5,20.5,LAO,,,1,1,notes,HP read: no record; legacy file has 2010-02-01; confirm on portal
+61.5,20.5,MYS,,,1,1,notes,HP read: no record; legacy file has 2009-07-16; confirm on portal
+61.5,20.5,MMR,,,1,0,notes,no record; verified-absent
+61.5,20.5,SGP,,,1,1,notes,HP read: no record; legacy file has 2009-04-02; confirm on portal
+61.7,20.7,MYS,,,1,0,notes,no record; verified-absent
+61.7,20.7,MMR,,,1,0,notes,no record; verified-absent
+61.8,20.8,IDN,2007-11-13,ratification,0,0,notes,closer; = EIF
+61.9,20.9,MYS,2005-06-02,ratification,0,0,notes,scan confirms document date
+61.9,20.9,IDN,2008-09-08,ratification,0,0,notes,closer; = EIF
+61.11,20.11,SGP,2008-05-20,ratification,0,0,table,
+61.11,20.11,MMR,2008-06-18,ratification,0,0,table,
+61.11,20.11,LAO,2008-10-14,acceptance,0,0,table,
+61.11,20.11,KHM,2009-03-25,acceptance,0,0,table,
+61.11,20.11,THA,2009-07-24,ratification,0,0,table,
+61.11,20.11,MYS,2010-01-06,ratification,0,0,table,sixth; pivotal
+61.11,20.11,VNM,2010-06-15,approval,0,0,table,post-EIF
+61.11,20.11,IDN,2010-10-26,ratification,0,0,table,post-EIF
+61.11,20.11,BRN,2011-11-15,ratification,0,0,table,post-EIF
+61.11,20.11,PHL,2012-04-17,ratification,0,0,table,post-EIF
+61.15,20.15,MMR,2010-05-07,ratification,0,0,table,
+61.15,20.15,MYS,2010-07-19,ratification,0,0,table,
+61.15,20.15,VNM,2010-08-16,approval,0,0,table,stamp matches
+61.15,20.15,THA,2010-11-20,ratification,0,0,table,
+61.15,20.15,SGP,2010-11-22,ratification,0,0,table,
+61.15,20.15,IDN,2011-01-06,ratification,0,0,table,sixth listed; stamp matches
+61.15,20.15,BRN,2011-11-14,ratification,0,0,table,seventh listed; EIF computed from this; stamp matches
+61.15,20.15,PHL,2012-04-17,ratification,0,0,table,post-EIF
+61.15,20.15,LAO,2013-07-08,acceptance,0,0,table,post-EIF
+61.15,20.15,KHM,2013-09-09,ratification,0,0,table,post-EIF
+61.18,20.18,MMR,2012-05-23,ratification,0,0,table,
+61.18,20.18,MYS,2012-10-12,ratification,0,0,table,
+61.18,20.18,SGP,2012-10-23,ratification,0,0,table,
+61.18,20.18,VNM,2012-10-29,acceptance,0,0,table,stamp 29 Oct 2012
+61.18,20.18,LAO,2012-12-24,acceptance,0,0,table,
+61.18,20.18,BRN,2013-03-06,ratification,0,0,table,sixth listed; stamp 6 Mar 2013
+61.18,20.18,PHL,2013-11-12,ratification,0,0,table,seventh listed; EIF computed from this; stamp 12 Nov 2013
+61.18,20.18,IDN,2014-06-05,ratification,0,0,table,post-EIF
+61.18,20.18,THA,2015-02-06,ratification,0,0,table,post-EIF
+61.18,20.18,KHM,2016-10-17,ratification,0,0,table,post-EIF
+61.19,20.19,MYS,2015-01-26,ratification,0,0,table,
+61.19,20.19,SGP,2015-05-26,ratification,0,0,table,
+61.19,20.19,MMR,2015-07-08,ratification,0,0,table,
+61.19,20.19,THA,2015-09-18,ratification,0,0,table,
+61.19,20.19,VNM,2015-11-16,approval,0,0,table,
+61.19,20.19,PHL,2016-10-07,ratification,0,0,table,
+61.19,20.19,KHM,2016-10-17,ratification,0,0,table,seventh; pivotal
+61.19,20.19,LAO,2017-04-25,acceptance,0,0,table,post-EIF
+61.19,20.19,IDN,2019-01-07,ratification,0,0,table,post-EIF
+61.19,20.19,BRN,2019-11-20,ratification,0,0,table,"post-EIF; one instrument covers 61.19 and 61.21; note dated 12 Nov 2019, received 20 Nov 2019"
+61.21,20.21,SGP,2016-05-31,ratification,0,0,table,
+61.21,20.21,MYS,2016-10-11,ratification,0,0,table,
+61.21,20.21,VNM,2016-10-20,acceptance,0,0,table,
+61.21,20.21,PHL,2017-02-28,ratification,0,0,table,
+61.21,20.21,LAO,2017-03-14,acceptance,0,0,table,
+61.21,20.21,THA,2017-04-26,ratification,0,0,table,
+61.21,20.21,BRN,2019-11-20,ratification,0,0,table,seventh; pivotal; one instrument covers 61.19 and 61.21
+61.21,20.21,KHM,2021-02-16,ratification,0,0,table,post-EIF
+61.21,20.21,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.21,20.21,MMR,,,1,0,table,no record; verified-absent
+61.24,20.24,VNM,2018-11-26,acceptance,0,0,table,
+61.24,20.24,SGP,2019-01-03,ratification,0,0,table,
+61.24,20.24,MYS,2019-03-15,ratification,0,0,table,
+61.24,20.24,THA,2019-06-26,ratification,0,0,table,
+61.24,20.24,BRN,2020-08-24,ratification,0,0,table,
+61.24,20.24,LAO,2020-12-08,acceptance,0,0,table,
+61.24,20.24,KHM,2021-02-16,ratification,0,0,table,seventh; pivotal
+61.24,20.24,PHL,2022-06-23,ratification,0,0,table,post-EIF
+61.24,20.24,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.24,20.24,MMR,,,1,0,table,no record; verified-absent
+61.27,20.27,LAO,2021-01-08,acceptance,0,0,table,
+61.27,20.27,SGP,2021-04-22,ratification,0,0,table,
+61.27,20.27,VNM,2021-06-11,approval,0,0,table,
+61.27,20.27,BRN,2021-10-29,ratification,0,0,table,
+61.27,20.27,THA,2022-03-23,ratification,0,0,table,
+61.27,20.27,PHL,2022-06-23,ratification,0,0,table,
+61.27,20.27,MYS,2022-07-04,ratification,0,0,table,seventh; pivotal
+61.27,20.27,IDN,2024-07-31,ratification,0,0,table,post-EIF
+61.27,20.27,KHM,2026-03-27,ratification,0,0,table,post-EIF
+61.27,20.27,MMR,,,1,0,table,no record; verified-absent
+63.1,63.1,THA,1995-12-28,ratification,0,0,table,no document on portal
+63.1,63.1,SGP,1995-12-29,ratification,0,0,table,
+63.1,63.1,IDN,1995-12-30,ratification,0,0,table,
+63.1,63.1,PHL,1996-03-18,ratification,0,0,table,
+63.1,63.1,BRN,1999-06-14,ratification,0,0,table,
+63.1,63.1,MYS,,,1,0,table,no record; verified-absent (holdout)
+63.1,63.1,VNM,1995-12-15,accession,0,0,table,accession protocol to the parent Agreement as amended; not a ratification of 63.1
+63.1,63.1,LAO,1997-07-23,accession,0,0,table,dormant
+63.1,63.1,MMR,1997-07-23,accession,0,0,table,dormant
+63.1,63.1,KHM,1999-04-30,accession,0,0,table,dormant
