@@ -1,0 +1,20 @@
+instrument_id,member,type,resolution,note,with_without
+61.1,MYS,post_eif_deposit,unresolved,"Instrument of Notification dated 2002-03-22, after EIF 1998-08-12; no document on the portal",1
+61.3,IDN,post_eif_deposit,unresolved,"Deposit 1999-12-07, after the listed EIF 1999-11-08. No deposit in the legacy file is dated 1999-11-08, so the EIF date may be the wrong element",1
+61.15,,threshold_practice,practice_differs,"Clause says sixth instrument. EIF 2012-01-14 is the seventh stamped deposit (BRN 2011-11-14) plus 61 days; the sixth was IDN 2011-01-06. Receipt stamps checked on BRN, IDN, VNM",1
+61.18,,threshold_practice,practice_differs,"Clause says sixth instrument. EIF 2014-01-11 is the seventh stamped deposit (PHL 2013-11-12) plus 60 days; the sixth was BRN 2013-03-06. Receipt stamps checked on BRN, PHL, VNM",1
+61.2,MMR,signing_day_date,unresolved,"Date equals the signing day (1997-12-15); no document on the portal",1
+61.4,MYS,signing_day_date,unresolved,"Date equals the signing day (2001-12-31)",1
+61.5,,duplicate_deposit_block,unresolved,"The legacy deposit block is identical to that of 61.14 (signed 2009) on all six dated dyads. HP's portal read differs: no record for LAO, MYS, MMR, SGP. Awaiting HP's re-read of portal 20.5",1
+61.7,,duplicate_deposit_block,unresolved,"The legacy deposit block matches that of 61.16 (signed 2010) on seven of eight dated dyads; the dates run 2011-2018 for a 2004 protocol. HP's portal read: no record for MYS and MMR. Awaiting HP's re-read of portal 20.7",1
+63.1,VNM,signing_day_date,other_act,"Accession protocol to the parent agreement, dated the signing day",0
+67,,eif_source_conflict,wrong_eif,"CIL gives EIF 1988-06-19; the Secretariat gives 1988-07-22, which is PHL 1988-06-22 plus 30 days",0
+32.4,,clause_cap_as_eif,wrong_eif,"Carried from the review list (addendum 13E): legacy d_eif 2019-07-21 is signing + 180 days, the clause cap; verified EIF 2020-09-20",0
+23,,clause_cap_as_eif,wrong_eif,"Carried from the review list (case entry 9): legacy d_eif 2013-05-18 is signing + 180 days, the clause cap; verified EIF 2016-06-14",0
+53.4,,adoption_date_swap,source_error,"Carried from the review list (R5, 53.4/VNM): legacy d_adopt 2001-08-04 is day-month swapped; the signing date 2001-04-08 is entered in d_adopt_confirmed, which resolves the pre-adoption deposit",0
+26,,adoption_date_swap,source_error,"Carried from the review list (R0c adoption-date disagreement): legacy d_adopt 2010-12-11 is day-month swapped; confirmed 2010-11-12",0
+26.1,,adoption_date_swap,source_error,"Carried from the review list (R0c adoption-date disagreement): legacy d_adopt 2010-12-11 is day-month swapped; confirmed 2010-11-12",0
+26.2,,adoption_date_swap,source_error,"Carried from the review list (R0c adoption-date disagreement): legacy d_adopt 2010-12-11 is day-month swapped; confirmed 2010-11-12",0
+30.2,IDN,consent_before_parent,unresolved,"Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; out of the risk set meanwhile",0
+30.3,IDN,consent_before_parent,unresolved,"Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; out of the risk set meanwhile",0
+68,IDN,pre_adoption_deposit,unresolved,"Carried from the review list (R5): deposit 1986-01-29 precedes adoption 1986-06-24; out of the duration models meanwhile",0
