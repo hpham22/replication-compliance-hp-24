@@ -1,12 +1,22 @@
-MI vs listwise: divergence x unanimous HR 0.920 (MI) vs 1.088 (listwise).
+
+R9 addendum 16, Part G (output/tables/tab_robustness_a16.txt/.tex/.csv):
+  baseline                           divergence x unanimous HR 1.027 (p 0.952); 96 instruments, 837 dyads, 771 events
+  excl. anomaly                      divergence x unanimous HR 1.019 (p 0.966); 92 instruments, 797 dyads, 737 events
+  family-clust.                      divergence x unanimous HR 1.027 (p 0.868); 96 instruments, 837 dyads, 771 events
+  one per batch                      divergence x unanimous HR 1.242 (p 0.493); 92 instruments, 668 dyads, 602 events
+  deferral ext.                      divergence x unanimous HR 1.027 (p 0.952); 99 instruments, 867 dyads, 801 events
+  avzcomplex                         divergence x unanimous HR 2.534 (p 0.000); 32 instruments, 270 dyads, 255 events
+  member + family RE [lme4 (discrete divergence x unanimous HR 0.996 (p 0.989); 96 instruments, 837 dyads, 771 events
+  family random effect alongside the member frailty: converged (engine: lme4 (discrete-time cloglog)).
+MI vs listwise: divergence x unanimous HR 1.002 (MI) vs 1.036 (listwise).
 
 Discrete-time cloglog cross-check (yearly episodes, log-duration baseline; model-based SEs):
-  zkofecgi_adopt:rat_type_funanimous       exp(b) = 1.052, p = 0.866
-  zkofecgi_adopt:rat_type_fsubset          exp(b) = 1.095, p = 0.768
-  zkofecgi_adopt:rat_type_findividual      exp(b) = 1.136, p = 0.717
+  zkofecgi_adopt:rat_type_funanimous       exp(b) = 1.025, p = 0.935
+  zkofecgi_adopt:rat_type_fsubset          exp(b) = 1.081, p = 0.799
+  zkofecgi_adopt:rat_type_findividual      exp(b) = 1.148, p = 0.696
 
 HP-input status (data/hp_time_inputs_template.xlsx):
   - signature-anchored DV (dur_sign): d_sign is presumed = d_adopt (ASEAN testimonium practice); the robustness check only becomes distinct if HP records signature-date exceptions.
-  - deadline-subset replication runs on deadline_type = 'hard' (R9 addendum; 6 instruments); deadline-anchored view in tab_deadline_anchored.txt.
-  - k_share continuous moderator: k_required not yet collected (R7).
+  - deadline-subset replication runs on deadline_type = 'hard' (R9 addendum; 14 instruments); deadline-anchored view in tab_deadline_anchored.txt.
+  - k_share continuous moderator: estimated ('k share' column) from HP's k_required.
   - flag_r5 dyads (53.4/VNM, 68/IDN): with signature = adoption, the signature-anchoring explanation is off the table; resolution requires Secretariat-record verification (likely entry errors).

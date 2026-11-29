@@ -83,11 +83,16 @@ logit <- function(...) {
 # soft (hard = FALSE) = completeness item: logged as OUTSTANDING, never blocks
 # (the template may come back in instalments).
 hard_fails <- character(0)
+gate_log <- list()
 vcheck <- function(label, pass, detail = "", hard = FALSE) {
   status <- if (pass) "PASS" else if (hard) "FAIL" else "OUTSTANDING"
   logit(sprintf("[%s] %s%s", status, label,
                 if (nzchar(detail)) paste0(" -- ", detail) else ""))
   if (!pass && hard) hard_fails <<- c(hard_fails, label)
+  # every check is kept for the instalment report (addendum 16K-1)
+  gate_log[[length(gate_log) + 1]] <<- data.frame(
+    check = label, kind = if (hard) "hard gate" else "soft check", status = status,
+    detail = detail, stringsAsFactors = FALSE)
   invisible(pass)
 }
 # template dates may come back as Excel date cells (Date/POSIXct), Excel
@@ -3013,6 +3018,14 @@ logit(sprintf("WHAT IS LEFT FOR HP (addendum 16K-3): required cells outstanding 
               if (is.null(te)) 0L else sum(is.na(te$eif_class)), if (is.null(te)) 0L else nrow(te)))
 
 # --- save -------------------------------------------------------------------
+gates <- do.call(rbind, gate_log)
+write.csv(gates, "output/review/gate_results.csv", row.names = FALSE)
+logit(sprintf("HARD GATES: %d checked, %d passed, %d FAILED. Soft checks: %d passed, %d outstanding (completeness or review items; never blocking).",
+              sum(gates$kind == "hard gate"),
+              sum(gates$kind == "hard gate" & gates$status == "PASS"),
+              sum(gates$status == "FAIL"),
+              sum(gates$kind == "soft check" & gates$status == "PASS"),
+              sum(gates$status == "OUTSTANDING")))
 logit("")
 drop_stale_final <- function(reason) {
   stale <- c("data/ratification_final.rds", "data/ratification_final.csv")

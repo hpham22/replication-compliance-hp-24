@@ -1,0 +1,48 @@
+\begin{table}[!htbp]\centering
+\caption{Addendum 16 robustness of the H2 interaction (Model 3 spec)}
+\begin{tabular}{lcccccc}
+\hline\hline
+ & baseline & excl. anomaly & family-clust. & one per batch & deferral ext. & avzcomplex \\ \hline
+KOF econ. divergence (adoption yr) & 0.990 & 0.990 & 0.990 & 0.808 & 0.991 & 0.439$^{*}$$^{*}$$^{*}$ \\
+ & (0.449) & (0.449) & (0.148) & (0.313) & (0.449) & (0.000) \\
+Unanimous rule & 4.689$^{*}$$^{*}$$^{*}$ & 5.114$^{*}$$^{*}$$^{*}$ & 4.689$^{*}$$^{*}$$^{*}$ & 5.088$^{*}$$^{*}$$^{*}$ & 4.684$^{*}$$^{*}$$^{*}$ & 42.012$^{*}$$^{*}$$^{*}$ \\
+ & (0.468) & (0.466) & (0.518) & (0.466) & (0.468) & (0.170) \\
+Subset rule (k of n) & 4.264$^{*}$$^{*}$$^{*}$ & 4.196$^{*}$$^{*}$$^{*}$ & 4.264$^{*}$$^{*}$$^{*}$ & 3.698$^{*}$$^{*}$$^{*}$ & 4.260$^{*}$$^{*}$$^{*}$ & 53.729$^{*}$$^{*}$$^{*}$ \\
+ & (0.470) & (0.472) & (0.546) & (0.467) & (0.470) & (0.236) \\
+Individual activation & 5.488$^{*}$$^{*}$$^{*}$ & 5.495$^{*}$$^{*}$$^{*}$ & 5.488$^{*}$$^{*}$$^{*}$ & 4.145$^{*}$$^{*}$$^{*}$ & 6.616$^{*}$$^{*}$$^{*}$ & 133.633$^{*}$$^{*}$$^{*}$ \\
+ & (0.535) & (0.534) & (0.615) & (0.493) & (0.503) & (0.237) \\
+Divergence x unanimous & 1.027 & 1.019 & 1.027 & 1.242 & 1.027 & 2.534$^{*}$$^{*}$$^{*}$ \\
+ & (0.451) & (0.451) & (0.163) & (0.317) & (0.452) & (0.075) \\
+Divergence x subset & 1.171 & 1.182 & 1.171 & 1.397 & 1.171 & 3.923$^{*}$$^{*}$$^{*}$ \\
+ & (0.456) & (0.457) & (0.172) & (0.326) & (0.456) & (0.130) \\
+Divergence x individual & 1.243 & 1.246 & 1.243 & 1.340 & 1.344 & 7.070$^{*}$$^{*}$$^{*}$ \\
+ & (0.473) & (0.472) & (0.217) & (0.326) & (0.467) & (0.101) \\
+Complexity (avzcomplex) &  &  &  &  &  & 1.107 \\
+ &  &  &  &  &  & (0.267) \\
+\hline
+N & 3,402 & 3,096 & 3,402 & 2,972 & 3,467 & 847 \\
+Events & 771 & 737 & 771 & 602 & 801 & 255 \\
+Log-likelihood & -4506.5 & -4259.1 & -4506.5 & -3411.5 & -4703.1 & -1150.9 \\
+Wald chi2 & 21.2 & 26.3 & 369.4 & 22.8 & 26.2 & 8063.0 \\
+\hline\hline
+\end{tabular}
+\begin{minipage}{0.95\linewidth}\footnotesize
+Hazard ratios; SEs of log-hazard in parentheses (cluster-robust by instrument unless noted). $^{*}$p$<$0.10, $^{**}$p$<$0.05, $^{***}$p$<$0.01.
+R9 addendum 16, Part G. PRELIMINARY: HP's inputs are incomplete and the analysis cutoff is unchanged.
+Samples used (instruments / dyads / events; rows with the adoption-year divergence score): baseline 96 / 837 / 771; excl. anomaly 92 / 797 / 737; family-clust. 96 / 837 / 771; one per batch 92 / 668 / 602; deferral ext. 99 / 867 / 801; avzcomplex 32 / 270 / 255.
+Before listwise deletion the estimation sample is 108 instruments / 992 dyads / 901 events; the divergence score is missing where the harvested KOF series does not cover the adoption year (pre-1995 and 2018 onward, mostly).
+'excl. anomaly' drops every instrument or dyad with with\_without = 1 in data/anomaly\_registry.csv (44 dyad(s) in the estimation sample, 40 of them in the rows used).
+'family-clust.' is the baseline with standard errors clustered by parent\_family (58 clusters) instead of instrument (108).
+'one per batch' keeps one dyad per deposit\_batch\_id, the earliest-adopted instrument's (185 event dyad(s) in 99 batch(es) dropped).
+'deferral ext.' switches the deferral extension ON: the six auto\_deferral instruments return as rat\_type 4 / fixed\_date\_individual (60 dyad(s); 30 on 3 instrument(s) carry the divergence score and enter the fit -- the 2018-2020 instruments have no score). It is OFF in every headline model.
+'avzcomplex' adds the complexity score as a technicality control on the subsample that has it: 32 instruments, 270 dyads, 255 events (rules present: participating, unanimous, subset, individual). The same subsample WITHOUT the control gives divergence x unanimous HR 2.528 (p 0.000) -- the shift against the baseline column comes from the subsample, not from the control.
+  CAUTION: in the avzcomplex subsample the reference rule (participating) rests on 1 instrument(s) and 1 event(s); the rule terms and their standard errors there are not reliable. Read that column for the avzcomplex coefficient only.
+Reference rule in every column: participating -- 3 instrument(s), 12 event(s) in the rows used. It is thin; the pooled participating + individual reference ('pool rt3+4' in tab\_robustness) is the steadier read.
+Family random effect alongside the member frailty (engine: lme4 (discrete-time cloglog)): converged.
+  random-effect SDs: member 0.219, family 0.910; 3402 rows, 771 events, 10 members, 52 families.
+  zkofecgi\_adopt:rat\_type\_funanimous     exp(b) = 0.996 (SE 0.292), p = 0.989
+  zkofecgi\_adopt:rat\_type\_fsubset        exp(b) = 1.098 (SE 0.296), p = 0.752
+  zkofecgi\_adopt:rat\_type\_findividual    exp(b) = 1.149 (SE 0.349), p = 0.690
+  (coxme is not installed in this environment and CRAN is unreachable; coxph() accepts a single frailty term, so the two random effects are fitted in discrete time. Re-run with coxme installed for the Cox version.)
+\end{minipage}
+\end{table}

@@ -1,0 +1,129 @@
+"instrument_id","portal_id","portal_detail_id","portal_id_seed","portal_id_hp","agreement","trailing_zero_lost","in_dyad_file","d_adopt_seed","d_adopt_corpus","adopt_date_agrees","short_title","seed_basis"
+"1",,,,,"unmatched",FALSE,TRUE,,"2015-11-21",TRUE,,
+"2",,,,,"unmatched",FALSE,TRUE,,"2012-04-02",TRUE,,
+"3",,,,,"unmatched",FALSE,TRUE,,"2010-04-08",TRUE,,
+"4",,,,,"unmatched",FALSE,TRUE,,"2009-10-25",TRUE,,
+"5",,,,,"unmatched",FALSE,TRUE,,"2007-11-20",TRUE,,
+"6",,,,,"unmatched",FALSE,TRUE,,"2007-01-13",TRUE,,
+"7",,,,,"unmatched",FALSE,TRUE,,"2006-07-25",TRUE,,
+"9",,,,,"unmatched",FALSE,TRUE,,"2004-11-29",TRUE,,
+"10",,,,,"unmatched",FALSE,TRUE,,"2000-07-25",TRUE,,
+"11",,,,,"unmatched",FALSE,TRUE,,"1995-12-15",TRUE,,
+"12",,,,,"unmatched",FALSE,TRUE,,"1976-02-24",TRUE,,
+"12.1",,,,,"unmatched",FALSE,TRUE,,"1987-12-15",TRUE,,
+"12.2",,,,,"unmatched",FALSE,TRUE,,"1998-07-25",TRUE,,
+"12.3",,,,,"unmatched",FALSE,TRUE,,"2010-07-23",TRUE,,
+"13",,,,,"unmatched",FALSE,TRUE,,"1976-02-24",TRUE,,
+"16",,,,,"unmatched",FALSE,TRUE,,"2019-01-22",TRUE,,
+"17",,,,,"unmatched",FALSE,TRUE,,"2017-10-13",TRUE,,
+"18",,,,,"unmatched",FALSE,TRUE,,"2016-10-07",TRUE,,
+"19",,,,,"unmatched",FALSE,TRUE,,"2015-12-30",TRUE,,
+"21",,,,,"unmatched",FALSE,TRUE,,"2014-11-21",TRUE,,
+"23",,,,,"unmatched",FALSE,TRUE,,"2012-11-19",TRUE,,
+"24",,,,,"unmatched",FALSE,TRUE,,"2012-03-30",TRUE,,
+"25",,,,,"unmatched",FALSE,TRUE,,"2010-11-12",TRUE,,
+"26",,,,,"unmatched",FALSE,TRUE,,"2010-11-12",TRUE,,
+"26.1",,,,,"unmatched",FALSE,TRUE,,"2010-11-12",TRUE,,
+"26.2",,,,,"unmatched",FALSE,TRUE,,"2010-11-12",TRUE,,
+"26.3",,,,,"unmatched",FALSE,TRUE,,"2017-10-13",TRUE,,
+"26.4",,,,,"unmatched",FALSE,TRUE,,"2018-11-09",TRUE,,
+"28",,,,,"unmatched",FALSE,TRUE,,"2009-12-10",TRUE,,
+"29",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"29.3",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"29.4",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.1",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.2",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.3",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.4",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.5",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"30.6",,,,,"unmatched",FALSE,TRUE,,"2009-05-20",TRUE,,
+"31",,,,,"unmatched",FALSE,TRUE,,"2009-03-01",TRUE,,
+"32",,,,,"unmatched",FALSE,TRUE,,"2009-02-26",TRUE,,
+"32.1",,,,,"unmatched",FALSE,TRUE,,"2010-08-30",TRUE,,
+"32.2",,,,,"unmatched",FALSE,TRUE,,"2012-08-29",TRUE,,
+"32.3",,,,,"unmatched",FALSE,TRUE,,"2013-03-08",TRUE,,
+"32.4",,,,,"unmatched",FALSE,TRUE,,"2019-01-22",TRUE,,
+"33",,,,,"unmatched",FALSE,TRUE,,"2009-02-26",TRUE,,
+"33.5",,,,,"unmatched",FALSE,TRUE,,"2014-08-26",TRUE,,
+"33.6",,,,,"unmatched",FALSE,TRUE,,"2017-09-21",TRUE,,
+"33.7",,,,,"unmatched",FALSE,TRUE,,"2017-12-20",TRUE,,
+"33.8",,,,,"unmatched",FALSE,TRUE,,"2020-07-15",TRUE,,
+"35",,,,,"unmatched",FALSE,TRUE,,"2007-08-23",TRUE,,
+"38.3",,,,,"unmatched",FALSE,TRUE,,"2015-09-04",TRUE,,
+"39",,,,,"unmatched",FALSE,TRUE,,"2005-12-09",TRUE,,
+"41",,,,,"unmatched",FALSE,TRUE,,"2005-11-17",TRUE,,
+"43",,,,,"unmatched",FALSE,TRUE,,"2004-11-29",TRUE,,
+"43.12",,,,,"unmatched",FALSE,TRUE,,"2006-12-08",TRUE,,
+"43.13",,,,,"unmatched",FALSE,TRUE,,"2006-12-08",TRUE,,
+"46",,,,,"unmatched",FALSE,TRUE,,"2002-11-04",TRUE,,
+"47",,,,,"unmatched",FALSE,TRUE,,"2002-07-05",TRUE,,
+"49",,,,,"unmatched",FALSE,TRUE,,"2000-11-24",TRUE,,
+"50",,,,,"unmatched",FALSE,TRUE,,"2000-04-08",TRUE,,
+"52",,,,,"unmatched",FALSE,TRUE,,"1998-12-16",TRUE,,
+"52.10",,,,,"unmatched",FALSE,TRUE,,"2012-11-09",TRUE,,
+"52.12",,,,,"unmatched",FALSE,TRUE,,"2017-10-13",TRUE,,
+"53","56",,"56","56","agree",FALSE,TRUE,"1998-12-16","1998-12-16",TRUE,"ASEAN Framework Agreement on the Facilitation of Goods in Transit (AFAFGIT)","adoption-date match"
+"53.1","56.1",,"56.1","56.1","agree",FALSE,TRUE,"1999-09-15","1999-09-15",TRUE,"AFAFGIT Protocol 3 (road vehicle types and quantity)","adoption-date match"
+"53.2","56.2",,"56.2","56.2","agree",FALSE,TRUE,"1999-09-15","1999-09-15",TRUE,"AFAFGIT Protocol 4 (technical requirements of vehicles)","adoption-date match"
+"53.3","56.3",,"56.3","56.3","agree",FALSE,TRUE,"2000-10-27","2000-10-27",TRUE,"AFAFGIT Protocol 8 (sanitary and phytosanitary measures)","adoption-date match"
+"53.4","56.4",,"56.4","56.4","agree",FALSE,TRUE,"2001-04-08","2001-04-08",TRUE,"AFAFGIT Protocol 5 (compulsory motor vehicle insurance); legacy d_adopt 2001-08-04 is day-month swapped","adoption-date match"
+"53.5","56.5",,"56.5","56.5","agree",FALSE,TRUE,"2002-09-20","2002-09-20",TRUE,"AFAFGIT Protocol 9 (dangerous goods)","adoption-date match"
+"53.6","56.6",,"56.6","56.6","agree",FALSE,TRUE,"2007-02-08","2007-02-08",TRUE,"AFAFGIT Protocol 1 (transit transport routes and facilities)","adoption-date match"
+"53.7","56.7",,"56.7","56.7","agree",FALSE,TRUE,"2011-12-16","2011-12-16",TRUE,"AFAFGIT Protocol 6 (railways border and interchange stations)","adoption-date match"
+"53.8","56.8",,"56.8","56.8","agree",FALSE,TRUE,"2015-02-24","2015-02-24",TRUE,"AFAFGIT Protocol 7 (customs transit system)","adoption-date match"
+"53.9","56.9",,"56.9","56.9","agree",FALSE,TRUE,"2018-05-04","2018-05-04",TRUE,"AFAFGIT Protocol 2 (frontier posts)","adoption-date match"
+"54","57",,"57","57","agree",FALSE,TRUE,"1998-10-07","1998-10-07",TRUE,"Protocol on Notification Procedures","HP paste"
+"55","58",,"58","58","agree",FALSE,TRUE,"1998-09-10","1998-09-10",TRUE,"Agreement on the Recognition of Commercial Vehicle Inspection Certificates","HP paste"
+"56","59",,"59","59","agree",FALSE,TRUE,"1998-05-22","1998-05-22",TRUE,"Agreement on the Establishment of the ASEAN Centre for Energy","HP paste"
+"60","62",,"62","62","agree",FALSE,TRUE,"1995-12-15","1995-12-15",TRUE,"ASEAN Framework Agreement on Intellectual Property Cooperation","HP paste"
+"61","20",,"20","20","agree",FALSE,TRUE,"2020-10-07","2020-10-07",TRUE,"ASEAN Trade in Services Agreement (ATISA)","HP paste"
+"61.1","20.1",,"20.1","20.1","agree",FALSE,TRUE,"1995-12-15","1995-12-15",TRUE,"ASEAN Framework Agreement on Services (AFAS)","HP paste"
+"61.10","20.10","195","20.10","20.1","agree",TRUE,TRUE,"2006-12-08","2006-12-08",TRUE,"Protocol to Implement the Fifth Package","HP paste"
+"61.11","20.11","204","20.11","20.11","agree",FALSE,TRUE,"2007-02-08","2007-02-08",TRUE,"Protocol to Implement the Fifth Package on Air Transport Services","HP paste"
+"61.12","20.12","196","20.12","20.12","agree",FALSE,TRUE,"2007-11-19","2007-11-19",TRUE,"Protocol to Implement the Sixth Package","HP paste"
+"61.13","20.13","201","20.13","20.13","agree",FALSE,TRUE,"2008-04-04","2008-04-04",TRUE,"Protocol to Implement the Fourth Package on Financial Services","HP paste"
+"61.14","20.14","197","20.14","20.14","agree",FALSE,TRUE,"2009-02-26","2009-02-26",TRUE,"Protocol to Implement the Seventh Package","HP paste"
+"61.15","20.15","205","20.15","20.15","agree",FALSE,TRUE,"2009-12-10","2009-12-10",TRUE,"Protocol to Implement the Sixth Package on Air Transport Services","HP paste"
+"61.16","20.16","198","20.16","20.16","agree",FALSE,TRUE,"2010-10-28","2010-10-28",TRUE,"Protocol to Implement the Eighth Package","HP paste"
+"61.17","20.17","202","20.17","20.17","agree",FALSE,TRUE,"2011-05-04","2011-05-04",TRUE,"Protocol to Implement the Fifth Package on Financial Services","HP paste"
+"61.18","20.18","206","20.18","20.18","agree",FALSE,TRUE,"2011-12-16","2011-12-16",TRUE,"Protocol to Implement the Seventh Package on Air Transport Services","HP paste"
+"61.19","20.19","308","20.19","20.19","agree",FALSE,TRUE,"2013-12-20","2013-12-20",TRUE,"Protocol to Implement the Eighth Package on Air Transport Services","HP paste"
+"61.2","20.2",,"20.2","20.2","agree",FALSE,TRUE,"1997-12-15","1997-12-15",TRUE,"Protocol to Implement the Initial Package of Commitments","HP paste"
+"61.20","20.20","323","20.20","20.2","agree",TRUE,TRUE,"2015-03-20","2015-03-20",TRUE,"Protocol to Implement the Sixth Package on Financial Services","HP paste"
+"61.21","20.21","331","20.21","20.21","agree",FALSE,TRUE,"2015-11-06","2015-11-06",TRUE,"Protocol to Implement the Ninth Package on Air Transport Services","HP paste"
+"61.22","20.22","328","20.22","20.22","agree",FALSE,TRUE,"2015-11-27","2015-11-27",TRUE,"Protocol to Implement the Ninth Package","HP paste"
+"61.23","20.23","332","20.23","20.23","agree",FALSE,TRUE,"2016-06-23","2016-06-23",TRUE,"Protocol to Implement the Seventh Package on Financial Services","HP paste"
+"61.24","20.24","359","20.24","20.24","agree",FALSE,TRUE,"2017-10-13","2017-10-13",TRUE,"Protocol to Implement the Tenth Package on Air Transport Services","HP paste"
+"61.25","20.25","365","20.25","20.25","agree",FALSE,TRUE,"2018-11-11","2018-11-11",TRUE,"Protocol to Implement the Tenth Package","HP paste"
+"61.26","20.26","369","20.26","20.26","agree",FALSE,TRUE,"2019-04-05","2019-04-05",TRUE,"Protocol to Implement the Eighth Package on Financial Services","HP paste"
+"61.27","20.27","374","20.27","20.27","agree",FALSE,TRUE,"2019-11-15","2019-11-15",TRUE,"Protocol to Implement the Eleventh Package on Air Transport Services","HP paste"
+"61.3","20.3",,"20.3","20.3","agree",FALSE,TRUE,"1998-12-16","1998-12-16",TRUE,"Protocol to Implement the Second Package","HP paste"
+"61.4","20.4",,"20.4","20.4","agree",FALSE,TRUE,"2001-12-31","2001-12-31",TRUE,"Protocol to Implement the Third Package","HP paste"
+"61.5","20.5",,"20.5","20.5","agree",FALSE,TRUE,"2002-04-06","2002-04-06",TRUE,"Protocol to Implement the Second Package on Financial Services","HP paste"
+"61.6","20.6",,"20.6",,"seed only (not in the dyad file)",FALSE,FALSE,"2003-09-02",,TRUE,"Protocol to Amend AFAS (title inferred from the date; confirm)","HP paste"
+"61.7","20.7",,"20.7","20.7","agree",FALSE,TRUE,"2004-09-03","2004-09-03",TRUE,"Protocol to Implement the Fourth Package","HP paste"
+"61.8","20.8",,"20.8","20.8","agree",FALSE,TRUE,"2004-11-23","2004-11-23",TRUE,"Protocol to Implement the Fourth Package on Air Transport Services","HP paste"
+"61.9","20.9",,"20.9","20.9","agree",FALSE,TRUE,"2005-04-06","2005-04-06",TRUE,"Protocol to Implement the Third Package on Financial Services","HP paste"
+"62","64",,"64",,"seed only (not in the dyad file)",FALSE,FALSE,"1992-01-28",,TRUE,"Agreement on the CEPT Scheme for AFTA (inferred from its protocol series; confirm)","adoption-date match"
+"62.1","64.1",,"64.1",,"seed only (not in the dyad file)",FALSE,FALSE,"1995-12-15",,TRUE,"Protocol to Amend the CEPT Agreement","HP paste"
+"63","63",,"63",,"seed only (not in the dyad file)",FALSE,FALSE,"1992-01-28",,TRUE,"Framework Agreement on Enhancing ASEAN Economic Cooperation","adoption-date match"
+"63.1","63.1",,"63.1","63.1","agree",FALSE,TRUE,"1995-12-15","1995-12-15",TRUE,"Protocol to Amend the Framework Agreement on Enhancing ASEAN Economic Cooperation","HP paste"
+"65","66",,"66","66","agree",FALSE,TRUE,"1988-09-26","1988-09-26",TRUE,"Agreement for the Establishment of the ASEAN Tourism Information Centre","HP paste"
+"67","68",,,"68","HP cell only",FALSE,TRUE,,"1986-10-20",TRUE,,
+"68","69",,,"69","HP cell only",FALSE,TRUE,,"1986-06-24",TRUE,,
+"69","70",,,"70","HP cell only",FALSE,TRUE,,"1985-07-09",TRUE,,
+"70","71",,"71","71","agree",FALSE,TRUE,"1985-07-09","1985-07-09",TRUE,"Agreement on the Conservation of Nature and Natural Resources","adoption-date match"
+"71","72",,"72","72","agree",FALSE,TRUE,"1981-06-18","1981-06-18",TRUE,"Basic Agreement on ASEAN Industrial Complementation","adoption-date match"
+"72","73",,"73","73","agree",FALSE,TRUE,"1980-03-06","1980-03-06",TRUE,"Basic Agreement on ASEAN Industrial Projects","adoption-date match"
+"73","74",,"74","74","agree",FALSE,TRUE,"1979-10-04","1979-10-04",TRUE,"Agreement on the ASEAN Food Security Reserve","adoption-date match"
+"73.1","74.1",,"74.1","74.1","agree",FALSE,TRUE,"1982-10-22","1982-10-22",TRUE,"Protocol to Amend the Agreement on the ASEAN Food Security Reserve","adoption-date match"
+"73.2","74.2",,"74.2",,"seed only (not in the dyad file)",FALSE,FALSE,"1997-07-23",,TRUE,"Second Protocol to Amend the Agreement on the ASEAN Food Security Reserve","adoption-date match"
+"74","75",,"75",,"seed only (not in the dyad file)",FALSE,FALSE,"1977-02-24",,TRUE,"Agreement on ASEAN Preferential Trading Arrangements","adoption-date match"
+"74.2","75.2",,"75.2",,"seed only (not in the dyad file)",FALSE,FALSE,"1995-12-15",,TRUE,"Protocol to Amend the Agreement on ASEAN Preferential Trading Arrangements","HP paste"
+"75","76",,"76","76","agree",FALSE,TRUE,"1975-05-15","1975-05-15",TRUE,"Agreement for the Facilitation of Search of Ships in Distress and Rescue of Survivors of Ship Accidents","adoption-date match"
+"76","77",,"77","77","agree",FALSE,TRUE,"1972-04-14","1972-04-14",TRUE,"Agreement for the Facilitation of Search for Aircraft in Distress and Rescue of Survivors of Aircraft Accidents","adoption-date match"
+"78","82",,"82","82","agree",FALSE,TRUE,"2011-11-17","2011-11-17",TRUE,"Agreement on the Establishment of the AHA Centre","adoption-date match"
+"79","83",,"83","83","agree",FALSE,TRUE,"2005-09-27","2005-09-27",TRUE,"Agreement on the Establishment of the ASEAN Centre for Biodiversity","adoption-date match"
+"80","84",,"84","84","agree",FALSE,TRUE,"2005-07-26","2005-07-26",TRUE,"ASEAN Agreement on Disaster Management and Emergency Response (AADMER)","adoption-date match"
+"81","85",,"85","85","agree",FALSE,TRUE,"2002-06-10","2002-06-10",TRUE,"ASEAN Agreement on Transboundary Haze Pollution (AATHP)","adoption-date match"

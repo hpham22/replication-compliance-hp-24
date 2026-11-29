@@ -444,3 +444,110 @@ instrument_id,portal_id,member,d_rat,act_type,absent,hold,basis,note
 63.1,63.1,MMR,1997-07-23,accession,0,0,table,dormant
 63.1,63.1,KHM,1999-04-30,accession,0,0,table,dormant
 ```
+
+---
+
+## Implementation notes (this repo)
+
+Recorded 2026-11-29 with the merge of HP's seventh template instalment
+(upload commit `e882792`). The Part K report is `output/instalment_report.md`
+(written by `00d_instalment_report.R`).
+
+### Where this addendum governs over an earlier one
+
+* **Addendum 4, dyad level.** On `anomalous_dyads`, `rat_verify_flag = 1`
+  with a blank `d_rat_verified` used to read "examined, nothing to change".
+  It now reads verified-absent and forces `d_rat_final = NA`. The
+  instrument-level pairs (EIF, termination, polcat) keep the instalment-5
+  reading: a flag alone means examined and confirmed.
+* **Addendum 4, date entry.** Dates typed as text used to be parsed. Now a
+  date cell is read only if it is date-typed; anything else is listed by
+  address and treated as blank (validator 3).
+* **Addenda 3, 6 and 13, the R6 flag.** The flag was membership-based (the
+  member joined ASEAN after adoption). An accession-typed act by a member
+  already in ASEAN at adoption now carries it too. The open-club exception
+  of addendum 13 is unchanged.
+* **Addendum 3B and addendum 15F entry 15.** `eif_class` now decides sample
+  membership: an instrument whose master class is not `deposit_*` leaves the
+  estimation sample. The ATISA scope item is closed.
+* **Addendum 13D.** `act_type` was an R10-only harvest with no HP entry. In
+  the interim it is also read from `dyad_note` and from the backlog.
+* **Addendum 14D.** The theory cell is replaced: non-entry is confined to
+  unanimity, not to instruments without a deadline.
+* **Addendum 15A.** `portal_id` was specified as an integer. Portal numbers
+  carry decimals (20.10), so the column is a text id and the seed file is
+  canonical where a numeric cell has lost its trailing zero.
+* **Addendum 15C.** The Contractors Agreement contradiction (67) is resolved
+  in the registry as `wrong_eif`.
+* **Addendum 10B.** Template continuity is extended: HP's deletions are kept
+  as well as HP's fills (`data/template_snapshots/hp_cleared_cells.csv`).
+* **Addenda 1 and 14C.** The presumptive-deadline review flag no longer
+  fires on the six `auto_deferral` instruments, which are outside the
+  estimation sample.
+
+### Departures
+
+1. **Thirteen instruments leave the estimation sample, not twelve.** The
+   twelve named ones and instrument 43, whose master class is `auto_lapse`
+   (fixed-date EIF 2005-08-31). The class rule is applied uniformly; if 43
+   should stay, the master class is the lever.
+2. **Commit per part.** Parts A-E and J are implemented in one merge script
+   and were committed together, with the Part A, C and D input files in
+   their own commits. Parts 0, F, G, H and I each have a commit.
+3. **Part G item 3.** `coxph()` accepts one frailty term and `coxme` cannot
+   be installed here (CRAN is unreachable and there is no system package).
+   The family and member random effects are fitted together in discrete time
+   (`lme4`, cloglog hazard on the same yearly episodes). That model
+   converged. The Cox version waits for `coxme`.
+4. **Transition vocabulary.** Two steps have no label among the eight:
+   lapse of time to deferral (61.20, 61.22) and participating-only to
+   unanimity (32.3). They are labelled `same` and shown in the
+   `class_change` column of `family_rule_sequences.csv`.
+5. **Reverse check.** 62.1 and 74.2 are not listed in
+   `master_without_dyads.csv`: their master class is blank and the check
+   keys on a `deposit_*` class, as written. They will list once classed.
+6. **71 and its successors.** Neither the 1983 AIJV nor the 1996 AICO
+   agreement is among the titled corpus instruments (the master sheet
+   carries no titles), so the link stays unresolved.
+7. **Threshold check on 61.15 and 61.18.** The count check passes on both
+   (the seventh deposit falls inside the tolerance window of the boundary).
+   The lag check fails on both, which is the by-design failure the addendum
+   describes; the review rows say so and cite the registry.
+8. **Date cells.** No text-typed date was found. 115 date cells hold the
+   literal text `NA` (114 in `d_adopt_confirmed`, one in `d_eif_verified`);
+   these are read as blank and counted, not listed as errors.
+9. **Numeric `portal_id` cells.** The cells for 61.10 and 61.20 read 20.1
+   and 20.2. The seed's 20.10 and 20.20 are used; two informational rows.
+10. **63.1/VNM.** Implemented as a general rule: a dyad-level registry entry
+    resolved `other_act` keeps its date on record and carries no event.
+11. **Descriptive tables and the cutoff.** Durations, the free-riding share
+    and every model use the masked window. `closers.csv`,
+    `deposit_batches.csv` and `dormant_accessions.csv` report dates as
+    recorded and flag what falls after the cutoff, so that case entry 33 can
+    be checked against them.
+12. **Estimation sample used by the models.** The models keep rows that have
+    the adoption-year divergence score. Counts of instruments, dyads and
+    events are reported for those rows, not for the sample before listwise
+    deletion.
+13. **A defect in the in-place updater, found and fixed in this instalment.**
+    On a second run it refilled eleven master `rat_type` cells HP had
+    cleared. The template was restored from the pre-run snapshot before
+    anything was committed, and cleared cells are now recorded so they are
+    never patched again.
+14. **Output encoding.** CSV and text outputs are now written as UTF-8.
+    Earlier runs in this environment escaped non-ASCII characters as
+    `<U+00A0>` and the like.
+
+### Things the data showed that the addendum did not expect
+
+* Validator 1 fires on fourteen instruments: the eight expected and six of
+  the 180-day cap family (23, 24, 32, 32.4, 33, 38.3).
+* A fourth signing-day date: 61.12/MYS, 2007-11-19, from the legacy file, on
+  a class-excluded instrument.
+* Two batches are wider than case entry 29 lists: Cambodia 2021-02-16 also
+  covers 26.3 and 26.4; the Philippines 2012-04-17 also covers 78.
+* The master note on row 76 reads "Absorbed into APTERR (outside corpus)".
+  The known lineages give that to 73. It is listed for HP's look in
+  `lineage_proposed.csv`; the note may sit on the wrong row.
+* On 61.3 Indonesia's deposit is last in date order but falls after the
+  listed EIF, so `closers.csv` names Brunei there (registry: unresolved).

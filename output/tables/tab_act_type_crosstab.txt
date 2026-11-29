@@ -1,15 +1,50 @@
 act_type x member x decade (R9 addendum 13D)
-Coverage: 11 dyad(s) with a deposit-record act label (full harvest = R10 portal/CIL; current codings staged from addendum 13 Part E on the two pilots).
+Coverage: 156 dyad(s) with a deposit-record act label (full harvest = R10 portal/CIL; current codings staged from addendum 13 Part E on the two pilots).
 Instrument-level consent_act (clause-permitted) is unchanged; this records the procedure actually used.
 
- member decade ratification acceptance accession
-    BRN  2010s            1          0         0
-    IDN  2010s            1          0         0
-    KHM  2010s            0          1         0
-    LAO  2010s            0          1         0
-    MMR  2010s            0          0         1
-    MYS  2010s            1          0         0
-    PHL  2010s            1          0         0
-    SGP  2010s            1          0         0
-    THA  2010s            0          0         2
-    VNM  2010s            0          1         0
+ member decade accession ratification approval acceptance notification
+    BRN  1970s         2            1        0          0            0
+    BRN  1990s         0            4        0          0            0
+    BRN  2000s         0            2        0          0            0
+    BRN  2010s         0            7        0          0            0
+    IDN  1980s         0            2        1          0            0
+    IDN  1970s         0            2        0          0            0
+    IDN  1990s         0            3        0          0            0
+    IDN  2000s         0            5        0          0            0
+    IDN  2010s         0            7        0          0            0
+    KHM  2000s         0            1        0          1            0
+    KHM  2010s         0            6        0          1            0
+    KHM  1970s         3            0        0          0            0
+    KHM  1980s         3            0        0          0            0
+    KHM  1990s         6            0        0          0            0
+    LAO  2000s         0            0        0          2            0
+    LAO  2010s         0            0        0          7            0
+    LAO  1970s         3            0        0          0            0
+    LAO  1980s         1            0        0          0            0
+    LAO  1990s         2            1        0          0            0
+    MMR  1970s         3            0        0          0            0
+    MMR  1980s         2            0        0          0            0
+    MMR  1990s         2            1        0          0            0
+    MMR  2010s         1            3        0          0            0
+    MMR  2000s         0            2        0          0            0
+    MYS  1990s         0            1        0          0            1
+    MYS  2000s         0            4        0          0            0
+    MYS  2010s         0            7        0          0            0
+    PHL  1970s         0            1        0          0            0
+    PHL  1980s         0            2        0          0            0
+    PHL  1990s         0            2        0          0            0
+    PHL  2000s         0            2        0          0            0
+    PHL  2010s         0            7        0          0            0
+    SGP  1990s         0            2        0          0            0
+    SGP  2000s         0            2        0          0            0
+    SGP  2010s         0            7        0          0            0
+    THA  2010s         2            6        0          0            0
+    THA  1970s         0            1        0          0            0
+    THA  1980s         0            2        0          0            0
+    THA  1990s         0            2        0          0            0
+    THA  2000s         0            2        0          0            0
+    VNM  1990s         1            0        0          1            0
+    VNM  2000s         0            0        2          1            0
+    VNM  2010s         0            0        2          5            0
+    VNM  1970s         2            0        0          0            1
+    VNM  1980s         1            0        0          0            0
