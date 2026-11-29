@@ -15,6 +15,7 @@ All analysis in R. Run scripts in order from the repository root:
 | `03_discretion.R` | H3 delms models on the delegation-coded subsample | `output/tables/tab_cox_discretion.*` |
 | `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addenda, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them; addendum 16G columns (anomaly exclusion, family-clustered SEs, family random effect alongside the member frailty, one dyad per deposit batch, deferral extension on, `avzcomplex` control) | `output/tables/tab_robustness*.txt`, `tab_robustness_a16.*`, `output/robustness_notes.txt` |
 | `05_exploratory.R` | Deadline-as-pivotality-patch test (R9 addendum 2): within rat_type 1, hard-deadline vs no-deadline hazards; exploratory only; activates after 00c merges `deadline_type` | `output/tables/tab_exploratory_deadline_rt1.txt`, `output/figures/fig_km_deadline_rt1.pdf` |
+| `r10_portal_pilot.R` | R10 pilot (addendum 16L): reachability check, polite cached fetch of the pilot pages, parse, four acceptance tests. `--offline` parses pages saved under `data/portal/raw/` and never touches the network. The portal is not reachable from the build environment, so the pilot has not run (see `output/review/r10_pilot_status.txt`, `data/portal/raw/README.md`) | `data/portal/pilot_scope.csv`; once pages exist: `data/portal/pilot_instruments.csv`, `pilot_deposits.csv`, `output/review/r10_pilot_mismatch.csv` |
 | `00d_instalment_report.R` | Run last. Assembles the nine-item instalment report of addendum 16K from the outputs above and from the previous instalment's committed outputs (read from git history) | `output/instalment_report.md`, `output/tables/composition_by_instalment.csv` |
 
 `docs/case_illustrations.md` is the case-illustrations log (R9 addendum 8):
@@ -122,7 +123,8 @@ types (`type`: 1 = Agreement, 2 = Protocol, 3 = other), and independently
 confirms the truncated-ID relabels (61.10, 61.20, 52.10).
 
 Dependencies: R ≥ 4.3 with readxl, openxlsx, dplyr, tidyr, purrr, lubridate,
-ggplot2, survival, mice, nnet, broom, lme4 (installed via apt `r-cran-*`
+ggplot2, survival, mice, nnet, broom, lme4, and xml2, rvest, httr for the
+R10 pilot (installed via apt `r-cran-*`
 packages or `pak::pak()` where CRAN is reachable). `coxme` is used for the
 family random effect in `04` when it is installed; without it the two
 crossed random effects are fitted in discrete time with `lme4`.

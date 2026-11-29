@@ -551,3 +551,29 @@ Recorded 2026-11-29 with the merge of HP's seventh template instalment
   `lineage_proposed.csv`; the note may sit on the wrong row.
 * On 61.3 Indonesia's deposit is last in date order but falls after the
   listed EIF, so `closers.csv` names Brunei there (registry: unresolved).
+
+### Part L: outcome of the R10 pilot (reported separately)
+
+* **Reachability check, 2026-11-29:** one request for
+  `https://agreement.asean.org/robots.txt`. The environment's outbound proxy
+  refused the connection (`403`: no rule or network setting allows this
+  host). The site cannot be reached from this environment.
+* **The pilot was stopped there.** No other route was tried, no page was
+  fetched, and no pilot output was produced or simulated:
+  `data/portal/pilot_instruments.csv`, `pilot_deposits.csv` and
+  `output/review/r10_pilot_mismatch.csv` do not exist.
+  `output/review/r10_pilot_status.txt` records the outcome.
+* **Fallback, as the addendum names it:** HP saves the pages locally and the
+  parser runs offline. `data/portal/raw/README.md` says which pages and how
+  to name them; `data/portal/pilot_scope.csv` lists the 36 pilot instruments
+  (28 in the AFAS family, 23 in the backlog, 18 with a known detail-page id);
+  `Rscript r10_portal_pilot.R --offline` then parses them and runs the four
+  acceptance tests.
+* **State of the parser:** `r10_portal_pilot.R` implements the conduct rules
+  (robots.txt, one request per two seconds, raw HTML cached with its fetch
+  time, no page fetched twice), the per-instrument and per-deposit harvest,
+  `joint_instrument`, `upload_lag_days` and the acceptance tests. It was
+  written from the addendum's description of the pages and has not read a
+  real page. Its code paths were exercised on made-up pages outside the
+  repository; that shows the script runs, not that it reads the portal
+  correctly. The listing URL pattern is also unknown until first contact.

@@ -433,7 +433,9 @@ ledger <- tibble::tribble(
   "R7 subset-rule k", "done", sprintf("k_required %s of %s", ho_get("k_required", "filled"), ho_get("k_required", "applicable")),
   "R8 fractional IDs distinct", "blocked on HP", "fractional_confirm_distinct untouched (blank is read as distinct)",
   "R9 HP template and merge (addenda 1-16)", "partial", sprintf("instalment %d merged; see item 3 for what is open", INSTALMENT),
-  "R10 portal scrape", if (pilot_done) "partial (pilot run)" else "not started", pilot_note,
+  "R10 portal scrape",
+  if (pilot_done) "partial (pilot run)" else if (grepl("^BLOCKED", pilot_note)) "blocked (portal not reachable from this environment)" else "not started",
+  pilot_note,
   "00a repair + template update", "done", "in-place updater now keeps HP's deletions as well as HP's fills",
   "00c merge", "done", "runs clean on instalment 7; all hard gates green",
   "00b panel", "done", "class exclusion, deferral-extension flag, masking gates",
@@ -447,8 +449,10 @@ add(md_table(ledger), "",
     "**Next three jobs that need no HP input:**", "",
     sprintf("1. **Member-year covariate refresh.** The adoption-year divergence score is missing for %d of the %d estimation-sample dyads -- whole instruments adopted in 1972-85 and from 2018 on, and single members in other years -- because the member-year table is harvested from the legacy file. Rebuilding it from KOF, V-Dem and WGI restores those rows to the models (needs outbound access to those sources, nothing from HP).",
             sum(is.na(model_set(dy)$zkofecgi_adopt)), nrow(model_set(dy))),
-    "2. **R10 parser and its acceptance tests against saved pages.** The four acceptance tests of Part L can be written and run offline against a handful of saved listing and detail pages, so the pilot is a one-command run the day the pages are available.",
-    "3. **A regression suite for the template updater and the merge.** Small fixture workbooks for the cases met so far (a cell HP cleared, a text-typed date, a numeric ID that lost its zero, a duplicate dyad row) so that no future change can touch a filled HP cell unnoticed.", "")
+    "2. **A run driver and a regression suite for the updater and the merge.** One script that runs `00a -> 00c -> 00b -> 01-05 -> 00d` and refuses the model scripts unless every hard gate is green, plus small fixture workbooks for the cases met so far (a cell HP cleared, a text-typed date, a numeric ID that lost its zero, a duplicate dyad row), so that no future change can touch a filled HP cell unnoticed.",
+    "3. **Ready-made alternates for the two decisions pending with HP.** The main table (`02`) re-estimated with the deferral extension on, and with participating-only and individual activation pooled as the reference (the participating-only reference rests on 3 instruments and 12 events), so each decision can be read off a table.",
+    "",
+    "The R10 pilot itself is not on this list: the parser is written, but it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", "")
 
 # --- 9. Departures -----------------------------------------------------------------------
 add("## 9. Departures from the addendum as written", "")
