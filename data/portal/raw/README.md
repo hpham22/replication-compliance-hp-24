@@ -7,9 +7,10 @@ HP reported on 2026-11-29 that the ASEAN agreements portal
 this. While that file exists:
 
 * `r10_portal_pilot.R` makes no request to the portal, whatever flag it is
-  given;
+  given and wherever its working folders point;
 * a saved page is read only if `_provenance.csv` (below) gives it a capture
-  date before the hold date.
+  date before the hold date. A page with no date, or with a date the script
+  cannot read, is not read.
 
 **Do not save pages from the live site for the pilot until the portal is
 restored.** Pages you saved before the hijack, or archived copies you trust,
@@ -79,13 +80,19 @@ date is written down. One row per saved file:
 | column | content |
 |---|---|
 | `file` | the file name, e.g. `detail_331.html` |
-| `captured_on` | the day the portal served the page, `YYYY-MM-DD`; for an archived copy, the day of the archive's snapshot |
+| `captured_on` | the day the portal served the page, written `YYYY-MM-DD` and in no other way (`2026-10-01`, not `01/10/2026`); for an archived copy, the day of the archive's snapshot |
 | `source` | e.g. `browser save`, or the archive's address |
 | `saved_by` | who saved it |
 | `note` | anything worth knowing |
 
 A page with no row here is still read when no hold is in force, but its
 capture date is reported as not recorded. Under a hold it is not read.
+
+Keep one row per file. If a file has two rows the later date counts, and a
+row without a date makes the page undated. Type the dates as text: a
+spreadsheet program may rewrite `2026-10-01` as `01/10/2026`, which the
+script refuses. The first line of the file must stay exactly
+`file,captured_on,source,saved_by,note`.
 
 Pages the script fetches itself are logged in `_fetch_log.csv` (every
 request, with its time and outcome), and need no row here.
@@ -113,9 +120,23 @@ adjusting.
 
 Where the parser cannot be sure what it read, a check is reported as "not
 tested", never as agreeing. In particular a "no record" row of the backlog
-agrees only on a page whose deposit table was read under its "Instruments of
-Ratification" heading and shows at least one member's row.
+agrees only on a page
+
+* whose deposit table was found under its "Instruments of Ratification"
+  heading,
+* every row of which was read (one row with an unrecognised member or an
+  unreadable date sets the whole page aside), and
+* whose title, on the page itself or on the listing row that links to it,
+  fits this instrument better than any other instrument on file. A page
+  saved under a sibling's file name is caught this way.
+
+On 61.5 and 61.7 every one of HP's reads is "no record", so these two pages
+can confirm them only if the table shows at least one other member's row.
+
+Dates on the pages are read day first (07/05/2025 is 7 May). A date with a
+two-digit year is not read.
 
 The address of the listing pages other than the site root is not known. In
-the online mode the script requests the root and the detail pages; a listing
-row the root does not show is "not tested" until that address is added.
+the online mode the script requests the root and the detail pages. If the
+root is not a listing page the run stops there, so that the page can be
+looked at before anything else is asked of the site.

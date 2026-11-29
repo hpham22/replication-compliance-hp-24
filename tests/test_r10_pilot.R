@@ -18,7 +18,25 @@
 Sys.setenv(R10_PILOT_SOURCE_ONLY = "1")
 suppressMessages(source("r10_portal_pilot.R"))
 MIN_GAP <- 0   # the stub is not a network; spacing has its own check below
+# Nothing in this file may reach the network, whatever the script does: the
+# real transport function is swapped for a stub at once, and httr's own GET
+# is replaced by a function that stops.
+real_http_get <- http_get
+utils::assignInNamespace("GET", function(...) stop("THE TESTS MUST NOT TOUCH THE NETWORK"), ns = "httr")
+stub <- new.env(); stub$calls <- character(0); stub$times <- numeric(0)
+stub$responder <- function(url) stop("no responder set")
+http_get <- function(url, getter = NULL) {
+  stub$calls <- c(stub$calls, url); stub$times <- c(stub$times, as.numeric(Sys.time()))
+  stub$responder(url)
+}
+reset_stub <- function(responder) { stub$calls <- character(0); stub$times <- numeric(0); stub$responder <- responder }
 
+repo_snapshot <- function() {
+  f <- list.files(c("data", "output"), recursive = TRUE, full.names = TRUE, all.files = TRUE)
+  i <- file.info(f)
+  paste(f, i$size, as.numeric(i$mtime))
+}
+SNAP0 <- repo_snapshot()
 results <- list()
 check <- function(name, cond, detail = "") {
   ok <- isTRUE(tryCatch(cond, error = function(e) FALSE))
@@ -29,7 +47,8 @@ check <- function(name, cond, detail = "") {
 
 # --- fixtures ---------------------------------------------------------------------
 bk_all <- read_chr(BK_PATH)
-SC <- build_scope()$scope
+SCOPE <- build_scope()
+SC <- SCOPE$scope; REF <- SCOPE$ref
 fin <- readRDS(FINAL_PATH)
 FI <- fin[!duplicated(fin$instrument_id), ]
 NAMES <- c(BRN = "Brunei Darussalam", KHM = "Cambodia", IDN = "Indonesia", LAO = "Lao PDR",
@@ -48,7 +67,7 @@ did_of <- function(id) {
   x <- SC$portal_detail_id[match(id, SC$instrument_id)]
   ifelse(is.na(x), unname(FAKE_ID[id]), x)
 }
-title_of <- function(id) clean_txt(gsub("\\([^)]*\\)", "", SC$short_title[match(id, SC$instrument_id)]))
+title_of <- function(id) clean_txt(gsub("\\([^)]*\\)", "", REF$title[match(id, REF$instrument_id)]))   # the title on file
 pdf_href <- function(id, member, d) {
   if (member == "BRN" && id %in% c("61.19", "61.21") && identical(as.character(d), "2019-11-20"))
     return("/media/download/20191121093000.pdf")              # the one joint instrument on file
@@ -114,8 +133,8 @@ new_dir <- function(hold = NULL) {
   FETCH_LOG <<- file.path(RAW, "_fetch_log.csv")
   STATUS_FILE <<- file.path(REVIEW_DIR, "r10_pilot_status.txt"); LOG_FILE <<- file.path(REVIEW_DIR, "r10_pilot_log.txt")
   dir.create(RAW, recursive = TRUE); dir.create(REVIEW_DIR, recursive = TRUE)
-  net$last <- Sys.time() - 3600; net$n <- 0L; net$gap <- MIN_GAP; net$halt <- NA_character_
-  net$rules <- list(disallow = character(0), crawl_delay = NA_real_)
+  REPO_HOLD <<- file.path(root, "no_repo_hold.txt")   # the repository's real hold is not this test's subject
+  net_reset()
   if (!is.null(hold)) writeLines(c("hold: yes", paste("since:", hold), "reported_by: test", "reason: made-up hold for the test."), HOLD_FILE)
   invisible(root)
 }
@@ -153,12 +172,6 @@ check("the scope has 36 instruments and text labels that survive a spreadsheet",
 check("detail-page ids come from the seed and from HP's status-source cells (32 of 36)",
       sum(!is.na(sc_file$portal_detail_id)) == 32 && identical(sc_file$portal_detail_id[sc_file$instrument_id == "76"], "234"))
 
-stub <- new.env(); stub$calls <- character(0); stub$times <- numeric(0); stub$responder <- function(url) stop("no responder")
-http_get <- function(url) {
-  stub$calls <- c(stub$calls, url); stub$times <- c(stub$times, as.numeric(Sys.time()))
-  stub$responder(url)
-}
-reset_stub <- function(responder) { stub$calls <- character(0); stub$times <- numeric(0); stub$responder <- responder }
 ok_html <- function(html, st = 200, ct = "text/html; charset=utf-8", loc = NA_character_)
   list(ok = TRUE, status = st, content_type = ct, location = loc, body = charToRaw(html))
 good_site <- function(url) {
@@ -208,10 +221,10 @@ ins <- rd("pilot_instruments.csv", PORTAL_DIR); dp <- rd("pilot_deposits.csv", P
 t1 <- chk[startsWith(chk$test, "1 "), ]; t2 <- chk[startsWith(chk$test, "2 "), ]
 check("faithful pages: the run completes (exit 0)", r$code == 0)
 check("faithful pages: test 1 covers the 80 table rows and all agree",
-      sum(t1$note %in% c("date", "the member has no row in the table read under its heading")) == 80 && all(t1$result == "same"),
+      sum(grepl("^date|^the member has no row", t1$note)) == 80 && all(t1$result == "same"),
       paste(table(t1$result), collapse = "/"))
 check("faithful pages: test 2 covers the 81 notes rows and all agree",
-      sum(t2$note %in% c("date", "the member has no row in the table read under its heading")) == 81 &&
+      sum(grepl("^date|^the member has no row", t2$note)) == 81 &&
         all(t2$result %in% c("same", "listed")),
       paste(table(t2$result), collapse = "/"))
 check("faithful pages: a portal row for a member HP's notes do not cover is listed, not failed",
@@ -219,14 +232,15 @@ check("faithful pages: a portal row for a member HP's notes do not cover is list
 check("faithful pages: one row per pilot instrument, every one with a listing row", nrow(ins) == 36 && all(ins$listing_row == "TRUE"))
 check("faithful pages: test 3 has no difference and test 4 captures all 36 clauses",
       !any(chk$result[startsWith(chk$test, "3 ")] == "DIFFERS") && sum(chk$result[startsWith(chk$test, "4 ")] == "same") == 36)
-check("faithful pages: the status line gives a verdict per test", grepl("Test 1: PASS", r$status) && grepl("Test 2: PASS", r$status))
+check("faithful pages: tests 1 and 4 get a verdict; tests 2 and 3 are comparisons with their differences counted",
+      grepl("Test 1: PASS", r$status) && grepl("Test 2: COMPARED, 0 difference(s) listed", r$status, fixed = TRUE) &&
+        grepl("Test 3: COMPARED", r$status) && grepl("Test 4: PASS", r$status) && grepl("other checks not made: 0", r$status))
+check("faithful pages: every usable page has its title confirmed", all(grepl("^confirmed", ins$detail_identity[ins$detail_usable %in% "TRUE"])))
 check("faithful pages: the joint instrument on file is found through its shared PDF address",
       any(chk$test == "joint instrument" & chk$result == "same") &&
         all(dp$joint_instrument[dp$member == "BRN" & dp$instrument_id %in% c("61.19", "61.21") & dp$d_rat == "2019-11-20"] == "1") &&
         sum(dp$joint_instrument == "1") == 2)
 check("faithful pages: the mismatch file holds no difference", !any(mm$result == "DIFFERS"), paste(unique(mm$note[mm$result == "DIFFERS"]), collapse = "; "))
-check("faithful pages: nothing is written outside the two redirected directories",
-      !file.exists(file.path(PORTAL_DIR, "..", "..", "data")) )
 
 cat("\n== one kind of page missing ==\n")
 new_dir()
@@ -246,9 +260,9 @@ check("listing pages only: no crash, tests 1 and 2 'not tested' for want of a de
 new_dir()
 writeLines("BLOCKED 2026-11-29: earlier record.", STATUS_FILE)
 r <- run()
-check("no page at all: exit 6, and an earlier BLOCKED record is not overwritten",
-      r$code == 6 && identical(readLines(STATUS_FILE), "BLOCKED 2026-11-29: earlier record.") &&
-        any(grepl("NOT RUN", readLines(LOG_FILE))) && any(grepl("BLOCKED 2026-11-29", readLines(LOG_FILE))))
+check("no page at all: exit 6; the status says NOT RUN and carries the earlier BLOCKED record, which stays in the log",
+      r$code == 6 && grepl("^NOT RUN", r$status) && grepl("Earlier record: BLOCKED 2026-11-29: earlier record.", r$status, fixed = TRUE) &&
+        any(grepl("BLOCKED 2026-11-29", readLines(LOG_FILE))))
 
 cat("\n== pages that cannot be trusted must not pass a 'no record' row ==\n")
 new_dir()
@@ -362,9 +376,9 @@ two_dates <- function(r) sprintf("<tr><td>%s</td><td>%s</td><td>%s</td><td><a hr
 page <- detail_html(title_of("61.19"), rows, row_fun = two_dates)
 put("detail_308.html", sub("<th>Member State</th><th>Date</th>", "<th>Member State</th><th>Note dated</th><th>Date of deposit</th>", page, fixed = TRUE))
 r <- run(); chk <- rd("r10_pilot_checks.csv")
-xb <- res_of(chk, "1 ", "61.19", "BRN", "^date")
-check("a row with a note date before the deposit date: the mismatch says the expected date is on the row",
-      nrow(xb) == 1 && (xb$result == "same" || grepl("another date on the same row", xb$note)), paste(xb$result, xb$note))
+x19 <- res_of(chk, "1 ", "61.19", note = "^date")
+check("a note-date column before the deposit-date column: the deposit date is taken on all ten rows",
+      nrow(x19) == 10 && all(x19$result == "same") && all(grepl("date column", x19$note)), paste(table(x19$result), collapse = "/"))
 new_dir()
 rows <- dep_rows("61.21")
 rows[[1]]$href <- "/media/download/20151201101010.PDF"; rows[[2]]$href <- "/media/download/20161101101010_signed.pdf"
@@ -405,14 +419,17 @@ new_dir()
 put(sprintf("detail_%s.html", did_of("61.27")), detail_html(title_of("61.27"), dep_rows("61.27"), heading = "Deposits"))
 r <- run(); chk <- rd("r10_pilot_checks.csv")
 x <- res_of(chk, "1 ", "61.27")
-check("no 'Instruments of Ratification' heading: the fallback table is not allowed to carry the test",
-      nrow(x) > 0 && all(x$result == "not tested"))
+pg <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("no 'Instruments of Ratification' heading: a fallback table is found, and it is not allowed to carry the test",
+      nrow(x) > 0 && all(x$result == "not tested") &&
+        grepl("^fallback", pg$detail_table_found_by[pg$instrument_id == "61.27"]) && all(grepl("fallback", x$note)))
 new_dir()
 put("detail_777.html", faithful_detail("61.21"))
 put("detail_331.html", faithful_detail("61.21"))
 r <- run(); dp <- rd("pilot_deposits.csv", PORTAL_DIR); chk <- rd("r10_pilot_checks.csv")
-check("a detail page linked to no instrument is reported and does not make a joint instrument",
-      any(chk$test == "crosswalk" & grepl("detail_777.html", chk$scraped)) && !any(dp$joint_instrument == "1"))
+check("a detail page linked to no instrument is reported, counted in the status line, and makes no joint instrument",
+      any(chk$test == "crosswalk" & grepl("detail_777.html", chk$scraped)) && !any(dp$joint_instrument == "1") &&
+        grepl("other checks not made: [1-9]", r$status))
 
 cat("\n== robots.txt ==\n")
 rb <- function(txt) parse_robots(charToRaw(txt))
@@ -439,9 +456,11 @@ check("a healthy site: robots.txt, the root, 32 detail pages on file, then 4 fou
       as.character(length(stub$calls)))
 check("... every request is logged, robots.txt included, and each page was fetched once",
       nrow(fl) == 38 && fl$file[1] == "robots.txt" && !any(duplicated(stub$calls)))
-check("... and all four tests pass on the faithful pages", all(vapply(1:4, function(k) grepl(sprintf("Test %d: PASS", k), r$status), logical(1))), r$status)
+check("... and on the faithful pages tests 1 and 4 pass and tests 2 and 3 list no difference",
+      grepl("Test 1: PASS", r$status) && grepl("Test 4: PASS", r$status) &&
+        grepl("Test 2: COMPARED, 0 difference(s) listed", r$status, fixed = TRUE) &&
+        grepl("Test 3: COMPARED, 0 difference(s) listed", r$status, fixed = TRUE), r$status)
 n0 <- length(stub$calls)
-net$n <- 0L; net$halt <- NA_character_
 r <- run("--online")
 check("a second run fetches no cached page again (robots.txt only)", length(stub$calls) == n0 + 1)
 
@@ -480,6 +499,252 @@ reset_stub(good_site)
 for (u in sprintf("%s/agreement/detail/%s.html", BASE, c("195", "204", "196", "201"))) fetch_page(u, basename(u), "detail")
 check("requests start at least the gap apart", all(diff(stub$times) >= 0.29), paste(round(diff(stub$times), 2), collapse = " "))
 MIN_GAP <- 0
+
+
+cat("\n== findings of the review of 2026-11-29: the hold and the capture dates ==\n")
+prov <- function(...) writeLines(c("file,captured_on,source,saved_by,note", ...), PROV_FILE)
+hold_reads <- function(lines) {   # is detail_331.html read under a hold since 2026-11-29?
+  new_dir(hold = "2026-11-29"); put("detail_331.html", faithful_detail("61.21")); prov(lines)
+  run()$code == 0
+}
+check("a capture date written day first (30/11/2026) is not taken for a date: the page is not read", !hold_reads("detail_331.html,30/11/2026,browser save,test,"))
+check("a two-digit-year date (26-11-30) is not taken for a date", !hold_reads("detail_331.html,26-11-30,browser save,test,"))
+check("a date typed with a space before it is read as the date it is (2026-11-30: not before the hold)", !hold_reads("detail_331.html, 2026-11-30, browser save, test,"))
+check("... and a date before the hold, typed with spaces, lets the page through", hold_reads("detail_331.html, 2026-10-01, browser save, test,"))
+check("two rows for one file: the later date counts, whatever the order", !hold_reads(c("detail_331.html,2026-11-30,browser save,test,", "detail_331.html,2026-10-01,browser save,test,")))
+check("a row without a date beside a dated row: the page is undated", !hold_reads(c("detail_331.html,2026-10-01,browser save,test,", "detail_331.html,,browser save,test,")))
+check("a note with commas and a quote mark does not break the provenance file",
+      hold_reads('detail_331.html,2026-10-01,browser save,test,saved twice, once in Chrome, "again" in Firefox'))
+new_dir(); put("detail_331.html", faithful_detail("61.21")); writeLines(c("name,date", "detail_331.html,2026-10-01"), PROV_FILE)
+r <- run()
+check("a provenance file with the wrong first line stops the run with a message (exit 7)", r$code == 7 && grepl("^STOPPED", r$status) && grepl("first line", r$status))
+new_dir(); put("detail_331.html", faithful_detail("61.21")); invisible(file.create(PROV_FILE))
+check("an empty provenance file is no rows, not an error", run()$code == 0)
+fetch_row <- function(time, md5) write.csv(data.frame(url = "u", file = "detail_331.html", fetch_time_utc = time, http_status = "200",
+  outcome = "saved", ended_run = NA, content_type = "text/html", bytes = "1", md5 = md5), FETCH_LOG, row.names = FALSE, na = "")
+new_dir(hold = "2026-11-29"); put("detail_331.html", faithful_detail("61.21"))
+md5 <- unname(tools::md5sum(file.path(RAW, "detail_331.html")))
+fetch_row("2026-10-01T10:00:00Z", "not-this-file")
+check("a fetch record whose md5 is not the file's does not date the file", run()$code == 3)
+fetch_row("2026-10-01T10:00:00Z", md5)
+check("... with the file's own md5 it does", run()$code == 0)
+fetch_row("2026-11-28T20:00:00Z", md5)
+check("a fetch late on the eve of the hold, UTC, does not count as before the hold", run()$code == 3)
+bad_hold <- function(since) {
+  new_dir(); writeLines(c("hold: yes", paste("since:", since), "reported_by: test", "reason: made-up."), HOLD_FILE)
+  put("detail_331.html", faithful_detail("61.21")); prov("detail_331.html,2026-10-01,browser save,test,")
+  run()
+}
+r <- bad_hold("29/11/2026")
+check("a hold whose date is not YYYY-MM-DD lets nothing through and says so", r$code == 3 && grepl("unreadable date", r$status))
+check("a hold dated in the future lets nothing through", bad_hold("2206-11-29")$code == 3)
+new_dir(hold = "2026-11-29"); put("detail_331.html", faithful_detail("61.21")); prov("detail_331.html,2026-10-01,browser save,test,")
+r <- run(); have <- file.exists(result_files())
+prov("detail_331.html,2026-11-30,browser save,test,")          # the page turns out to date from after the hold began
+r2 <- run()
+check("when the hold comes to exclude every page, the results of the earlier run are removed",
+      r$code == 0 && all(have) && r2$code == 3 && !any(file.exists(result_files())) && grepl("were removed", r2$status))
+
+new_dir(); touched <- 0L
+fake_getter <- function(...) { touched <<- touched + 1L; stop("network function called") }
+writeLines(c("hold: yes", "since: 2026-11-29"), REPO_HOLD)         # the repository's hold; this run's directories are elsewhere
+x <- real_http_get(paste0(BASE, "/robots.txt"), getter = fake_getter)
+check("the transport itself refuses under the repository's hold, although the directories are redirected", isTRUE(x$hold) && touched == 0L)
+unlink(REPO_HOLD)
+x <- real_http_get(paste0(BASE, "/robots.txt"), getter = fake_getter)
+check("... and with no hold it does call the network function (here a fake that stops)", touched == 1L && !isTRUE(x$hold) && !isTRUE(x$ok))
+new_dir(); writeLines(c("hold: yes", "since: 2026-11-29", "reported_by: test", "reason: made-up."), REPO_HOLD)
+stub_get <- http_get; http_get <- real_http_get
+r <- run("--online")
+http_get <- stub_get
+check("--online with redirected directories is refused by the repository's hold (exit 3, nothing requested or logged)",
+      r$code == 3 && grepl("^HOLD", r$status) && grepl("does not lift it", r$status) && !file.exists(FETCH_LOG))
+new_dir(); k <- 0L
+reset_stub(function(url) { k <<- k + 1L; if (k == 4L) writeLines(c("hold: yes", "since: 2026-11-29"), HOLD_FILE); good_site(url) })
+r <- run("--online")
+check("a hold that arrives during an online run stops the requests", length(stub$calls) == 4 && grepl("a hold is in force", r$status))
+
+cat("\n== findings of the review: addresses, redirects, refusals ==\n")
+check("an address with a user name in front of another host is not this host",
+      !same_host("https://agreement.asean.org:443@evil.example/x") && !same_host("https://agreement.asean.org@evil.example/"))
+check("another port, plain http or another host is not this host; the host's own address is",
+      !same_host("https://agreement.asean.org:8443/") && !same_host("http://agreement.asean.org/") &&
+        !same_host("https://evil.example/") && same_host("https://agreement.asean.org:443/a") && same_host("HTTPS://Agreement.ASEAN.org/a"))
+check("a query-only redirect resolves on the page that was asked for",
+      identical(resolve_url("?page=2", "https://agreement.asean.org/a/b"), "https://agreement.asean.org/a/b?page=2"))
+new_dir(); reset_stub(function(url) if (grepl("/detail/195", url)) ok_html("", st = 302, loc = "/") else good_site(url))
+r <- run("--online")
+check("a detail page that redirects to another page is not saved under its name, and the requests end",
+      !file.exists(file.path(RAW, "detail_195.html")) && grepl("/detail/195", tail(stub$calls, 1)))
+new_dir(); reset_stub(function(url) if (grepl("/detail/195\\.html$", url)) ok_html("", st = 301, loc = "/agreement/detail/195/") else
+  if (grepl("/detail/195/$", url)) ok_html(faithful_detail("61.10")) else good_site(url))
+r <- run("--online")
+check("a detail page that moves to the same page under another spelling is followed and saved", file.exists(file.path(RAW, "detail_195.html")))
+new_dir(); reset_stub(function(url) if (grepl("/detail/195", url)) ok_html("", st = 302, loc = url) else good_site(url))
+r <- run("--online")
+check("a page that redirects to itself is asked for once and ends the requests", sum(grepl("/detail/195", stub$calls)) == 1 && grepl("/detail/195", tail(stub$calls, 1)))
+new_dir(); reset_stub(function(url) if (grepl("/agreement/detail/", url)) ok_html(faithful_detail("61.10")) else good_site(url))
+r <- run("--online")
+check("the same body arriving under a second name is not saved, and the requests end",
+      sum(grepl("/agreement/detail/", stub$calls)) == 2 && length(list.files(RAW, pattern = "^detail_")) == 1)
+new_dir(); reset_stub(function(url) if (url_path(url) == "/robots.txt")
+  list(ok = TRUE, status = 200, content_type = "text/plain", location = NA_character_, body = charToRaw("Welcome to our site.\nNothing to see here.\n")) else good_site(url))
+r <- run("--online")
+check("text without one robots directive is not taken for 'no rules' (exit 5, nothing else requested)", r$code == 5 && length(stub$calls) == 1)
+check("Crawl-delay '10s' is read as 10", identical(rb("User-agent: *\nCrawl-delay: 10s")$crawl_delay, 10))
+check("of two Crawl-delay lines the larger counts", identical(rb("User-agent: *\nCrawl-delay: 30\nCrawl-delay: 5")$crawl_delay, 30))
+check("a Crawl-delay that cannot be read is reported, not ignored", !is.na(rb("User-agent: *\nCrawl-delay: soon")$problem))
+check("a group addressed to a word inside this agent's name applies", !al("/q/1", "User-agent: research\nDisallow: /q/"))
+check("a rule before any User-agent line applies", !al("/p/1", "Disallow: /p/\nUser-agent: otherbot\nDisallow: /z/"))
+check("a directive with a missing colon is read", !al("/m/1", "User-agent: *\nDisallow /m/"))
+check("a UTF-16 file is refused", !is.na(parse_robots(as.raw(c(0xFF, 0xFE, 0x55, 0x00, 0x73, 0x00)))$problem))
+new_dir(); reset_stub(function(url) if (grepl("/detail/195", url)) ok_html("Request Timeout", st = 408) else good_site(url))
+r <- run("--online")
+check("HTTP 408 on a page ends the requests of the run", grepl("HTTP 408", r$status) && grepl("/detail/195", tail(stub$calls, 1)))
+new_dir(); reset_stub(function(url) if (url_path(url) == "/robots.txt") good_site(url) else ok_html("Forbidden", st = 403))
+r <- run("--online")
+check("robots.txt served, then a refusal with nothing saved: BLOCKED with the reason, exit 4", r$code == 4 && grepl("^BLOCKED", r$status) && grepl("HTTP 403", r$status))
+r2 <- run("--online")
+check("after a run that ended on a refusal, a new online run waits (exit 4, nothing requested)", r2$code == 4 && grepl("^WAIT", r2$status) && length(stub$calls) == 2)
+new_dir(); reset_stub(function(url) if (grepl("/detail/379", url)) ok_html("<html><body>Not found</body></html>", st = 404) else good_site(url))
+r <- run("--online"); n1 <- sum(grepl("/detail/379", stub$calls)); r <- run("--online")
+check("a 'not found' does not end the run and is not asked for again", n1 == 1 && sum(grepl("/detail/379", stub$calls)) == 1 && length(stub$calls) > 30)
+new_dir(); put("detail_195.htm", faithful_detail("61.10")); reset_stub(good_site); r <- run("--online")
+check("a page already saved as .htm is not fetched again", !any(grepl("/detail/195", stub$calls)))
+
+cat("\n== findings of the review: what a page may confirm ==\n")
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+rows <- dep_rows("61.21")
+rows[[length(rows) + 1]] <- list(member = "Republic of Freedonia", date = "5 July 2025", type = "Instrument of Ratification", href = "/media/download/20250706101010.pdf")
+put("detail_331.html", detail_html(title_of("61.21"), rows)); r <- run(); chk <- rd("r10_pilot_checks.csv")
+x <- res_of(chk, "1 ", "61.21")
+check("a table row whose member is not recognised makes the page unusable: nothing on it agrees",
+      nrow(x) > 0 && all(x$result == "not tested") && any(grepl("could not be read", x$note)))
+flag_row <- function(r) if (r$member == "Myanmar")
+  sprintf("<tr><td><img src=\"/f/mm.png\" alt=\"Myanmar\"></td><td>%s</td><td><a href=\"%s\">%s</a></td></tr>", r$date, r$href, r$type) else row_html(r)
+rows <- dep_rows("61.21")
+rows[[length(rows) + 1]] <- list(member = "Myanmar", date = "5 July 2025", type = "Instrument of Ratification", href = "/media/download/20250706101010.pdf")
+put("detail_331.html", detail_html(title_of("61.21"), rows, row_fun = flag_row)); r <- run(); chk <- rd("r10_pilot_checks.csv")
+xm <- res_of(chk, "1 ", "61.21", "MMR")
+check("a member shown as a flag image is read from the image's alt text", nrow(xm) == 1 && xm$result == "DIFFERS" && grepl("2025-07-05", xm$scraped))
+check("member names in their variants are recognised, and an address that mentions a country is not a member cell",
+      identical(member_cell(c("Phillipines", "Lao People's Democratic Republic", "Viet Nam", "Vietnam", "Republic of the Union of Myanmar")), c("PHL", "LAO", "VNM", "VNM", "MMR")) &&
+        is.na(member_cell("70A Jl. Sisingamangaraja, Jakarta 12110, Indonesia")))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+put(sprintf("detail_%s.html", did_of("61.5")), paste0("<html><head><title>ASEAN Legal Instruments</title></head><body><h1>", title_of("61.5"),
+    "</h1><h3>Instruments of Ratification</h3><p>The list could not be loaded.</p><table><tr><td>ASEAN Secretariat</td>",
+    "<td>70A Jl. Sisingamangaraja, Jakarta 12110, Indonesia, since 8 August 1967</td></tr></table></body></html>"))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); x5 <- res_of(chk, "2 ", "61.5")
+check("an address table after the heading is not a deposit table: none of 61.5's 'no record' rows agrees",
+      nrow(x5) > 0 && all(x5$result == "not tested"), paste(table(x5$result), collapse = "/"))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+put(sprintf("detail_%s.html", did_of("61.7")), paste0("<html><head><title>ASEAN Legal Instruments</title></head><body><h1>", title_of("61.7"),
+    "</h1><table><tr><td colspan=\"3\"><b>Instruments of Ratification</b></td></tr><tr><td>Malaysia</td><td>3 March 2006</td><td>Instrument of Ratification</td></tr></table>",
+    "<table><tr><td>Lao PDR</td><td>1 January 2010</td><td>Note</td></tr></table><p>ASEAN Secretariat (made-up test page)</p></body></html>"))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); xm <- res_of(chk, "2 ", "61.7", "MYS")
+check("a heading that is the first row of the deposit table: that table is read, not a later one",
+      nrow(xm) == 1 && xm$result == "DIFFERS" && grepl("2006-03-03", xm$scraped))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+put(sprintf("detail_%s.html", did_of("61.7")), detail_html(title_of("61.3"), dep_rows("61.7")))      # the Second Package's page under the Fourth Package's name
+put(sprintf("detail_%s.html", did_of("75")), detail_html(title_of("76"), dep_rows("75")))            # the aircraft agreement's page under the ships agreement's name
+r <- run(); chk <- rd("r10_pilot_checks.csv")
+x7 <- res_of(chk, "2 ", "61.7"); x75 <- res_of(chk, "2 ", "75")
+check("a sibling's page saved under another instrument's name is recognised and not used (AFAS packages; ships and aircraft)",
+      nrow(x7) > 0 && all(x7$result == "not tested") && all(grepl("another instrument's title", x7$note)) &&
+        nrow(x75) > 0 && all(x75$result == "not tested"))
+new_dir()
+put(sprintf("detail_%s.html", did_of("70")), sub("<h1>.*?</h1>", "", detail_html(title_of("70"), dep_rows("70")), perl = TRUE))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); x70 <- res_of(chk, "2 ", "70")
+check("a page whose title cannot be confirmed: 'no record' rows are not tested, dated rows are compared, and the status says so",
+      any(x70$expected == "no record") && all(x70$result[x70$expected == "no record"] == "not tested") &&
+        all(x70$result[x70$expected != "no record"] == "same") && grepl("without a confirmed title", r$status))
+put("listing_all.html", listing_html(listing_rows())); r <- run(); chk <- rd("r10_pilot_checks.csv"); x70 <- res_of(chk, "2 ", "70")
+check("... and the listing row that links to the page confirms it instead", nrow(x70) > 0 && all(x70$result == "same"))
+
+cat("\n== findings of the review: listing rows, EIF cells, joint instruments, labels ==\n")
+new_dir(); lr <- listing_rows()
+lr <- set_row(lr, "61.5", status = "Not Yet In Force", eif = "30/09/02"); lr <- set_row(lr, "61.7", status = "Not Yet In Force", eif = "September 2004")
+put("listing_all.html", listing_html(lr)); r <- run(); chk <- rd("r10_pilot_checks.csv")
+x <- chk[startsWith(chk$test, "3 ") & chk$instrument_id %in% c("61.5", "61.7") & grepl("EIF", chk$note), ]
+check("an EIF cell the date reader cannot read is 'not tested', never 'none shown'",
+      nrow(x) == 2 && all(x$result == "not tested") && all(grepl("not read", x$note)))
+put("listing_all.html", sub("<th>Date of Entry into Force</th>", "<th>Entry into Force</th>",
+                            sub("<th>Entry into Force Provision</th>", "<th>EIF clause</th>", listing_html(listing_rows()), fixed = TRUE), fixed = TRUE))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("an EIF date column headed 'Entry into Force' (no word 'date') is told from the clause column by its cells",
+      sum(!is.na(ins$d_eif)) > 10 && all(ins$clause_like %in% "TRUE") && !any(chk$result[startsWith(chk$test, "3 ")] == "DIFFERS"))
+put("listing_all.html", listing_html(set_row(listing_rows(), "61.5", status = "Not Yet In Force", eif = ""), header = FALSE))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); x <- res_of(chk, "3 ", "61.5", note = "EIF")
+check("without a header row a lone date cell is the signature: the EIF comparison is 'not tested', not 'none shown'",
+      nrow(x) == 1 && x$result == "not tested" && grepl("not identified", x$note))
+new_dir()
+icon_row <- function(r) sprintf(
+  "<tr><td>%s</td><td>%s <a href=\"%s\"><img src=\"/pdf.png\"></a></td><td>%s</td><td>%s</td><td><a href=\"/agreement/detail/%s.html\">%s</a></td><td>%s</td></tr>",
+  r$num, r$title, r$pdf, r$sig, r$clause, r$did, r$status, r$eif)
+put("listing_all.html", listing_html(listing_rows(), row_fun = icon_row)); r <- run(); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("a PDF link that is an icon with no text does not stop the run; the title is read from its cell",
+      r$code == 0 && sum(ins$listing_row == "TRUE") == 36 && all(ins$title_vs_file == "confirmed"))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+writeLines("", file.path(RAW, "detail_331.html")); writeLines("<!DOCTYPE html>", file.path(RAW, "detail_308.html")); put("detail_374.html", faithful_detail("61.27"))
+r <- run(); chk <- rd("r10_pilot_checks.csv")
+check("an empty page and a doctype-only page do not stop the run: their rows are not tested, the others are",
+      r$code == 0 && all(res_of(chk, "1 ", c("61.21", "61.19"))$result == "not tested") && all(res_of(chk, "1 ", "61.27")$result == "same"))
+new_dir(); lr <- listing_rows()
+lr <- set_row(lr, "61.10", num = "20.1"); lr <- set_row(lr, "61.20", num = "20.2")
+put("listing_all.html", listing_html(lr[!SC$instrument_id %in% c("61.1", "61.2")])); r <- run()
+chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("rows printing 20.1 and 20.2 that belong to 61.10 and 61.20 are not taken for 61.1 and 61.2",
+      all(ins$listing_row[ins$instrument_id %in% c("61.1", "61.2")] == "FALSE") && all(res_of(chk, "4 ", c("61.1", "61.2"))$result == "not tested") &&
+        all(ins$listing_row[ins$instrument_id %in% c("61.10", "61.20")] == "TRUE"))
+new_dir(); lr <- listing_rows(); lr <- set_row(lr, "61", title = title_of("70"), did = "950")
+put("listing_all.html", listing_html(lr)); r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("a row printing the right number but carrying another instrument's title is not used",
+      ins$listing_row[ins$instrument_id == "61"] == "FALSE" && all(res_of(chk, "4 ", "61")$result == "not tested"))
+new_dir(); lr <- listing_rows(); lr <- set_row(lr, "61", did = "204", status = "Terminated", eif = "5 April 2021")
+put("listing_all.html", listing_html(lr)); put("detail_204.html", faithful_detail("61.11")); r <- run()
+chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("two rows link to one detail page: the row printing the instrument's own number is used, and the page stays with the id's holder",
+      ins$portal_id_page[ins$instrument_id == "61.11"] == "20.11" && all(res_of(chk, "1 ", "61.11")$result == "same") &&
+        !any(res_of(chk, "3 ", "61.11")$result == "DIFFERS") && ins$listing_row[ins$instrument_id == "61"] == "FALSE")
+new_dir()
+short_row <- function(r) sprintf("<tr><td>%s</td><td><a href=\"/agreement/detail/%s.html\">%s</a></td></tr>", r$title, r$did, r$status)
+writeLines(paste0("<html><body><table>", paste(vapply(listing_rows()[1:6], short_row, character(1)), collapse = ""), "</table></body></html>"),
+           file.path(RAW, "listing_home.html"))
+put("listing_page1.html", listing_html(listing_rows())); r <- run(); chk <- rd("r10_pilot_checks.csv")
+check("a short table on the site root beside the full listing: the fuller copy of each row is used",
+      !any(chk$result[startsWith(chk$test, "3 ") | startsWith(chk$test, "4 ")] == "DIFFERS") && sum(chk$result[startsWith(chk$test, "4 ")] == "same") == 36)
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+r19 <- dep_rows("61.19"); r18 <- dep_rows("61.18")
+ib <- which(vapply(r19, function(x) x$member == "Brunei Darussalam", logical(1)))
+r19[[ib]]$href <- "/media/download/20191122111111.pdf"; r18[[1]]$href <- "/media/download/20191122111111.pdf"
+put("detail_308.html", detail_html(title_of("61.19"), r19)); put("detail_331.html", faithful_detail("61.21")); put("detail_206.html", detail_html(title_of("61.18"), r18))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); xj <- chk[chk$test == "joint instrument", ]
+check("the joint check compares the member's own two rows: different files are a difference, whatever else shares an address",
+      nrow(xj) == 1 && xj$result == "DIFFERS")
+put("detail_331.html", detail_html(title_of("61.21"), dep_rows("61.21"), heading = "Deposits"))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); xj <- chk[chk$test == "joint instrument", ]
+check("... and a page that cannot carry a test cannot carry the joint check either", nrow(xj) == 1 && xj$result == "not tested")
+acc <- bk_all[bk_all$act_type %in% "accession" & !bk_all$absent %in% "1", ][1, ]
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+rows <- dep_rows(acc$instrument_id); ia <- which(vapply(rows, function(x) x$member == NAMES[[acc$member]], logical(1)))
+rows[[ia]]$type <- "Instrument of Ratification"
+put(sprintf("detail_%s.html", did_of(acc$instrument_id)), detail_html(title_of(acc$instrument_id), rows)); r <- run(); chk <- rd("r10_pilot_checks.csv")
+xa <- chk[chk$instrument_id %in% acc$instrument_id & chk$member %in% acc$member & chk$result == "DIFFERS", ]
+check("an act-type disagreement on an accession row of the backlog is listed once, not twice", nrow(xa) == 1, as.character(nrow(xa)))
+check("a label's head says what the document is; a label naming two acts is flagged",
+      identical(act_of(c("Notification of completion of ratification procedures", "Instrument of Notification", "Instrument of Ratification", "Instrument of Accession")),
+                c("notification", "notification", "ratification", "accession")) &&
+        isTRUE(two_acts("Notification of ratification")) && !isTRUE(two_acts("Instrument of Acceptance")))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+rows <- lapply(dep_rows("61.21"), function(x) { x$type <- "Notification of ratification"; x })
+put("detail_331.html", detail_html(title_of("61.21"), rows)); r <- run(); chk <- rd("r10_pilot_checks.csv")
+xt <- res_of(chk, "1 ", "61.21", note = "two acts")
+check("a document label that names two acts: the act type is 'not tested', the dates still agree",
+      nrow(xt) > 0 && all(xt$result == "not tested") && all(res_of(chk, "1 ", "61.21", note = "^date")$result == "same"))
+check("numeric dates are read day first, and 'of' between day and month is read",
+      identical(as.character(find_dates("07/05/2025")), "2025-05-07") && identical(as.character(find_dates("30th of September 2002")), "2002-09-30"))
+
+check("the whole test run changed nothing under data/ or output/", identical(SNAP0, repo_snapshot()))
 
 res <- do.call(rbind, results)
 cat(sprintf("\n%d check(s): %d passed, %d FAILED.\n", nrow(res), sum(res$ok), sum(!res$ok)))
