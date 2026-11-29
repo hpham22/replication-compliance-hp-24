@@ -6,6 +6,12 @@
 # Each writer emits a plain-text table and a LaTeX version side by side.
 # =============================================================================
 
+# Outputs are written as UTF-8 whatever the session locale: the cloud
+# container runs in the "C" locale, where write.csv() escapes every non-ASCII
+# character as <U+XXXX>.
+if (!isTRUE(l10n_info()[["UTF-8"]]))
+  invisible(suppressWarnings(try(Sys.setlocale("LC_CTYPE", "C.UTF-8"), silent = TRUE)))
+
 suppressMessages({
   library(survival)
   library(dplyr)
@@ -117,9 +123,28 @@ write_hr_table <- function(models, labels, file_stub, title, notes = character(0
 # Load main estimation sample. R6 excludes membership-accession dyads,
 # EXCEPT on open-club rat_type 3/4 instruments, where joiner deposits are
 # events in the risk set (the R6 inversion, R9 addendum 13C).
-load_main_panel <- function() {
+# R9 addendum 16B: `include_deferral_extension` (default FALSE, and FALSE in
+# every headline model) brings the six auto_deferral instruments back as
+# rat_type 4 / fixed_date_individual. The pipeline-level switch is the option
+# asean.include_deferral_extension or the environment variable
+# INCLUDE_DEFERRAL_EXTENSION=1; 04 passes TRUE explicitly for one robustness
+# column.
+deferral_extension_on <- function() {
+  isTRUE(getOption("asean.include_deferral_extension")) ||
+    identical(Sys.getenv("INCLUDE_DEFERRAL_EXTENSION"), "1")
+}
+load_main_panel <- function(include_deferral_extension = deferral_extension_on()) {
   p <- readRDS("data/panel_main.rds")
   if (!"accession_open" %in% names(p)) p$accession_open <- NA_character_
+  if (!"deferral_ext" %in% names(p)) p$deferral_ext <- 0L
+  if (!isTRUE(include_deferral_extension)) p <- p %>% filter(deferral_ext == 0)
   p %>% filter(accession == 0 |
-                 (rat_type %in% 3:4 & accession_open %in% "open"))
+                 (rat_type %in% 3:4 & accession_open %in% "open")) %>%
+    mutate(rat_type_f = droplevels(rat_type_f))
+}
+# the full panel (accession dyads included), estimation sample only
+load_full_panel <- function() {
+  p <- readRDS("data/panel_main.rds")
+  if (!"deferral_ext" %in% names(p)) p$deferral_ext <- 0L
+  p %>% filter(deferral_ext == 0)
 }

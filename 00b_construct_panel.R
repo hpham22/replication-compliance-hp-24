@@ -2,10 +2,16 @@
 # 00b_construct_panel.R
 # Counting-process (member-state x instrument x year) panel for time-varying
 # Cox models, from the repaired dyad file.
-# Input : data/ratification_repaired.rds
-# Output: data/panel_main.rds  (interval panel, listwise-capable)
+# Input : data/ratification_final.rds (HP-merged, from 00c) when it exists,
+#         else data/ratification_repaired.rds
+# Output: data/panel_main.rds  (interval panel, listwise-capable; carries the
+#                               deferral-extension rows flagged deferral_ext = 1
+#                               -- load_main_panel() drops them by default)
 #         data/panel_mi.rds    (mice mids object, m = 20, covariates only)
-#         data/dyads.rds       (dyad-level file for KM plots / descriptives)
+#         data/dyads.rds       (dyad-level file, ESTIMATION SAMPLE, for KM
+#                               plots / descriptives)
+#         data/dyads_all.rds   (every risk-eligible dyad incl. the class-
+#                               excluded instruments, for family descriptives)
 #         output/panel_log.txt
 #
 # Design (plan section 2):
@@ -35,6 +41,9 @@ suppressMessages({
 })
 
 set.seed(20260720)
+# outputs as UTF-8 whatever the session locale (see _helpers.R)
+if (!isTRUE(l10n_info()[["UTF-8"]]))
+  invisible(suppressWarnings(try(Sys.setlocale("LC_CTYPE", "C.UTF-8"), silent = TRUE)))
 
 log_lines <- character(0)
 logit <- function(...) {
@@ -132,6 +141,63 @@ if (!"accession_open" %in% names(d)) d$accession_open <- NA_character_
 if (!"joiner" %in% names(d)) d$joiner <- 0L
 if (!"act_type" %in% names(d)) d$act_type <- NA_character_
 if (!"flag_a13e" %in% names(d)) d$flag_a13e <- 0L
+# R9 addendum 16 columns (absent when 00b runs on the repaired file)
+a16_defaults <- list(in_estimation_sample = 1L, deferral_ext = 0L,
+                     class_excluded = NA_character_, eif_class = NA_character_,
+                     d_eif_ext = as.Date(NA), anomaly_ww = 0L,
+                     deposit_batch_id = NA_character_, batch_size = NA_integer_,
+                     joint_instrument = 0L, accession_membership = NA_integer_,
+                     accession_act = 0L, flag_other_act = 0L,
+                     d_rat_source = "legacy", verified_absent = FALSE,
+                     d_eif_window = as.Date(NA), in_force_at_cutoff = NA_integer_,
+                     parent_family = NA_real_, afas_track = NA_character_,
+                     eif_trigger = NA_character_)
+for (nm in names(a16_defaults))
+  if (!nm %in% names(d)) d[[nm]] <- a16_defaults[[nm]]
+if (all(is.na(d$parent_family)))
+  d$parent_family <- floor(suppressWarnings(as.numeric(d$instrument_id)))
+if (all(is.na(d$accession_membership))) d$accession_membership <- d$accession
+if (all(is.na(d$in_force_at_cutoff))) {
+  d$d_eif_window <- if_else(!is.na(d$d_eif) & d$d_eif <= d$d_cutoff, d$d_eif, as.Date(NA))
+  d$in_force_at_cutoff <- as.integer(!is.na(d$d_eif_window))
+}
+# addendum 16B: class-driven sample composition. Instruments whose master
+# eif_class is not a deposit_* class carry no ratification trigger and leave
+# the risk set; they are tallied separately (never censored laggards). The
+# six auto_deferral instruments are carried as a flagged EXTENSION
+# (deferral_ext = 1; rat_type 4, eif_trigger = fixed_date_individual,
+# collective date = d_sign + deadline_days) that load_main_panel() admits only
+# with include_deferral_extension = TRUE.
+excl <- d %>% filter(in_estimation_sample == 0) %>%
+  group_by(class_excluded) %>%
+  summarise(instruments = n_distinct(instrument_id), dyads = n(),
+            dated = sum(!is.na(d_rat)),
+            ids = paste(unique(instrument_id), collapse = ", "), .groups = "drop")
+if (nrow(excl) > 0) {
+  for (i in seq_len(nrow(excl)))
+    logit(sprintf("Addendum 16B: class %s -- %d instrument(s), %d dyad(s) (%d dated) OUT of the estimation sample: %s.",
+                  excl$class_excluded[i], excl$instruments[i], excl$dyads[i],
+                  excl$dated[i], excl$ids[i]))
+  logit(sprintf("Addendum 16B deferral extension (default OFF): %d auto_deferral instrument(s) carry %d dyad(s), of which %d dated (%d within the analysis window) -- available as rat_type 4 / fixed_date_individual through load_main_panel(include_deferral_extension = TRUE).",
+                n_distinct(d$instrument_id[d$deferral_ext == 1]),
+                sum(d$deferral_ext == 1),
+                sum(d$deferral_ext == 1 & !is.na(d$d_rat)),
+                sum(d$deferral_ext == 1 & d$status == 1)))
+}
+d <- d %>%
+  mutate(rat_type_class = rat_type,
+         rat_type = if_else(deferral_ext == 1, 4, as.numeric(rat_type)),
+         eif_trigger = if_else(deferral_ext == 1, "fixed_date_individual", eif_trigger),
+         d_eif = if_else(deferral_ext == 1, d_eif_ext, d_eif),
+         # nobody is pivotal on a deferral instrument: no R6 accession
+         # exclusion applies within the extension
+         accession = if_else(deferral_ext == 1, 0L, as.integer(accession)))
+# addendum 16J: Timor-Leste has accession records dated 2025-11-24; no
+# Timor-Leste dyad enters any risk set
+ASEAN10 <- c("BRN", "KHM", "IDN", "LAO", "MYS", "MMR", "PHL", "SGP", "THA", "VNM")
+gate("addendum 16J: no Timor-Leste (or other non-ASEAN-10) dyad in the dyad file",
+     all(d$member %in% ASEAN10),
+     sprintf("members: %s", paste(sort(unique(d$member)), collapse = " ")))
 # addendum 13B: staged accession -> risk entry at the clause trigger; the
 # trigger lives in free-text eif_note and is hand-coded when it appears
 if (any(d$accession_open %in% "staged"))
@@ -155,6 +221,7 @@ if (any(inelig$ineligible == 3))
 dyads <- d %>%
   filter(flag_r5 == 0, ineligible == 0) %>%
   mutate(
+    in_panel = as.integer(in_estimation_sample == 1 | deferral_ext == 1),
     # gated dyads enter the risk set at max(adoption, own parent-ratification)
     d_entry = pmax(d_adopt,
                    if_else(!is.na(parent_instrument) & !is.na(d_parent_rat),
@@ -185,9 +252,38 @@ if (nrow(entry_after_end) > 0) {
   dyads <- dyads %>%
     filter(is.na(parent_instrument) | d_entry < d_end)
 }
-n_zero <- sum(dyads$flag_zero_dur)
-logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratifications floored at one day.",
-              nrow(dyads), sum(d$flag_r5), n_zero))
+# every risk-eligible dyad, class-excluded instruments included (family
+# descriptives in 01 read this); the estimation sample and the flagged
+# deferral extension go on to the panel
+dyads_all <- dyads
+dyads <- dyads %>% filter(in_panel == 1)
+n_zero <- sum(dyads$flag_zero_dur[dyads$deferral_ext == 0])
+logit(sprintf("Dyads: %d risk-eligible (%d flag_r5 excluded) -- %d in the estimation sample, %d in the deferral extension (flagged), %d on class-excluded instruments (out of the risk set); %d same-day ratifications floored at one day in the estimation sample.",
+              nrow(dyads_all), sum(d$flag_r5), sum(dyads$deferral_ext == 0),
+              sum(dyads$deferral_ext == 1), sum(dyads_all$in_panel == 0), n_zero))
+# addendum 16C: a date that belongs to another legal act is no event, and an
+# accession-typed act never enters as a zero-duration ratification
+zero_ev <- dyads %>% filter(event == 1, flag_zero_dur == 1, deferral_ext == 0)
+gate("addendum 16C: no zero-duration event is an accession-typed or other-act record (63.1/VNM)",
+     !any(zero_ev$accession_act == 1 | zero_ev$flag_other_act == 1) &&
+       !any(dyads$event == 1 & dyads$flag_other_act == 1),
+     sprintf("%d zero-duration event(s) in the estimation sample%s", nrow(zero_ev),
+             if (nrow(zero_ev)) paste0(": ", paste(sprintf("%s/%s", zero_ev$instrument_id, zero_ev$member),
+                                                   collapse = ", ")) else ""))
+# addendum 16J: cutoff masking on both final columns
+cut_date <- d$d_cutoff[1]
+n_rat_beyond <- sum(!is.na(dyads_all$d_rat) & dyads_all$d_rat > cut_date)
+eif_beyond <- dyads_all %>% filter(!is.na(d_eif), d_eif > cut_date) %>% distinct(instrument_id, d_eif)
+gate("addendum 16J: no event is dated after the cutoff (deposits after it are censored dyads)",
+     !any(dyads_all$event == 1 & dyads_all$d_rat > cut_date, na.rm = TRUE) &&
+       all(dyads_all$d_end <= cut_date),
+     sprintf("cutoff %s; %d deposit(s) dated after it, all censored", cut_date, n_rat_beyond))
+gate("addendum 16J: an EIF after the cutoff counts as not yet in force within the window",
+     all(dyads_all$in_force_at_cutoff[!is.na(dyads_all$d_eif) & dyads_all$d_eif > cut_date] == 0) &&
+       all(is.na(dyads_all$d_eif_window[!is.na(dyads_all$d_eif) & dyads_all$d_eif > cut_date])),
+     sprintf("%d instrument(s) masked%s", nrow(eif_beyond),
+             if (nrow(eif_beyond)) paste0(": ", paste(sprintf("%s (%s)", eif_beyond$instrument_id, eif_beyond$d_eif),
+                                                      collapse = ", ")) else ""))
 
 # addendum 12: censored dyads partition into cutoff-censored ('still
 # pending') vs window-closed (terminated instrument -- ratification legally
@@ -195,6 +291,8 @@ logit(sprintf("Dyads: %d retained (%d flag_r5 excluded); %d same-day ratificatio
 # identity: the old all-censored-at-cutoff count shifts legitimately as
 # termination dates arrive (reclassification reported instrument by
 # instrument in the 00c merge log).
+# (a deposit dated after the cutoff, or a date belonging to another legal act,
+# is a censored dyad whose censor_class is 'cutoff' -- addendum 16J / 16C)
 cens_cut <- sum(dyads$event == 0 & dyads$censor_class %in% "cutoff")
 cens_win <- sum(dyads$event == 0 & dyads$censor_class %in% "window_closed")
 logit(sprintf("Addenda 12/14A censoring tally: %d cutoff-censored; %d window-closed (administratively censored at d_terminated -- terminated or expired instruments).",
@@ -220,7 +318,12 @@ dyads <- dyads %>%
 logit(sprintf("Adoption-year KOF z-scores: coverage %d / %d dyads (limited by harvested member-year coverage at adoption years).",
               sum(!is.na(dyads$zkofecgi_adopt)), nrow(dyads)))
 
-saveRDS(dyads, "data/dyads.rds")
+# z-scores for the class-excluded dyads too (family descriptives only)
+dyads_all <- dyads_all %>%
+  left_join(adopt_z, by = c("instrument_id", "member")) %>%
+  mutate(above_consensus = as.integer(zkofecgi_adopt > 0))
+saveRDS(dyads_all, "data/dyads_all.rds")
+saveRDS(dyads %>% filter(deferral_ext == 0), "data/dyads.rds")
 
 # --- 3. Counting-process intervals -----------------------------------------
 panel <- dyads %>%
@@ -238,7 +341,14 @@ panel <- dyads %>%
                   "eif_state_basis", "parent_instrument", "d_parent_rat",
                   "threshold_composite", "inst_status", "d_terminated",
                   "censor_class", "accession_open", "joiner", "act_type",
-                  "flag_a13e")),
+                  "flag_a13e",
+                  # R9 addendum 16
+                  "deferral_ext", "in_estimation_sample", "class_excluded",
+                  "eif_class", "rat_type_class", "anomaly_ww",
+                  "deposit_batch_id", "batch_size", "joint_instrument",
+                  "accession_membership", "accession_act", "flag_other_act",
+                  "d_rat_source", "d_eif", "d_eif_window", "in_force_at_cutoff",
+                  "parent_family", "afas_track", "d_rat", "d_sign")),
          flag_r1, flag_zero_dur, flag_r4_status, flag_cutoff_filler,
          zkofgi_adopt, zkofecgi_adopt, zkofecgidj_adopt, above_consensus) %>%
   mutate(end_year = pmax(year(d_end), adopt_year),
@@ -306,6 +416,13 @@ exp_ivl <- dyads %>%
   summarise(n = sum(pmax(year(pmin(d_adopt + dur * MONTH, d_end)), adopt_year) -
                       adopt_year + 1)) %>% pull(n)
 obs_per_dyad <- panel %>% count(instrument_id, member)
+gate("addendum 16B: deferral-extension rows are flagged and coded rat_type 4",
+     all(panel$rat_type[panel$deferral_ext == 1] == 4) &&
+       !any(panel$in_estimation_sample == 0 & panel$deferral_ext == 0),
+     sprintf("%d extension row(s) on %d instrument(s); %d estimation-sample rows",
+             sum(panel$deferral_ext == 1),
+             n_distinct(panel$instrument_id[panel$deferral_ext == 1]),
+             sum(panel$deferral_ext == 0)))
 gate("row-count identity: sum of per-dyad intervals matches expectation",
      nrow(panel) <= exp_ivl && nrow(panel) >= nrow(dyads),
      sprintf("%d interval rows for %d dyads (upper bound %d; boundary-empty intervals dropped)",
@@ -334,6 +451,7 @@ med_pre <- d_base %>%
 gate("reproduce pre-R6 dyad medians 11.8 / 20.7 / 16.4 (repaired file)",
      all(med_pre$m == c(11.8, 20.7, 16.4)), paste(med_pre$m, collapse = "/"))
 med_post <- dyads %>%
+  filter(deferral_ext == 0) %>%
   filter(event == 1, accession == 0, !(joiner %in% 1)) %>%
   group_by(rat_type) %>%
   summarise(m = round(median(dur), 1), n = n(), .groups = "drop")
@@ -342,6 +460,7 @@ logit(paste("post-R6 (pivotal-set, joiners excluded per addendum 13C) medians:",
                           med_post$rat_type, med_post$m, med_post$n),
                   collapse = "; ")))
 med_model <- dyads %>%
+  filter(deferral_ext == 0) %>%
   filter(event == 1, accession == 0 |
            (rat_type %in% 3:4 & accession_open %in% "open")) %>%
   group_by(rat_type) %>%
@@ -356,15 +475,23 @@ gate("delms coverage >= 340 dyads post-R3 (pre-exclusions)",
 
 saveRDS(panel, "data/panel_main.rds")
 logit("")
-logit(sprintf("Panel saved: data/panel_main.rds -- %d interval rows, %d dyads, %d instruments.",
-              nrow(panel), nrow(obs_per_dyad), n_distinct(panel$instrument_id)))
+logit(sprintf("Panel saved: data/panel_main.rds -- %d interval rows, %d dyads, %d instruments (estimation sample: %d rows, %d dyads, %d instruments; deferral extension, flagged: %d rows, %d dyads, %d instruments).",
+              nrow(panel), nrow(obs_per_dyad), n_distinct(panel$instrument_id),
+              sum(panel$deferral_ext == 0),
+              nrow(distinct(panel[panel$deferral_ext == 0, ], instrument_id, member)),
+              n_distinct(panel$instrument_id[panel$deferral_ext == 0]),
+              sum(panel$deferral_ext == 1),
+              nrow(distinct(panel[panel$deferral_ext == 1, ], instrument_id, member)),
+              n_distinct(panel$instrument_id[panel$deferral_ext == 1])))
 
 # --- 6. Multiple imputation (m = 20, covariates only) -----------------------
 # White & Royston (2009): include the Nelson-Aalen cumulative-hazard estimate
 # and the event indicator in the imputation model; never impute
 # outcome/duration/status themselves.
 # R6 inversion carve-out (addendum 13C): open-club joiner dyads stay in
+# (estimation sample only: the deferral extension is never imputed)
 main_rows <- panel %>%
+  filter(deferral_ext == 0) %>%
   filter(accession == 0 | (rat_type %in% 3:4 & accession_open %in% "open"))
 na_cumhaz <- basehaz(coxph(Surv(t_start, t_stop, event_ivl) ~ 1,
                            data = main_rows), centered = FALSE) %>%

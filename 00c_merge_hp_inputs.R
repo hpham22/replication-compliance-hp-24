@@ -62,6 +62,7 @@ suppressMessages({
   library(dplyr)
   library(lubridate)
 })
+source("_template_io.R")   # typed template reads + date-aware normalisation
 
 TEMPLATE <- "data/hp_time_inputs_template.xlsx"
 EIF_TOL  <- 60
@@ -107,15 +108,31 @@ logit("HP input merge log -- 00c_merge_hp_inputs.R")
 logit("==============================================================")
 
 d <- readRDS("data/ratification_repaired.rds")
-ti <- read_excel(TEMPLATE, sheet = "instruments")
-td <- read_excel(TEMPLATE, sheet = "anomalous_dyads")
+# R9 addendum 16 (Part D validator 3): everything is read as TEXT and
+# converted explicitly; HP-input DATE cells are read by CELL TYPE through
+# read_date_col() -- a text-typed date is listed by address and not read.
+ti <- read_excel(TEMPLATE, sheet = "instruments", col_types = "text")
+td <- read_excel(TEMPLATE, sheet = "anomalous_dyads", col_types = "text")
+ti_cells <- read_sheet_cells(TEMPLATE, "instruments")
+td_cells <- read_sheet_cells(TEMPLATE, "anomalous_dyads")
+# addendum 16 Part 0: either `notes` or `dyad_note` is accepted as the header
+# of the dyad note column (00a normalises the live header in place)
+names(td)[names(td) == "notes"] <- "dyad_note"
+names(td_cells)[names(td_cells) == "notes"] <- "dyad_note"
+stopifnot(nrow(ti) == nrow(ti_cells), nrow(td) == nrow(td_cells))
+date_issues <- NULL
+rd <- function(cells, col, sheet, key) {
+  r <- read_date_col(cells, col, sheet, key)
+  date_issues <<- rbind(date_issues, r$issues)
+  r$value
+}
 in_sample_ids <- unique(d$instrument_id)
 # R9 addendum 3B sheet: in-sample rows arrive PRE-FILLED (rat_type mapping),
 # so HP work on this sheet is detected via the out-of-sample rows
 has_eif_sheet <- "eif_class_master" %in% excel_sheets(TEMPLATE)
 te <- NULL
 if (has_eif_sheet)
-  te <- read_excel(TEMPLATE, sheet = "eif_class_master") %>%
+  te <- read_excel(TEMPLATE, sheet = "eif_class_master", col_types = "text") %>%
     mutate(instrument_id = as.character(instrument_id),
            eif_class = if_else(!is.na(eif_class) & trimws(as.character(eif_class)) != "",
                                tolower(trimws(eif_class)), NA_character_),
@@ -136,17 +153,15 @@ stopifnot(all(c("instrument_id", "instrument_name", "d_sign_if_different",
                 "term_verify_flag", "inst_status_verified",
                 "d_terminated_verified",
                 "eif_review_flag", "eif_verify_flag", "d_eif_verified",
-                "d_adopt_confirmed") %in% names(ti)))
-stopifnot(all(c("rat_verify_flag", "d_rat_verified") %in% names(td)))
+                "d_adopt_confirmed",
+                "related_instrument", "relation_type") %in% names(ti)))
+stopifnot(all(c("rat_verify_flag", "d_rat_verified", "dyad_note") %in% names(td)))
 
 filled <- function(x) !is.na(x) & trimws(as.character(x)) != ""
 # R9 addendum 10B: HP work = divergence from the code-emitted baseline
 # snapshot, so code prefills (12.x pool facts, instrument-23 note, eif_class
 # rat_type mapping, ...) are never mistaken for HP input.
 BASELINE_PATH <- "data/template_snapshots/code_baseline.xlsx"
-norm_cells <- function(x) {
-  x <- trimws(as.character(x)); x[!nzchar(x) | is.na(x)] <- NA_character_; x
-}
 bl_ti <- bl_td <- bl_te <- NULL
 if (file.exists(BASELINE_PATH)) {
   bl_ti <- openxlsx::readWorkbook(BASELINE_PATH, sheet = "instruments")
@@ -156,10 +171,13 @@ if (file.exists(BASELINE_PATH)) {
 } else {
   logit("WARNING: code baseline missing (data/template_snapshots/code_baseline.xlsx); falling back to any-filled-cell detection -- re-run 00a to establish the baseline.")
 }
-hp_n <- function(live_df, base_df, col, live_key, base_key) {
-  lv <- norm_cells(live_df[[col]])
+hp_n <- function(live_df, base_df, col, live_key, base_key,
+                 sheet = "instruments") {
+  lv <- norm_col(live_df, col, sheet)
+  # placeholder strings in date cells ("NA") are not HP input
+  if (col %in% TPL_DATE_COLS[[sheet]]) lv[tolower(lv) %in% DATE_PLACEHOLDERS] <- NA
   if (is.null(base_df) || !col %in% names(base_df)) return(sum(!is.na(lv)))
-  bv <- norm_cells(base_df[[col]])[match(live_key, base_key)]
+  bv <- norm_col(base_df, col, sheet)[match(live_key, base_key)]
   sum(!is.na(lv) & (is.na(bv) | lv != bv))
 }
 ti_key <- norm_cells(ti$instrument_id)
@@ -194,22 +212,51 @@ n_in <- c(name = hti("instrument_name"),
           consent = hti("consent_act"),
           eif_trig = hti("eif_trigger"),
           adoptc = hti("d_adopt_confirmed"),
-          ratver = hp_n(td, bl_td, "rat_verify_flag", td_key, bl_td_key),
+          lineage = hti("related_instrument"),
+          ratver = hp_n(td, bl_td, "rat_verify_flag", td_key, bl_td_key,
+                        "anomalous_dyads"),
+          dyad_note = hp_n(td, bl_td, "dyad_note", td_key, bl_td_key,
+                           "anomalous_dyads"),
           eif_class_hp = if (is.null(te)) 0L else
             hp_n(te, bl_te, "eif_class",
                  norm_cells(te$instrument_id),
-                 if (!is.null(bl_te)) norm_cells(bl_te$instrument_id) else NULL))
+                 if (!is.null(bl_te)) norm_cells(bl_te$instrument_id) else NULL,
+                 "eif_class_master"),
+          eif_note_hp = if (is.null(te)) 0L else
+            hp_n(te, bl_te, "eif_note",
+                 norm_cells(te$instrument_id),
+                 if (!is.null(bl_te)) norm_cells(bl_te$instrument_id) else NULL,
+                 "eif_class_master"))
 logit(paste("HP inputs beyond the code baseline:",
             paste(sprintf("%s=%d", names(n_in), n_in), collapse = ", ")))
 if (sum(n_in) == 0)
   logit("No HP input beyond the code baseline -- nothing to merge; the checks below report the outstanding items.")
 
 # --- instrument-level merges ------------------------------------------------
+# portal numbers are TEXT ids ("20.10" is not "20.1"); HP's cells are numeric,
+# so the trailing zero is already lost there -- normalise the float artefacts
+# only (20.100000000000001 -> "20.1"); data/crosswalk/portal_seed.csv carries
+# the canonical text id (checked below, never overwritten)
+norm_portal <- function(x) {
+  n <- suppressWarnings(as.numeric(x))
+  out <- ifelse(is.na(n), NA_character_,
+                sub("\\.?0+$", "", formatC(round(n, 2), format = "f", digits = 2)))
+  out
+}
+ti_dates <- list(
+  sign     = rd(ti_cells, "d_sign_if_different", "instruments", ti$instrument_id),
+  term     = rd(ti_cells, "d_terminated", "instruments", ti$instrument_id),
+  term_ver = rd(ti_cells, "d_terminated_verified", "instruments", ti$instrument_id),
+  eif_ver  = rd(ti_cells, "d_eif_verified", "instruments", ti$instrument_id),
+  adopt    = rd(ti_cells, "d_adopt_confirmed", "instruments", ti$instrument_id))
 ti2 <- ti %>%
   transmute(instrument_id = as.character(instrument_id),
+            # names pasted from the portal carry non-breaking spaces: the
+            # working value uses plain spaces (the template cell is untouched)
             instrument_name = if_else(filled(instrument_name),
-                                      trimws(instrument_name), NA_character_),
-            hp_d_sign     = as_date_flex(d_sign_if_different),
+                                      trimws(gsub("[ \u00a0]+", " ", instrument_name)),
+                                      NA_character_),
+            hp_d_sign     = ti_dates$sign,
             hp_dl_days    = suppressWarnings(as.integer(deadline_days)),
             hp_dl_anchor  = if_else(filled(deadline_anchor),
                                     tolower(trimws(deadline_anchor)), NA_character_),
@@ -233,7 +280,13 @@ ti2 <- ti %>%
                                     tolower(trimws(accession_open)),
                                     NA_character_),
             hp_sunset     = suppressWarnings(as.integer(sunset_years)),
-            hp_portal     = suppressWarnings(as.integer(portal_id)),
+            hp_portal     = norm_portal(portal_id),
+            hp_related    = if_else(filled(related_instrument),
+                                    trimws(as.character(related_instrument)),
+                                    NA_character_),
+            hp_relation   = if_else(filled(relation_type),
+                                    tolower(trimws(relation_type)),
+                                    NA_character_),
             hp_polcat_ver = suppressWarnings(as.integer(polcat_verified)),
             hp_polcat_vflag = suppressWarnings(as.integer(polcat_verify_flag)),
             hp_modality   = if_else(filled(deadline_modality),
@@ -242,21 +295,21 @@ ti2 <- ti %>%
             hp_club_auth  = suppressWarnings(as.integer(parent_club_auth)),
             hp_status     = if_else(filled(inst_status),
                                     tolower(trimws(inst_status)), NA_character_),
-            hp_d_term     = as_date_flex(d_terminated),
+            hp_d_term     = ti_dates$term,
             hp_status_src = if_else(filled(inst_status_source),
                                     trimws(inst_status_source), NA_character_),
             hp_term_vflag = suppressWarnings(as.integer(term_verify_flag)),
             hp_status_ver = if_else(filled(inst_status_verified),
                                     tolower(trimws(inst_status_verified)),
                                     NA_character_),
-            hp_d_term_ver = as_date_flex(d_terminated_verified),
+            hp_d_term_ver = ti_dates$term_ver,
             hp_consent    = if_else(filled(consent_act),
                                     tolower(trimws(consent_act)), NA_character_),
             hp_eif_trig   = if_else(filled(eif_trigger),
                                     tolower(trimws(eif_trigger)), NA_character_),
             hp_eif_vflag  = suppressWarnings(as.integer(eif_verify_flag)),
-            hp_d_eif_ver  = as_date_flex(d_eif_verified),
-            hp_d_adopt    = as_date_flex(d_adopt_confirmed))
+            hp_d_eif_ver  = ti_dates$eif_ver,
+            hp_d_adopt    = ti_dates$adopt)
 bad_rt <- ti2 %>% filter(!is.na(hp_rt_corr), !hp_rt_corr %in% 1:4)
 vcheck("rat_type_corrected values in {1,2,3,4} (addendum 5)",
        nrow(bad_rt) == 0,
@@ -318,6 +371,7 @@ d <- d %>%
   left_join(ti2, by = "instrument_id") %>%
   mutate(
     flag_adopt_hp = as.integer(!is.na(hp_d_adopt) & hp_d_adopt != d_adopt),
+    d_adopt_orig = d_adopt,
     d_adopt = coalesce(hp_d_adopt, d_adopt),
     # addendum 5: rat_type recodes from the clause pass (original retained)
     rat_type_orig = rat_type,
@@ -330,7 +384,9 @@ d <- d %>%
     threshold_composite_note = hp_comp_note,
     accession_open = hp_acc_open,   # addendum 13A
     sunset_years = hp_sunset,       # addendum 14A
-    portal_id = hp_portal,          # addendum 15A
+    portal_id = hp_portal,          # addendum 15A (text id, addendum 16A)
+    related_instrument = hp_related, # addendum 16E (optional HP lineage)
+    relation_type = hp_relation,
     # addendum 15B: legacy polcat is never overwritten by hand; working value
     # = coalesce(verified, legacy); conflict DERIVED, never hand-entered
     polcat_verify_flag = coalesce(hp_polcat_vflag, 0L),
@@ -398,7 +454,8 @@ d <- d %>%
          -hp_k, -hp_n_sig, -hp_sig_def, -hp_ext, -hp_n_ext, -hp_rt_corr,
          -hp_lag_late, -hp_parent, -hp_composite, -hp_comp_note,
          -hp_acc_open, -hp_sunset, -hp_modality, -hp_club_auth,
-         -hp_portal, -hp_polcat_ver, -hp_polcat_vflag,
+         -hp_portal, -hp_polcat_ver, -hp_polcat_vflag, -hp_related,
+         -hp_relation,
          -hp_status, -hp_d_term, -hp_status_src, -hp_term_vflag,
          -hp_status_ver, -hp_d_term_ver,
          -hp_consent, -hp_eif_trig, -hp_eif_vflag, -hp_d_eif_ver, -hp_d_adopt)
@@ -525,17 +582,100 @@ if (nrow(frac_no) > 0)
   logit(sprintf("ATTENTION (R8): HP marked %s as NOT distinct instruments -- these need manual removal/merge before modeling; not automated.",
                 paste(frac_no$instrument_id, collapse = ", ")))
 
-# --- dyad-level corrections -------------------------------------------------
-# Addendum 4 verified pairs supersede direct correction of d_rat: legacy
-# values preserved as d_rat_orig, working d_rat = d_rat_final =
-# coalesce(d_rat_verified, d_rat_orig). rat_verify_flag = 1 with a BLANK
-# date is allowed for this pair: examined, confirmed still no deposit
-# (stays censored) -- unlike the EIF pair where checked requires a date.
-td2 <- td %>%
-  transmute(instrument_id = as.character(instrument_id), member,
-            hp_rat_vflag = suppressWarnings(as.integer(rat_verify_flag)),
-            hp_d_rat_ver = as_date_flex(d_rat_verified)) %>%
-  filter(!is.na(hp_rat_vflag) | !is.na(hp_d_rat_ver))
+# --- R9 addendum 16B: class and sample composition ---------------------------
+# eif_class is read from the eif_class_master sheet ONLY (a class word HP
+# writes in the instruments notes column is a human marker, never parsed).
+# The estimation sample is the deposit_* classes: an instrument whose master
+# class is auto_lapse / auto_deferral / designated_state / none_stated has no
+# ratification trigger and leaves the risk set -- its dyads stay in the data,
+# flagged and tallied separately. A blank master class keeps the instrument
+# in the sample provisionally (OUTSTANDING).
+if (!is.null(te)) {
+  d <- d %>%
+    select(-any_of(c("eif_class", "eif_note"))) %>%
+    left_join(te %>% select(instrument_id, eif_class, eif_note),
+              by = "instrument_id")
+} else {
+  d$eif_class <- NA_character_; d$eif_note <- NA_character_
+}
+d <- d %>%
+  mutate(in_estimation_sample = as.integer(is.na(eif_class) |
+                                             eif_class %in% DEPOSIT_MAP),
+         class_excluded = if_else(in_estimation_sample == 0, eif_class,
+                                  NA_character_),
+         # deferral extension (decision pending with HP; pipeline switch
+         # include_deferral_extension, default OFF): the auto_deferral
+         # instruments can re-enter as rat_type 4 with eif_trigger =
+         # fixed_date_individual -- collective date = d_sign + deadline_days,
+         # a member's own notification/deposit is its event, nobody pivotal.
+         # The coding is carried for every auto_deferral instrument; only
+         # load_main_panel(include_deferral_extension = TRUE) admits them.
+         deferral_ext = as.integer(class_excluded %in% "auto_deferral"),
+         d_eif_ext = if_else(deferral_ext == 1, d_deadline, as.Date(NA)))
+moved <- d %>% filter(in_estimation_sample == 0) %>%
+  distinct(instrument_id, class_excluded, rat_type) %>%
+  arrange(class_excluded, suppressWarnings(as.numeric(instrument_id)))
+A16_TWELVE <- c("61.10", "61.12", "61.13", "61.14", "61.16", "61.17",
+                "61", "61.20", "61.22", "61.23", "61.25", "61.26")
+logit(sprintf("Addendum 16B: %d instrument(s) leave the estimation sample by master class -- %s.",
+              nrow(moved),
+              paste(vapply(split(moved, moved$class_excluded), function(g)
+                sprintf("%s: %s", g$class_excluded[1],
+                        paste(g$instrument_id, collapse = ", ")), character(1)),
+                collapse = " | ")))
+extra_out <- setdiff(moved$instrument_id, A16_TWELVE)
+missing_out <- setdiff(A16_TWELVE, moved$instrument_id)
+if (length(extra_out) || length(missing_out))
+  logit(sprintf("Addendum 16B DEPARTURE from the twelve named instruments: %s%s.",
+                if (length(extra_out)) sprintf("also excluded by the same class rule (not named in the addendum): %s",
+                                               paste(extra_out, collapse = ", ")) else "",
+                if (length(missing_out)) sprintf(" named but NOT excluded (master class is still deposit_*/blank): %s",
+                                                 paste(missing_out, collapse = ", ")) else ""))
+
+# --- R9 addendum 16C: the dyad layer -----------------------------------------
+# Sources for a dyad's deposit date, in precedence order:
+#   1. TEMPLATE entry -- an anomalous_dyads row where HP has set
+#      rat_verify_flag or entered d_rat_verified (HP may append rows for any
+#      instrument x member in the panel; `issue` is free text there);
+#   2. BACKLOG -- data/hp_inputs/dyad_backlog.csv, HP's portal reads from the
+#      clause pass (hold = 1 rows are NOT applied; absent = 1 is
+#      verified-absent);
+#   3. (later) an accepted R10 scrape;
+#   4. the legacy file.
+# Verified-absent precedence (addendum 14B, at dyad level): rat_verify_flag = 1
+# with a blank d_rat_verified forces d_rat_final = NA -- it never coalesces
+# to the legacy date or the cutoff placeholder. Where the overridden legacy
+# value is a real date the override is applied AND the dyad is review-listed.
+# Backlog values are never written into HP-input cells.
+ACT_TYPES <- c("ratification", "approval", "acceptance", "accession",
+               "notification")
+td_id_kind <- vapply(td_cells$instrument_id, cell_kind, character(1))
+td_id <- trimws(as.character(td$instrument_id))
+td_id[td_id_kind == "number"] <- norm_portal(td_id[td_id_kind == "number"])
+td2 <- tibble(
+  sheet_row = seq_len(nrow(td)) + 1L,
+  instrument_id = td_id,
+  member = toupper(trimws(as.character(td$member))),
+  issue = norm_cells(td$issue),
+  hp_rat_vflag = suppressWarnings(as.integer(td$rat_verify_flag)),
+  hp_d_rat_ver = rd(td_cells, "d_rat_verified", "anomalous_dyads",
+                    paste(td_id, toupper(trimws(as.character(td$member))))),
+  dyad_note = norm_cells(td$dyad_note),
+  hp_source = norm_cells(td$source),
+  id_numeric = td_id_kind == "number") %>%
+  filter(!is.na(instrument_id) | !is.na(member))
+panel_keys <- paste(d$instrument_id, d$member)
+td2$key <- paste(td2$instrument_id, td2$member)
+td_unknown <- td2 %>% filter(!key %in% panel_keys)
+td_dup <- td2 %>% filter(duplicated(key))
+td2 <- td2 %>% filter(key %in% panel_keys, !duplicated(key))
+hp_added <- td2 %>% filter(!key %in% bl_td_key)
+td_num_ambig <- td2 %>%
+  filter(id_numeric, paste0(instrument_id, "0") %in% d$instrument_id)
+vcheck("addendum 16C: every anomalous_dyads row names an instrument x member in the panel (unknown rows are skipped and listed)",
+       TRUE, sprintf("%d row(s) read, %d HP-added, %d unknown, %d duplicate key(s)",
+                     nrow(td2), nrow(hp_added), nrow(td_unknown), nrow(td_dup)))
+tmpl <- td2 %>% filter(hp_rat_vflag %in% 1 | !is.na(hp_d_rat_ver))
 rat_pair_viol <- td2 %>% filter(!is.na(hp_d_rat_ver), !hp_rat_vflag %in% 1)
 vcheck("d_rat_verified requires rat_verify_flag = 1 (addendum 4)",
        nrow(rat_pair_viol) == 0,
@@ -543,47 +683,279 @@ vcheck("d_rat_verified requires rat_verify_flag = 1 (addendum 4)",
          paste(sprintf("%s/%s", rat_pair_viol$instrument_id,
                        rat_pair_viol$member), collapse = ", ")) else "",
        hard = TRUE)
-d <- d %>%
-  left_join(td2, by = c("instrument_id", "member")) %>%
-  mutate(
-    rat_verify_flag = coalesce(hp_rat_vflag, 0L),
-    d_rat_verified = hp_d_rat_ver,
-    d_rat_orig = d_rat,
-    d_rat_final = coalesce(d_rat_verified, d_rat),
-    d_rat = d_rat_final,
-    hp_rat_fix = as.integer(rat_verify_flag == 1),
-    # censoring discipline: verified dates record what is true in the world;
-    # a verified date after the cutoff stays censored in analysis until the
-    # uniform cutoff refresh
-    status = case_when(
-      rat_verify_flag == 1 & !is.na(d_rat) & d_rat <= d_cutoff ~ 1L,
-      rat_verify_flag == 1 ~ 0L,
-      TRUE ~ status),
-    flag_r1 = if_else(rat_verify_flag == 1, 0L, flag_r1),
-    flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt)
-  ) %>%
-  select(-hp_rat_vflag, -hp_d_rat_ver)
-rat_cov <- d %>%
-  filter(instrument_id %in% td$instrument_id & member %in% td$member) %>%
-  semi_join(td %>% transmute(instrument_id = as.character(instrument_id), member),
+rat_implausible <- td2 %>%
+  filter(!is.na(hp_d_rat_ver), hp_d_rat_ver < as.Date("1967-08-08"))
+vcheck("verified deposit dates are plausible (post-1967)",
+       nrow(rat_implausible) == 0,
+       if (nrow(rat_implausible)) paste("violations:",
+         paste(rat_implausible$key, collapse = ", ")) else "", hard = TRUE)
+
+# backlog of HP's portal reads (second verified source)
+BACKLOG_PATH <- "data/hp_inputs/dyad_backlog.csv"
+bk <- NULL
+if (file.exists(BACKLOG_PATH)) {
+  bk <- read.csv(BACKLOG_PATH, colClasses = "character", na.strings = "",
+                 encoding = "UTF-8", stringsAsFactors = FALSE) %>%
+    as_tibble() %>%
+    mutate(member = toupper(trimws(member)),
+           bk_d_rat = as.Date(d_rat, format = "%Y-%m-%d"),
+           bk_absent = as.integer(absent), bk_hold = as.integer(hold),
+           bk_act = tolower(trimws(act_type)),
+           key = paste(instrument_id, member))
+  bk_bad <- bk %>%
+    filter(!key %in% panel_keys | duplicated(key) |
+             !bk_absent %in% 0:1 | !bk_hold %in% 0:1 |
+             (bk_absent == 1 & !is.na(bk_d_rat)) |
+             (bk_absent == 0 & is.na(bk_d_rat)) |
+             (!is.na(d_rat) & is.na(bk_d_rat)) |
+             (!is.na(bk_act) & !bk_act %in% ACT_TYPES))
+  vcheck("addendum 16C: backlog file is internally consistent (keys in the panel and unique; absent/hold in {0,1}; a date iff not absent; act_type vocabulary)",
+         nrow(bk_bad) == 0,
+         if (nrow(bk_bad)) paste("violations:", paste(bk_bad$key, collapse = ", "))
+         else sprintf("%d records on %d instruments (%d absent, %d on hold)",
+                      nrow(bk), n_distinct(bk$instrument_id),
+                      sum(bk$bk_absent), sum(bk$bk_hold)),
+         hard = TRUE)
+} else {
+  logit("Addendum 16C: no backlog file at data/hp_inputs/dyad_backlog.csv -- template and legacy only.")
+}
+bk_join <- if (is.null(bk)) tibble(instrument_id = character(0), member = character(0),
+                                   bk_d_rat = as.Date(character(0)), bk_absent = integer(0),
+                                   bk_hold = integer(0), bk_act = character(0),
+                                   bk_basis = character(0), bk_note = character(0)) else
+  bk %>% transmute(instrument_id, member, bk_d_rat, bk_absent, bk_hold, bk_act,
+                   bk_basis = basis, bk_note = note)
+# act type, interim: the text of dyad_note before the first ";"
+parse_act <- function(note) {
+  seg <- tolower(trimws(sub(";.*$", "", ifelse(is.na(note), "", note))))
+  case_when(seg == "" ~ NA_character_,
+            grepl("\\bratif", seg) ~ "ratification",
+            grepl("\\b(acced|accession)", seg) ~ "accession",
+            grepl("\\bnotif", seg) ~ "notification",
+            grepl("\\bapprov", seg) ~ "approval",
+            grepl("\\baccept", seg) ~ "acceptance",
+            TRUE ~ NA_character_)
+}
+td2$act_note <- parse_act(td2$dyad_note)
+note_unparsed <- td2 %>% filter(!is.na(dyad_note), is.na(act_note)) %>%
+  select(sheet_row, instrument_id, member, dyad_note)
+res <- d %>%
+  transmute(instrument_id, member, d_rat_legacy = d_rat,
+            legacy_placeholder = !is.na(d_rat) & d_rat == d_cutoff,
+            act_type_staged = act_type) %>%
+  left_join(td2 %>% transmute(instrument_id, member, on_sheet = TRUE,
+                              tmpl_flag = hp_rat_vflag,
+                              tmpl_d_rat = hp_d_rat_ver, act_note,
+                              tmpl_note = dyad_note, tmpl_source = hp_source),
             by = c("instrument_id", "member")) %>%
+  left_join(bk_join %>% mutate(bk_row = TRUE),
+            by = c("instrument_id", "member")) %>%
+  mutate(
+    on_sheet = coalesce(on_sheet, FALSE), bk_row = coalesce(bk_row, FALSE),
+    tmpl_entry = on_sheet & (tmpl_flag %in% 1 | !is.na(tmpl_d_rat)),
+    bk_apply = bk_row & bk_hold %in% 0,
+    d_rat_source = case_when(tmpl_entry ~ "template", bk_apply ~ "backlog",
+                             TRUE ~ "legacy"),
+    d_rat_final = case_when(tmpl_entry ~ tmpl_d_rat, bk_apply ~ bk_d_rat,
+                            TRUE ~ d_rat_legacy),
+    verified_absent = (tmpl_entry & is.na(tmpl_d_rat)) |
+      (!tmpl_entry & bk_apply & bk_absent %in% 1),
+    # act actually used: HP's note, else the backlog label (where the backlog
+    # row is the applied source or agrees with the final date), else the
+    # label staged earlier (pilots, addendum 13D)
+    bk_act_ok = bk_row & !is.na(bk_act) &
+      (bk_apply | (!is.na(bk_d_rat) & !is.na(d_rat_final) & bk_d_rat == d_rat_final)),
+    act_type = case_when(is.na(d_rat_final) ~ NA_character_,
+                         !is.na(act_note) ~ act_note,
+                         bk_act_ok ~ bk_act,
+                         TRUE ~ act_type_staged),
+    act_type_source = case_when(is.na(act_type) ~ NA_character_,
+                                !is.na(act_note) ~ "template note",
+                                bk_act_ok ~ "backlog",
+                                TRUE ~ "staged (addendum 13D)"))
+absent_over_date <- res %>%
+  filter(verified_absent, !is.na(d_rat_legacy), !legacy_placeholder)
+tmpl_vs_bk <- res %>%
+  filter(tmpl_entry, bk_row,
+         (is.na(tmpl_d_rat) != (bk_absent %in% 1)) |
+           (!is.na(tmpl_d_rat) & !is.na(bk_d_rat) & tmpl_d_rat != bk_d_rat)) %>%
+  mutate(tmpl_txt = ifelse(is.na(tmpl_d_rat), "verified-absent", as.character(tmpl_d_rat)),
+         bk_txt = ifelse(bk_absent %in% 1, "no record", as.character(bk_d_rat)))
+bk_applied <- res %>% filter(d_rat_source == "backlog")
+bk_changed <- bk_applied %>%
+  filter(xor(is.na(d_rat_legacy), is.na(d_rat_final)) |
+           (!is.na(d_rat_legacy) & !is.na(d_rat_final) &
+              d_rat_legacy != d_rat_final)) %>%
+  mutate(change = case_when(
+    is.na(d_rat_legacy) ~ "date where the legacy file had none",
+    is.na(d_rat_final) ~ "verified-absent over a legacy date",
+    TRUE ~ "different date"))
+bk_confirmed <- bk_applied %>% anti_join(bk_changed, by = c("instrument_id", "member"))
+bk_holds <- res %>% filter(bk_row, bk_hold %in% 1)
+bk_shadowed <- res %>% filter(bk_row, bk_hold %in% 0, tmpl_entry)
+d <- d %>%
+  select(-any_of(c("act_type", "d_rat_final", "d_rat_source", "verified_absent",
+                   "on_sheet", "bk_row", "bk_d_rat", "bk_absent", "bk_hold",
+                   "act_type_source", "d_rat_orig", "d_rat_verified",
+                   "rat_verify_flag"))) %>%
+  left_join(res %>% select(instrument_id, member, d_rat_legacy, d_rat_final,
+                           d_rat_source, verified_absent, tmpl_flag, tmpl_d_rat,
+                           on_sheet, bk_row, bk_d_rat, bk_absent, bk_hold,
+                           act_type, act_type_source),
+            by = c("instrument_id", "member")) %>%
+  mutate(
+    rat_verify_flag = coalesce(tmpl_flag, 0L),
+    d_rat_verified = tmpl_d_rat,
+    d_rat_orig = d_rat_legacy,
+    status_legacy = status,
+    d_rat = d_rat_final,
+    hp_rat_fix = as.integer(d_rat_source != "legacy"),
+    # censoring discipline (addendum 4 / 16J): final dates record what is
+    # true in the world; a deposit after the cutoff is a censored dyad in
+    # analysis until the single cutoff refresh
+    status = as.integer(!is.na(d_rat) & d_rat <= d_cutoff),
+    flag_r1 = if_else(d_rat_source != "legacy", 0L, flag_r1),
+    flag_r5 = as.integer(!is.na(d_rat) & d_rat < d_adopt)) %>%
+  select(-d_rat_legacy, -tmpl_flag, -tmpl_d_rat)
+untouched_shift <- d %>%
+  filter(d_rat_source == "legacy", status != status_legacy)
+vcheck("addendum 16C: status is unchanged on every dyad no verified source touched",
+       nrow(untouched_shift) == 0,
+       if (nrow(untouched_shift)) paste("shifted:",
+         paste(sprintf("%s/%s", untouched_shift$instrument_id,
+                       untouched_shift$member), collapse = ", ")) else "",
+       hard = TRUE)
+logit(sprintf("Addendum 16C dyad layer: d_rat_final from template %d / backlog %d / legacy %d dyad(s); %d verified-absent (of which %d override a real legacy date -> review).",
+              sum(d$d_rat_source == "template"), sum(d$d_rat_source == "backlog"),
+              sum(d$d_rat_source == "legacy"), sum(d$verified_absent),
+              nrow(absent_over_date)))
+if (!is.null(bk))
+  logit(sprintf("Addendum 16C backlog: %d record(s) -- %d applied (%d confirm the legacy value, %d change it), %d shadowed by a template entry (%d disagree with it), %d on hold (not applied).",
+                nrow(bk), nrow(bk_applied), nrow(bk_confirmed), nrow(bk_changed),
+                nrow(bk_shadowed), nrow(tmpl_vs_bk), nrow(bk_holds)))
+rat_cov <- d %>%
+  filter(on_sheet) %>%
   summarise(
-    changed   = sum(rat_verify_flag == 1 &
-                      (is.na(d_rat_orig) & !is.na(d_rat_verified) |
-                         (!is.na(d_rat_orig) & !is.na(d_rat_verified) &
-                            d_rat_verified != d_rat_orig))),
-    confirmed = sum(rat_verify_flag == 1 &
-                      ((is.na(d_rat_orig) & is.na(d_rat_verified)) |
-                         (!is.na(d_rat_orig) & !is.na(d_rat_verified) &
-                            d_rat_verified == d_rat_orig))),
+    dated   = sum(rat_verify_flag == 1 & !is.na(d_rat_verified)),
+    absent  = sum(rat_verify_flag == 1 & is.na(d_rat_verified)),
     unchecked = sum(rat_verify_flag != 1))
-logit(sprintf("Ratification verification coverage (addendum 4, anomalous dyads): %d checked-changed / %d checked-confirmed / %d unchecked.",
-              rat_cov$changed, rat_cov$confirmed, rat_cov$unchecked))
-n_beyond <- sum(d$rat_verify_flag == 1 & !is.na(d$d_rat_verified) &
-                  d$d_rat_verified > d$d_cutoff)
-if (n_beyond > 0)
-  logit(sprintf("CENSORING DISCIPLINE: %d verified deposit date(s) postdate the cutoff -- recorded but censored in analysis. Refresh the cutoff in ONE uniform sweep for all instruments (never selectively) to admit them.",
-                n_beyond))
+logit(sprintf("Ratification verification coverage (anomalous_dyads sheet): %d verified with a date / %d verified-absent / %d not yet examined.",
+              rat_cov$dated, rat_cov$absent, rat_cov$unchecked))
+n_beyond <- sum(!is.na(d$d_rat) & d$d_rat > d$d_cutoff)
+logit(sprintf("CUTOFF MASKING (addendum 16J), deposits: cutoff %s; %d final deposit date(s) postdate it (%s) -- kept in the data, censored in analysis until the single cutoff refresh.",
+              d$d_cutoff[1], n_beyond,
+              if (n_beyond) paste(sprintf("%s: %d", names(table(d$d_rat_source[!is.na(d$d_rat) & d$d_rat > d$d_cutoff])),
+                                          as.integer(table(d$d_rat_source[!is.na(d$d_rat) & d$d_rat > d$d_cutoff]))),
+                                  collapse = ", ") else "none"))
+if (nrow(note_unparsed) > 0)
+  logit(sprintf("Addendum 16C (informational): %d dyad_note(s) carry no act word before the first ';' -- listed in output/review/dyad_note_unparsed.csv.",
+                nrow(note_unparsed)))
+logit(sprintf("Addendum 16C act_type coverage: %d of %d dated dyad(s) -- %s.",
+              sum(!is.na(d$act_type)), sum(!is.na(d$d_rat)),
+              paste(sprintf("%s %d", names(table(d$act_type)),
+                            as.integer(table(d$act_type))), collapse = ", ")))
+# Part D: the anomaly registry (read here because its `other_act` resolution
+# changes what counts as an event on a dyad)
+REGISTRY_PATH <- "data/anomaly_registry.csv"
+RES_CODES <- c("source_error", "wrong_eif", "practice_differs", "other_act",
+               "unresolved")
+reg <- tibble(instrument_id = character(0), member = character(0),
+              type = character(0), resolution = character(0),
+              note = character(0), with_without = integer(0))
+if (file.exists(REGISTRY_PATH)) {
+  reg <- read.csv(REGISTRY_PATH, colClasses = "character", na.strings = "",
+                  encoding = "UTF-8", stringsAsFactors = FALSE) %>%
+    as_tibble() %>%
+    mutate(member = toupper(trimws(member)),
+           with_without = suppressWarnings(as.integer(with_without)))
+  reg_bad <- reg %>%
+    filter(!resolution %in% RES_CODES | !with_without %in% 0:1 |
+             !instrument_id %in% in_sample_ids |
+             (!is.na(member) & !paste(instrument_id, member) %in% panel_keys))
+  vcheck("addendum 16D: anomaly registry is well-formed (resolution codes, with_without in {0,1}, entries name corpus instruments / dyads)",
+         nrow(reg_bad) == 0,
+         if (nrow(reg_bad)) paste("violations:", paste(sprintf("%s/%s", reg_bad$instrument_id,
+                                                              coalesce(reg_bad$member, "-")), collapse = ", "))
+         else sprintf("%d entries: %s; %d with with_without = 1", nrow(reg),
+                      paste(sprintf("%s %d", names(table(reg$resolution)),
+                                    as.integer(table(reg$resolution))), collapse = ", "),
+                      sum(reg$with_without == 1)),
+         hard = TRUE)
+} else {
+  logit("Addendum 16D: no anomaly registry at data/anomaly_registry.csv.")
+}
+ww_inst <- reg$instrument_id[reg$with_without %in% 1 & is.na(reg$member)]
+ww_dyad <- paste(reg$instrument_id, reg$member)[reg$with_without %in% 1 & !is.na(reg$member)]
+d <- d %>%
+  mutate(anomaly_ww = as.integer(instrument_id %in% ww_inst |
+                                   paste(instrument_id, member) %in% ww_dyad))
+logit(sprintf("Addendum 16D: with_without = 1 covers %d dyad(s) (%d instrument-level entr%s: %s; %d dyad-level) -- excluded in 04's anomaly robustness column, kept everywhere else.",
+              sum(d$anomaly_ww), length(ww_inst), if (length(ww_inst) == 1) "y" else "ies",
+              paste(ww_inst, collapse = ", "), length(ww_dyad)))
+reg_lookup <- function(inst_id, mem = NA_character_) {
+  hit <- reg$instrument_id == inst_id &
+    ((is.na(reg$member) & is.na(mem)) | (!is.na(reg$member) & !is.na(mem) & reg$member == mem))
+  if (any(hit)) reg$resolution[which(hit)[1]] else NA_character_
+}
+
+# `other_act` at dyad level: the recorded date belongs to a DIFFERENT legal
+# act (63.1/VNM: Viet Nam's protocol of accession to the parent agreement "as
+# amended", dated the signing day). It is not a consent act on this
+# instrument -- the date stays on record (d_rat_final, act_type), but the dyad
+# carries NO event and can never appear as a zero-duration ratification.
+other_act_keys <- paste(reg$instrument_id, reg$member)[reg$resolution %in% "other_act" & !is.na(reg$member)]
+d <- d %>%
+  mutate(flag_other_act = as.integer(paste(instrument_id, member) %in% other_act_keys),
+         status = if_else(flag_other_act == 1, 0L, status))
+if (any(d$flag_other_act == 1))
+  logit(sprintf("Addendum 16C/D: %d dyad(s) carry a date that belongs to another legal act (registry: other_act) -- date kept on record, NO event on this instrument: %s.",
+                sum(d$flag_other_act),
+                paste(sprintf("%s/%s (%s)", d$instrument_id[d$flag_other_act == 1],
+                              d$member[d$flag_other_act == 1], d$d_rat[d$flag_other_act == 1]),
+                      collapse = ", ")))
+# accession-typed acts and the pool: a dyad whose act is an ACCESSION is
+# outside the pivotal set under R6 even if the member had joined ASEAN before
+# the adoption date (the open-club exception of addendum 13 is unchanged)
+d <- d %>%
+  mutate(accession_membership = accession,
+         accession_act = as.integer(act_type %in% "accession"),
+         accession = as.integer(accession_membership == 1 | accession_act == 1))
+acc_act_new <- d %>% filter(accession_act == 1, accession_membership == 0)
+logit(sprintf("Addendum 16C: %d accession-typed act(s), of which %d by a member already in ASEAN at adoption -- outside the pivotal set under R6: %s.",
+              sum(d$accession_act), nrow(acc_act_new),
+              if (nrow(acc_act_new)) paste(sprintf("%s/%s (%s)", acc_act_new$instrument_id,
+                                                   acc_act_new$member, acc_act_new$d_rat),
+                                           collapse = ", ") else "none"))
+# deposit batches: the same member depositing on the same final date on two
+# or more instruments (no HP entry); joint_instrument = the documented subset
+# where one document covers several instruments
+d <- d %>%
+  group_by(member, d_rat) %>%
+  mutate(batch_size = if_else(is.na(d_rat), NA_integer_, n()),
+         deposit_batch_id = if_else(!is.na(d_rat) & n() >= 2,
+                                    paste0(member, "_", format(d_rat, "%Y%m%d")),
+                                    NA_character_)) %>%
+  ungroup()
+JOINT_PATH <- "data/hp_inputs/joint_instruments.csv"
+d$joint_instrument <- 0L
+if (file.exists(JOINT_PATH)) {
+  ji <- read.csv(JOINT_PATH, colClasses = "character", stringsAsFactors = FALSE)
+  for (i in seq_len(nrow(ji))) {
+    ids <- trimws(strsplit(ji$instruments[i], ";")[[1]])
+    hit <- d$member == ji$member[i] & d$instrument_id %in% ids &
+      !is.na(d$d_rat) & d$d_rat == as.Date(ji$d_rat[i])
+    d$joint_instrument[hit] <- 1L
+    if (sum(hit) != length(ids))
+      logit(sprintf("REVIEW (addendum 16C): joint-instrument seed %s %s covers %s but only %d dyad(s) carry that date.",
+                    ji$member[i], ji$d_rat[i], ji$instruments[i], sum(hit)))
+  }
+}
+batch_tab <- d %>% filter(!is.na(deposit_batch_id)) %>%
+  distinct(deposit_batch_id, batch_size) %>% count(batch_size, name = "batches")
+logit(sprintf("Addendum 16C deposit batches: %d batch(es) covering %d dyad(s); size distribution %s; %d dyad(s) in documented joint instruments.",
+              n_distinct(na.omit(d$deposit_batch_id)), sum(!is.na(d$deposit_batch_id)),
+              paste(sprintf("%dx%d", batch_tab$batches, batch_tab$batch_size), collapse = ", "),
+              sum(d$joint_instrument)))
 
 # addendum 15B: polcat conflicts (legacy vs verified) -- count and list in
 # the repair/merge log, never hand-entered
@@ -686,11 +1058,20 @@ logit(sprintf("Addendum 13C audit: %d rat_type 3/4 dyad(s) carry the membership-
 # predating termination are completed events regardless of later status
 # (a deposit AFTER termination is a review-listed error, event kept as
 # recorded pending resolution -- world-truth discipline, addendum 4).
+# addendum 16J: the cutoff masks BOTH final columns in analysis -- a deposit
+# after the cutoff is a censored dyad (d_rat_window = NA), and an EIF after
+# the cutoff means the instrument counts as not yet in force within the
+# window (d_eif_window = NA, in_force_at_cutoff = 0). The final columns keep
+# the world-truth dates.
 d <- d %>%
   mutate(
-    d_end = pmin(if_else(is.na(d_rat),
-                         pmin(d_cutoff, coalesce(d_terminated, d_cutoff)),
-                         d_rat), d_cutoff),
+    d_rat_window = if_else(!is.na(d_rat) & d_rat <= d_cutoff & flag_other_act == 0,
+                           d_rat, as.Date(NA)),
+    d_eif_window = if_else(!is.na(d_eif) & d_eif <= d_cutoff, d_eif, as.Date(NA)),
+    in_force_at_cutoff = as.integer(!is.na(d_eif_window)),
+    d_end = if_else(is.na(d_rat_window),
+                    pmin(d_cutoff, coalesce(d_terminated, d_cutoff)),
+                    d_rat_window),
     censor_class = case_when(
       status == 1 ~ NA_character_,
       !is.na(d_terminated) & d_terminated <= d_cutoff ~ "window_closed",
@@ -700,6 +1081,12 @@ d <- d %>%
     dur_deadline = as.numeric(d_end - d_deadline) / 30.44,
     dur_eif_legacy = as.numeric(d_rat - d_eif) / 30.44
   )
+eif_masked <- d %>% filter(!is.na(d_eif), d_eif > d_cutoff) %>%
+  distinct(instrument_id, d_eif)
+logit(sprintf("CUTOFF MASKING (addendum 16J), EIF: %d instrument(s) have d_eif_final after the cutoff %s%s -- kept in the data, counted as not yet in force within the analysis window.",
+              nrow(eif_masked), d$d_cutoff[1],
+              if (nrow(eif_masked)) paste0(" (", paste(sprintf("%s %s", eif_masked$instrument_id,
+                                                              eif_masked$d_eif), collapse = "; "), ")") else ""))
 # addendum 12: reclassification report, instrument by instrument (the
 # censored-pair tallies shift legitimately; 00b re-baselines its gate on
 # the cutoff + window_closed partition)
@@ -769,6 +1156,9 @@ d <- d %>%
 logit("")
 logit("--- R9 consistency validation ---")
 inst <- d %>% distinct(instrument_id, .keep_all = TRUE)
+# completeness (OUTSTANDING) checks run on the ESTIMATION sample: the
+# class-excluded instruments carry no ratification trigger to code
+inst_est <- inst %>% filter(in_estimation_sample == 1)
 vcheck("d_sign <= d_adopt for all instruments",
        all(inst$d_sign <= inst$d_adopt, na.rm = TRUE), hard = TRUE)
 vcheck("d_deadline >= d_sign where present",
@@ -824,16 +1214,16 @@ vcheck("deadline_days >= 1 where present",
                collapse = ", "))
        else sprintf("%d periods recorded", sum(!is.na(inst$deadline_days))),
        hard = TRUE)
-vcheck("deadline_type coverage (blank = not yet coded, distinct from 'none')",
-       all(!is.na(inst$deadline_type)),
-       sprintf("%d of %d coded", sum(!is.na(inst$deadline_type)), nrow(inst)))
+vcheck("deadline_type coverage, estimation sample (blank = not yet coded, distinct from 'none')",
+       all(!is.na(inst_est$deadline_type)),
+       sprintf("%d of %d coded", sum(!is.na(inst_est$deadline_type)), nrow(inst_est)))
 # presumptive x rat_type 1-3 co-occurrence: review list, NOT a gate failure
 # (deferral clauses belong to lapse-of-time EIF instruments outside this
 # sample; every instrument here is rat_type 1-3 by construction)
 # addendum 14C amends addendum 1: presumptive is LEGITIMATE structure under
 # rat_type 4 (per-state deferral is that class's design) -- the review flag
 # now covers rat_type 1-3 only
-presum <- inst %>%
+presum <- inst_est %>%
   filter(deadline_type %in% "presumptive", rat_type %in% 1:3)
 presum_rt4 <- inst %>%
   filter(deadline_type %in% "presumptive", rat_type == 4)
@@ -858,11 +1248,14 @@ vcheck("eif_lag_obs within tolerance of eif_lag_clause (pivotal set)",
        else sprintf("%d comparable instruments",
                     sum(!is.na(inst$eif_lag_clause) & !is.na(inst$eif_lag_obs))))
 # R9 addendum 3A validations
-eifstate_viol <- d %>%
-  filter(rat_type == 1, accession == 0, signatory_defined != 1,
+# (addendum 16B: estimation sample only -- a class-excluded instrument has no
+# pivotal set, so deposits after its lapse-of-time EIF are not violations)
+eifstate_dy <- d %>%
+  filter(in_estimation_sample == 1, rat_type == 1, accession == 0,
+         signatory_defined != 1,
          !external_pivots %in% 1,   # addendum 7 exemption
-         !is.na(d_eif_state), d_eif_state != d_eif) %>%
-  distinct(instrument_id)
+         !is.na(d_eif_state), d_eif_state != d_eif)
+eifstate_viol <- eifstate_dy %>% distinct(instrument_id)
 vcheck("R9-3A: d_eif_state == d_eif on the rat_type 1 pivotal set (membership-defined; violations -> R6 review)",
        TRUE, sprintf("%d instrument(s) violate", nrow(eifstate_viol)))
 # rat_type 2: exactly k_required deposits at/before d_eif - eif_lag_clause,
@@ -1030,11 +1423,11 @@ vcheck("addendum 13A: accession_open vocabulary is {open, closed, staged}",
          paste(sprintf("%s='%s'", bad_acc_open$instrument_id,
                        bad_acc_open$accession_open), collapse = ", ")) else "",
        hard = TRUE)
-vcheck("addendum 13A: accession_open coded for every rat_type 3/4 instrument (mandatory)",
-       all(!is.na(inst$accession_open[inst$rat_type %in% 3:4])),
+vcheck("addendum 13A: accession_open coded for every rat_type 3/4 instrument in the estimation sample (mandatory)",
+       all(!is.na(inst_est$accession_open[inst_est$rat_type %in% 3:4])),
        sprintf("%d of %d coded",
-               sum(!is.na(inst$accession_open[inst$rat_type %in% 3:4])),
-               sum(inst$rat_type %in% 3:4)))
+               sum(!is.na(inst_est$accession_open[inst_est$rat_type %in% 3:4])),
+               sum(inst_est$rat_type %in% 3:4)))
 # closed coding vs recorded joiner deposits: contradiction -> review
 # (joinership proxied by deposits beyond n_signatories or post-EIF deposits;
 # clause coding itself is never inferred from observed joining)
@@ -1088,9 +1481,9 @@ vcheck("addendum 9A: consent_act vocabulary is {ratification, notification, mixe
          paste(sprintf("%s='%s'", bad_consent$instrument_id,
                        bad_consent$consent_act), collapse = ", ")) else "",
        hard = TRUE)
-vcheck("addendum 9A: consent_act explicitly coded for every in-sample instrument",
-       all(!is.na(inst$consent_act)),
-       sprintf("%d of %d coded", sum(!is.na(inst$consent_act)), nrow(inst)))
+vcheck("addendum 9A: consent_act explicitly coded for every estimation-sample instrument",
+       all(!is.na(inst_est$consent_act)),
+       sprintf("%d of %d coded", sum(!is.na(inst_est$consent_act)), nrow(inst_est)))
 # addendum 9B: eif_trigger
 bad_trig <- inst %>%
   filter(!is.na(eif_trigger),
@@ -1106,11 +1499,11 @@ vcheck("addendum 9B: eif_trigger only on rat_type 4 instruments",
        if (nrow(trig_stray)) paste("violations:",
          paste(trig_stray$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
-vcheck("addendum 9B: eif_trigger coded for every rat_type 4 instrument",
-       all(!is.na(inst$eif_trigger[inst$rat_type == 4])),
+vcheck("addendum 9B: eif_trigger coded for every rat_type 4 instrument in the estimation sample",
+       all(!is.na(inst_est$eif_trigger[inst_est$rat_type == 4])),
        sprintf("%d of %d coded",
-               sum(!is.na(inst$eif_trigger[inst$rat_type == 4])),
-               sum(inst$rat_type == 4)))
+               sum(!is.na(inst_est$eif_trigger[inst_est$rat_type == 4])),
+               sum(inst_est$rat_type == 4)))
 fixed_dl_bad <- inst %>%
   filter(eif_trigger %in% "fixed_date_individual",
          deadline_type %in% c("hard", "presumptive"))
@@ -1157,9 +1550,29 @@ vcheck("addendum 6 (as amended by 7): ASEAN-side signatories (n_signatories - n_
        TRUE, sprintf("%d violation(s)", nrow(sig_gt_m)))
 # classification-rule suggestions (recodes flow through rat_type_corrected;
 # never auto-fixed)
-sig_rt1_wrong <- inst %>%
+# addendum 16C: the pool is RECONCILED where n_signatories equals the members
+# at adoption minus those whose act is an accession (63.1: Viet Nam's record
+# is its accession protocol to the parent) -- informational line, no recode
+# suggestion
+acc_act_pre <- d %>%
+  filter(accession_membership == 0, accession_act == 1) %>%
+  group_by(instrument_id) %>%
+  summarise(n_acc_act = n(), acc_act_members = paste(member, collapse = "/"),
+            .groups = "drop")
+sig_rt1_all <- inst %>%
   filter(signatory_defined == 1, rat_type == 1, !is.na(n_signatories),
-         n_signatories < members_at_adoption)
+         n_signatories < members_at_adoption) %>%
+  left_join(acc_act_pre, by = "instrument_id") %>%
+  mutate(n_acc_act = coalesce(n_acc_act, 0L),
+         reconciled = n_acc_act > 0 & n_signatories == members_at_adoption - n_acc_act)
+sig_rt1_recon <- sig_rt1_all %>% filter(reconciled)
+sig_rt1_wrong <- sig_rt1_all %>% filter(!reconciled)
+if (nrow(sig_rt1_recon) > 0)
+  logit(sprintf("Addendum 16C (informational, in place of the 'should be rat_type 3' suggestion): pool reconciled on %s.",
+                paste(sprintf("%s -- n_signatories %d = %d members at adoption minus %d accession-act member(s) (%s)",
+                              sig_rt1_recon$instrument_id, sig_rt1_recon$n_signatories,
+                              sig_rt1_recon$members_at_adoption, sig_rt1_recon$n_acc_act,
+                              sig_rt1_recon$acc_act_members), collapse = "; ")))
 sig_rt3_wrong <- inst %>%
   filter(signatory_defined == 1, rat_type == 3, !is.na(n_signatories),
          n_signatories == members_at_adoption)
@@ -1227,9 +1640,9 @@ vcheck("addendum 7: n_external >= 1 where present",
        if (nrow(ext_n_bad)) paste("violations:",
          paste(ext_n_bad$instrument_id, collapse = ", ")) else "",
        hard = TRUE)
-vcheck("addendum 7: external_pivots explicitly coded (0/1) for every in-sample instrument",
-       all(!is.na(inst$external_pivots)),
-       sprintf("%d of %d coded", sum(!is.na(inst$external_pivots)), nrow(inst)))
+vcheck("addendum 7: external_pivots explicitly coded (0/1) for every estimation-sample instrument",
+       all(!is.na(inst_est$external_pivots)),
+       sprintf("%d of %d coded", sum(!is.na(inst_est$external_pivots)), nrow(inst_est)))
 # informational ASEAN-side gap (exempt instruments): the activating deposit
 # may belong to a non-ASEAN state, so this is reported, never flagged
 ext_gap <- d %>%
@@ -1243,15 +1656,18 @@ for (i in seq_len(nrow(ext_gap)))
                 ext_gap$instrument_id[i], ext_gap$gap_days[i]))
 # phantom-entry check on pool-defined instruments: accession dyads exceed the
 # pool slots available to future ASEAN members (asean_pool - members_at_adoption)
+# (addendum 16C: membership-based accessions only -- an accession-typed act by
+# a member already in ASEAN at adoption is not a future-member slot)
 phantom <- d %>%
-  filter(signatory_defined == 1 | external_pivots %in% 1, accession == 1) %>%
+  filter(signatory_defined == 1 | external_pivots %in% 1, accession_membership == 1) %>%
   group_by(instrument_id) %>%
   mutate(asean_pool = first(activating_set_n) - coalesce(first(n_external), 0L),
          slots = pmax(0L, asean_pool - first(members_at_adoption)),
          n_acc = n()) %>%
   ungroup() %>%
   filter(n_acc > slots) %>%
-  select(instrument_id, member, status, d_rat, flag_r1, slots, n_acc)
+  select(instrument_id, member, status, d_rat, flag_r1, slots, n_acc, act_type,
+         d_rat_source, verified_absent)
 vcheck("addendum 7: no phantom dyads on pool-defined instruments (violations -> review)",
        TRUE, sprintf("%d phantom dyad(s), of which %d carry ratification records",
                      nrow(phantom),
@@ -1282,10 +1698,11 @@ vcheck("d_rat >= d_sign for all dyads (R5 test)",
        nrow(d %>% filter(!is.na(d_rat), d_rat < d_sign)) == nrow(r5_left),
        sprintf("%d unresolved pre-adoption dyads remain excluded", nrow(r5_left)),
        hard = TRUE)
-vcheck("k_required present for every rat_type 2 instrument (R7)",
-       all(!is.na(inst$k_required[inst$rat_type == 2])),
-       sprintf("%d of 24 filled",
-               sum(!is.na(inst$k_required[inst$rat_type == 2]))))
+vcheck("k_required present for every (effective) rat_type 2 instrument (R7)",
+       all(!is.na(inst_est$k_required[inst_est$rat_type == 2])),
+       sprintf("%d of %d filled",
+               sum(!is.na(inst_est$k_required[inst_est$rat_type == 2])),
+               sum(inst_est$rat_type == 2)))
 k_stray_inst <- inst %>% filter(k_stray == 1)
 if (nrow(k_stray_inst) > 0)
   logit(sprintf("REVIEW (R7): k_required entered for %d non-subset instrument(s) -- ignored (k is defined only for rat_type 2): %s",
@@ -1313,8 +1730,8 @@ vcheck("no rows with status = 1 and missing d_rat (R1)",
        sprintf("%d flag_r1 dyads still censored-at-cutoff", sum(d$flag_r1)),
        hard = TRUE)
 vcheck("instrument_name coverage",
-       all(!is.na((d %>% distinct(instrument_id, instrument_name))$instrument_name)),
-       sprintf("%d of %d named", n_in["name"], nrow(inst)))
+       all(!is.na(inst$instrument_name)),
+       sprintf("%d of %d named", sum(!is.na(inst$instrument_name)), nrow(inst)))
 
 # --- R9 addendum 3B: eif_class over the full master corpus ------------------
 eif_mismatch <- eif_stray <- eif_nonestated <- tibble(instrument_id = character(0))
@@ -1329,9 +1746,11 @@ if (is.null(te)) {
                  collapse = ", ")) else "", hard = TRUE)
   # in-sample consistency + stray deposit_* are meaningful on current values
   # whether or not HP has touched the sheet yet
+  # (class-excluded instruments are not mismatches: their legacy rat_type is
+  # simply no longer the operative coding -- addendum 16B)
   eif_mismatch <- te %>%
     select(instrument_id, eif_class) %>%   # te has its own rat_type column; use d's
-    filter(instrument_id %in% in_sample_ids, !is.na(eif_class)) %>%
+    filter(instrument_id %in% in_sample_ids, eif_class %in% DEPOSIT_MAP) %>%
     left_join(d %>% distinct(instrument_id, rat_type), by = "instrument_id") %>%
     filter(eif_class != DEPOSIT_MAP[as.character(rat_type)])
   vcheck("R9-3B: in-sample eif_class consistent with rat_type (mismatch -> review)",
@@ -1354,14 +1773,679 @@ if (is.null(te)) {
                     paste(eif_nonestated$instrument_id, collapse = ", ")))
     saveRDS(te %>% select(instrument_id, eif_class, eif_note),
             "data/eif_class_master.rds")
-    logit(sprintf("R9-3B: master eif_class saved to data/eif_class_master.rds (%d classified of %d) -- consumed by 01's scope table.",
+    logit(sprintf("R9-3B: master eif_class saved to data/eif_class_master.rds (%d classified of %d) -- consumed by 01's scope table. (The class is joined to the dyad data earlier, addendum 16B.)",
                   sum(!is.na(te$eif_class)), nrow(te)))
-    d <- d %>%
-      select(-any_of(c("eif_class", "eif_note"))) %>%
-      left_join(te %>% select(instrument_id, eif_class, eif_note),
-                by = "instrument_id")
   }
 }
+
+# =============================================================================
+# R9 addendum 16, Parts A / B / D / E: registry, validators, crosswalk,
+# note pointers, lineage. Everything here is read-only against the template.
+# =============================================================================
+dir.create("output/review", showWarnings = FALSE, recursive = TRUE)
+dir.create("data/crosswalk", showWarnings = FALSE, recursive = TRUE)
+id_num <- function(x) suppressWarnings(as.numeric(x))
+
+# --- Part D validator 1: legacy_eif_equals_deadline (informational) -----------
+leg_eq_dl <- inst %>%
+  filter(deadline_type %in% "hard", !is.na(d_deadline), !is.na(d_eif_orig),
+         d_eif_orig == d_deadline) %>%
+  select(instrument_id, d_sign, deadline_days, d_deadline, d_eif_orig, d_eif_final)
+A16_DL_EXPECTED <- c("61.2", "61.3", "61.4", "61.5", "61.7", "61.8", "61.9", "63.1")
+logit(sprintf("Addendum 16D validator 1 (legacy_eif_equals_deadline, informational): on %d hard-deadline instrument(s) the legacy d_eif equals d_sign + deadline_days, i.e. the legacy file recorded the clause DEADLINE as the EIF date: %s. Expected 'not later than <date>' family %s; expected-but-absent: %s; additional (the 180-day cap family found earlier): %s.",
+              nrow(leg_eq_dl), paste(leg_eq_dl$instrument_id, collapse = ", "),
+              paste(A16_DL_EXPECTED, collapse = ", "),
+              if (length(setdiff(A16_DL_EXPECTED, leg_eq_dl$instrument_id)))
+                paste(setdiff(A16_DL_EXPECTED, leg_eq_dl$instrument_id), collapse = ", ") else "none",
+              if (length(setdiff(leg_eq_dl$instrument_id, A16_DL_EXPECTED)))
+                paste(setdiff(leg_eq_dl$instrument_id, A16_DL_EXPECTED), collapse = ", ") else "none"))
+
+# --- Part D validator 2: day-month swap test ----------------------------------
+swap_dm <- function(x) {
+  dd <- as.integer(format(x, "%d")); mm <- as.integer(format(x, "%m"))
+  out <- suppressWarnings(as.Date(sprintf("%s-%02d-%02d", format(x, "%Y"), dd, mm),
+                                  format = "%Y-%m-%d"))
+  out[is.na(x) | dd > 12 | dd == mm] <- as.Date(NA)
+  out
+}
+# expected order: early <= late. Would swapping day and month in either date
+# restore it?
+swap_note <- function(early, late, early_lab, late_lab) {
+  se <- swap_dm(early); sl <- swap_dm(late)
+  ifelse(!is.na(se) & !is.na(late) & se <= late,
+         sprintf(" [day-month swap test: reading %s as %s resolves it]", early_lab, se),
+         ifelse(!is.na(sl) & !is.na(early) & early <= sl,
+                sprintf(" [day-month swap test: reading %s as %s resolves it]", late_lab, sl),
+                " [day-month swap test: no swap resolves it]"))
+}
+adopt_swaps <- inst %>%
+  filter(!is.na(d_adopt_orig), d_adopt != d_adopt_orig) %>%
+  mutate(is_swap = !is.na(swap_dm(d_adopt_orig)) & swap_dm(d_adopt_orig) == d_adopt) %>%
+  select(instrument_id, d_adopt_orig, d_adopt, is_swap)
+logit(sprintf("Addendum 16D validator 2 (day-month swap): %d adoption date(s) corrected through d_adopt_confirmed, of which %d are exact day-month swaps of the legacy date: %s.",
+              nrow(adopt_swaps), sum(adopt_swaps$is_swap),
+              paste(sprintf("%s (%s -> %s%s)", adopt_swaps$instrument_id, adopt_swaps$d_adopt_orig,
+                            adopt_swaps$d_adopt, ifelse(adopt_swaps$is_swap, ", swap", "")),
+                    collapse = "; ")))
+master_swap <- inst %>%
+  filter(!is.na(d_adopt_master), d_adopt != d_adopt_master) %>%
+  mutate(swap_resolves = (!is.na(swap_dm(d_adopt)) & swap_dm(d_adopt) == d_adopt_master) |
+           (!is.na(swap_dm(d_adopt_master)) & swap_dm(d_adopt_master) == d_adopt)) %>%
+  select(instrument_id, d_adopt, d_adopt_master, swap_resolves)
+
+# --- Part D validator 3: date-typed cells --------------------------------------
+if (is.null(date_issues))
+  date_issues <- data.frame(sheet = character(0), column = character(0),
+                            cell = character(0), key = character(0),
+                            raw = character(0), kind = character(0))
+date_errors <- date_issues[date_issues$kind != "placeholder", , drop = FALSE]
+date_placeholders <- date_issues[date_issues$kind == "placeholder", , drop = FALSE]
+write.csv(date_issues, "output/review/date_cell_issues.csv", row.names = FALSE)
+compress_cells <- function(x) {
+  if (!length(x)) return("")
+  col <- sub("[0-9]+$", "", x); row <- as.integer(sub("^[A-Z]+", "", x))
+  paste(vapply(split(row, col), function(r) {
+    r <- sort(r); brk <- c(0, which(diff(r) != 1), length(r))
+    paste(vapply(seq_len(length(brk) - 1), function(i) {
+      a <- r[brk[i] + 1]; b <- r[brk[i + 1]]
+      if (a == b) as.character(a) else paste0(a, "-", b)
+    }, character(1)), collapse = ",")
+  }, character(1)) %>% {paste0(names(.), "[", ., "]")}, collapse = "; ")
+}
+vcheck("addendum 16D validator 3: every HP-input date cell is date-typed (an error is cell-level: listed, not read, merge continues)",
+       TRUE,
+       sprintf("%d error cell(s)%s; %d placeholder cell(s) read as blank%s",
+               nrow(date_errors),
+               if (nrow(date_errors)) paste0(" -- ", paste(sprintf("%s!%s (%s: '%s')", date_errors$sheet,
+                                                                  date_errors$cell, date_errors$kind,
+                                                                  date_errors$raw), collapse = "; ")) else "",
+               nrow(date_placeholders),
+               if (nrow(date_placeholders)) paste0(" -- ",
+                 paste(vapply(split(date_placeholders, paste(date_placeholders$sheet, date_placeholders$column)),
+                              function(g) sprintf("%s!%s %s = '%s'", g$sheet[1], g$column[1],
+                                                  compress_cells(g$cell),
+                                                  paste(unique(g$raw), collapse = "/")),
+                              character(1)), collapse = "; ")) else ""))
+
+# --- Part D validator 4: lapse arithmetic on excluded rows (informational) -----
+lapse <- inst %>%
+  filter(class_excluded %in% c("auto_lapse", "auto_deferral")) %>%
+  mutate(eif_ref = coalesce(d_eif_verified, d_eif_orig),
+         gap_days = as.numeric(eif_ref - d_sign),
+         n_days = coalesce(as.numeric(deadline_days), 30 * round(gap_days / 30)),
+         n_src = if_else(!is.na(deadline_days), "deadline_days", "inferred (nearest 30)"),
+         by_days = !is.na(eif_ref) & !is.na(n_days) & eif_ref == d_sign + n_days,
+         by_months = !is.na(eif_ref) & !is.na(n_days) & n_days %% 30 == 0 &
+           eif_ref == add_with_rollback(d_sign, months(as.integer(coalesce(n_days, 0) / 30))),
+         arithmetic = case_when(is.na(eif_ref) ~ "no EIF on record",
+                                by_days & by_months ~ "N days and N/30 calendar months agree",
+                                by_days ~ "N days",
+                                by_months ~ "N/30 calendar months",
+                                TRUE ~ "neither (fixed date or other)")) %>%
+  select(instrument_id, class_excluded, d_sign, eif_ref, gap_days, n_days,
+         n_src, arithmetic)
+write.csv(lapse, "output/review/lapse_arithmetic.csv", row.names = FALSE)
+logit(sprintf("Addendum 16D validator 4 (lapse arithmetic on excluded rows, informational; N days OR N/30 calendar months accepted): %s.",
+              paste(sprintf("%s %s", lapse$instrument_id,
+                            sub("N/30 calendar months", "calendar months",
+                                sub(" agree", "", lapse$arithmetic))), collapse = "; ")))
+
+# --- Part D validator 5: duplicate deposit blocks (legacy dates) ----------------
+blk <- d %>% filter(!is.na(d_rat_orig)) %>% select(instrument_id, member, d_rat_orig)
+blk_n <- blk %>% count(instrument_id, name = "n_dated")
+dup_blocks <- blk %>%
+  inner_join(blk, by = c("member", "d_rat_orig"), suffix = c("_a", "_b"),
+             relationship = "many-to-many") %>%
+  filter(id_num(instrument_id_a) < id_num(instrument_id_b)) %>%
+  count(instrument_id_a, instrument_id_b, name = "n_common") %>%
+  left_join(blk_n, by = c("instrument_id_a" = "instrument_id")) %>%
+  rename(n_dated_a = n_dated) %>%
+  left_join(blk_n, by = c("instrument_id_b" = "instrument_id")) %>%
+  rename(n_dated_b = n_dated) %>%
+  filter(n_common >= 5 | (n_common >= 3 & n_common == pmin(n_dated_a, n_dated_b))) %>%
+  left_join(inst %>% select(instrument_id, adopt_a = d_adopt),
+            by = c("instrument_id_a" = "instrument_id")) %>%
+  left_join(inst %>% select(instrument_id, adopt_b = d_adopt),
+            by = c("instrument_id_b" = "instrument_id")) %>%
+  mutate(years_apart = round(abs(as.numeric(adopt_b - adopt_a)) / 365.25, 1),
+         class = if_else(years_apart <= 1, "informational (signed within a year: siblings ratified together)",
+                         "REVIEW (signed more than a year apart)")) %>%
+  arrange(desc(years_apart))
+write.csv(dup_blocks, "output/review/duplicate_deposit_blocks.csv", row.names = FALSE)
+dup_review <- dup_blocks %>% filter(years_apart > 1)
+logit(sprintf("Addendum 16D validator 5 (duplicate deposit blocks, legacy dates; >= 5 common members or all dated dyads): %d pair(s) -- %d informational (signed within a year), %d REVIEW (more than a year apart): %s.",
+              nrow(dup_blocks), sum(dup_blocks$years_apart <= 1), nrow(dup_review),
+              if (nrow(dup_review)) paste(sprintf("%s (%s) vs %s (%s): %d common of %d/%d",
+                                                  dup_review$instrument_id_a, format(dup_review$adopt_a, "%Y"),
+                                                  dup_review$instrument_id_b, format(dup_review$adopt_b, "%Y"),
+                                                  dup_review$n_common, dup_review$n_dated_a,
+                                                  dup_review$n_dated_b), collapse = "; ") else "none"))
+
+# --- Part B: class words in the notes vs the master class -----------------------
+class_note <- ti %>%
+  transmute(instrument_id = as.character(instrument_id),
+            note_class = case_when(grepl("auto_lapse", notes, ignore.case = TRUE) ~ "auto_lapse",
+                                   grepl("auto_deferral", notes, ignore.case = TRUE) ~ "auto_deferral",
+                                   TRUE ~ NA_character_)) %>%
+  filter(!is.na(note_class)) %>%
+  left_join(inst %>% select(instrument_id, eif_class), by = "instrument_id") %>%
+  filter(is.na(eif_class) | eif_class != note_class)
+vcheck("addendum 16B: class word in the instruments notes agrees with the master class (the note is a marker, never parsed; mismatch -> review)",
+       TRUE, sprintf("%d mismatch(es)", nrow(class_note)))
+
+# --- Part B: reverse check -- master deposit_* rows with no dyad data ------------
+master_without_dyads <- if (is.null(te)) tibble(instrument_id = character(0)) else
+  te %>% filter(eif_class %in% DEPOSIT_MAP, !instrument_id %in% in_sample_ids) %>%
+  select(instrument_id, title, doc_type, adoption_year, eif_class, eif_note)
+write.csv(master_without_dyads, "output/review/master_without_dyads.csv", row.names = FALSE)
+A16_REVERSE_KNOWN <- c("62.1", "74.2")
+logit(sprintf("Addendum 16B reverse check: %d master row(s) carry a deposit_* class but have no rows in the dyad data (output/review/master_without_dyads.csv; R10 targets, not HP entry)%s. Known cases %s: %s.",
+              nrow(master_without_dyads),
+              if (nrow(master_without_dyads)) paste0(": ", paste(master_without_dyads$instrument_id, collapse = ", ")) else "",
+              paste(A16_REVERSE_KNOWN, collapse = " and "),
+              if (all(A16_REVERSE_KNOWN %in% master_without_dyads$instrument_id)) "both listed"
+              else if (is.null(te)) "no master sheet"
+              else paste0("NOT listed -- their master class is ",
+                          paste(sprintf("%s = %s", A16_REVERSE_KNOWN,
+                                        coalesce(te$eif_class[match(A16_REVERSE_KNOWN, te$instrument_id)], "blank")),
+                                collapse = ", "),
+                          " (the check keys on a deposit_* class; they will list once classed)")))
+
+# --- Part A: portal crosswalk -----------------------------------------------------
+SEED_PATH <- "data/crosswalk/portal_seed.csv"
+seed <- if (file.exists(SEED_PATH))
+  read.csv(SEED_PATH, colClasses = "character", na.strings = "", encoding = "UTF-8",
+           stringsAsFactors = FALSE) %>% as_tibble() else
+  tibble(instrument_id = character(0), portal_id = character(0),
+         portal_detail_id = character(0), d_adopt = character(0),
+         short_title = character(0), basis = character(0))
+xw <- seed %>%
+  transmute(instrument_id, portal_id_seed = portal_id, portal_detail_id,
+            d_adopt_seed = d_adopt, short_title, seed_basis = basis) %>%
+  full_join(inst %>% transmute(instrument_id, portal_id_hp = portal_id,
+                               in_dyad_file = TRUE, d_adopt_corpus = as.character(d_adopt)),
+            by = "instrument_id") %>%
+  mutate(in_dyad_file = coalesce(in_dyad_file, FALSE),
+         agreement = case_when(
+           is.na(portal_id_seed) & is.na(portal_id_hp) ~ "unmatched",
+           is.na(portal_id_seed) ~ "HP cell only",
+           is.na(portal_id_hp) ~ if_else(in_dyad_file, "seed only (HP cell blank)",
+                                         "seed only (not in the dyad file)"),
+           id_num(portal_id_seed) == id_num(portal_id_hp) ~ "agree",
+           TRUE ~ "DISAGREE"),
+         # HP's cells are numeric: 20.10 is stored as 20.1 -- the seed's text
+         # value is canonical where both exist and agree numerically
+         trailing_zero_lost = agreement == "agree" & portal_id_seed != portal_id_hp,
+         portal_id = coalesce(portal_id_seed, portal_id_hp),
+         adopt_date_agrees = is.na(d_adopt_seed) | is.na(d_adopt_corpus) |
+           d_adopt_seed == d_adopt_corpus) %>%
+  arrange(id_num(instrument_id))
+write.csv(xw %>% select(instrument_id, portal_id, portal_detail_id, portal_id_seed,
+                        portal_id_hp, agreement, trailing_zero_lost, in_dyad_file,
+                        d_adopt_seed, d_adopt_corpus, adopt_date_agrees, short_title,
+                        seed_basis),
+          "data/crosswalk/portal_crosswalk.csv", row.names = FALSE, na = "")
+xw_disagree <- xw %>% filter(agreement == "DISAGREE")
+xw_tz <- xw %>% filter(trailing_zero_lost)
+xw_adopt <- xw %>% filter(!adopt_date_agrees)
+logit(sprintf("Addendum 16A crosswalk: seed %d pair(s) (%d with portal_detail_id); HP portal_id cells %d; agree %d, DISAGREE %d (review; never overwritten), HP-only %d, seed-only %d; trailing zero lost in %d numeric HP cell(s) (%s); seed/corpus adoption dates differ on %d (%s). Derived file data/crosswalk/portal_crosswalk.csv.",
+              nrow(seed), sum(!is.na(seed$portal_detail_id)), sum(!is.na(inst$portal_id)),
+              sum(xw$agreement == "agree"), nrow(xw_disagree),
+              sum(xw$agreement == "HP cell only"), sum(grepl("^seed only", xw$agreement)),
+              nrow(xw_tz),
+              if (nrow(xw_tz)) paste(sprintf("%s: cell %s, seed %s", xw_tz$instrument_id,
+                                             xw_tz$portal_id_hp, xw_tz$portal_id_seed), collapse = "; ") else "none",
+              nrow(xw_adopt),
+              if (nrow(xw_adopt)) paste(sprintf("%s seed %s vs corpus %s", xw_adopt$instrument_id,
+                                                xw_adopt$d_adopt_seed, xw_adopt$d_adopt_corpus), collapse = "; ") else "none"))
+d <- d %>%
+  select(-any_of(c("portal_id_seed", "portal_detail_id"))) %>%
+  left_join(xw %>% select(instrument_id, portal_id_seed, portal_detail_id,
+                          portal_id_canonical = portal_id), by = "instrument_id") %>%
+  mutate(portal_id_hp = portal_id, portal_id = portal_id_canonical) %>%
+  select(-portal_id_canonical)
+
+# --- Part F support: family and AFAS track -------------------------------------------
+# parent_family = the integer part of the corpus ID; the AFAS track is read
+# from the title ("Air Transport Services" -> air, "Financial Services" ->
+# finance, general otherwise). Unnamed instruments fall back on the seed title.
+fam_title <- coalesce(inst$instrument_name,
+                      seed$short_title[match(inst$instrument_id, seed$instrument_id)])
+fam_tbl <- tibble(
+  instrument_id = inst$instrument_id,
+  parent_family = floor(id_num(inst$instrument_id)),
+  title_any = fam_title) %>%
+  mutate(afas_track = case_when(
+    parent_family != 61 ~ NA_character_,
+    grepl("Air Transport Services", title_any, ignore.case = TRUE) ~ "air",
+    grepl("Financial Services", title_any, ignore.case = TRUE) ~ "finance",
+    TRUE ~ "general"))
+d <- d %>%
+  select(-any_of(c("parent_family", "afas_track", "title_any"))) %>%
+  left_join(fam_tbl, by = "instrument_id")
+logit(sprintf("Addendum 16F: AFAS tracks from titles -- %s; %d family(ies) with three or more instruments in the dyad file.",
+              paste(sprintf("%s %d", names(table(fam_tbl$afas_track)), as.integer(table(fam_tbl$afas_track))),
+                    collapse = ", "),
+              sum(table(fam_tbl$parent_family) >= 3)))
+if (any(fam_tbl$parent_family == 61 & is.na(fam_tbl$title_any)))
+  logit(sprintf("  NOTE: no title on file for %s -- track defaults to 'general'.",
+                paste(fam_tbl$instrument_id[fam_tbl$parent_family == 61 & is.na(fam_tbl$title_any)], collapse = ", ")))
+
+# --- Part A: note pointers ----------------------------------------------------------
+# HP's free-text notes point at other instruments ("Same as <ID>", "As <ID>
+# but ...", "Sibling of <ID>", "Amends <ID>", "Family pointer to <ID>", ...).
+# In some families the number is the PORTAL number. Nothing is resolved by
+# string match alone: both readings are listed with the reading the addendum's
+# rule proposes -- informational until HP confirms. "Same as" pointers are
+# documentation; they never copy cell values.
+ascii_txt <- function(x) {
+  y <- iconv(enc2utf8(as.character(x)), "UTF-8", "ASCII//TRANSLIT", sub = "?")
+  y[is.na(y)] <- as.character(x)[is.na(y)]
+  # abbreviations whose full stop is not a sentence end
+  y <- gsub("(?i)\\b(cf|add|incl|art|approx|vs|no)\\.", "\\1", y, perl = TRUE)
+  y
+}
+all_ids <- union(in_sample_ids, if (is.null(te)) character(0) else te$instrument_id)
+title_of <- function(ids) {
+  nm <- inst$instrument_name[match(ids, inst$instrument_id)]
+  st <- seed$short_title[match(ids, seed$instrument_id)]
+  out <- coalesce(nm, st)
+  out[is.na(out) & !is.na(ids) & ids %in% all_ids] <- "(master row; title not on file)"
+  out
+}
+portal_to_corpus <- function(tok) {
+  hit <- xw$instrument_id[match(tok, xw$portal_id)]
+  # numeric fallback for HP-only cells whose trailing zero is lost
+  ifelse(is.na(hit) & !is.na(id_num(tok)),
+         xw$instrument_id[match(id_num(tok), id_num(xw$portal_id))], hit)
+}
+# the addendum-16A rule: which reading does a pointer token take?
+resolve_token <- function(row_inst, token, explicit_portal = FALSE) {
+  rf <- floor(id_num(row_inst)); tn <- id_num(token); tf <- floor(tn)
+  corpus_target <- if (token %in% all_ids) token else NA_character_
+  portal_target <- portal_to_corpus(token)
+  rule <- if (is.na(tn)) (if (grepl("names", token)) "placeholder left in the note (member names, not an ID)"
+                          else "placeholder left in the note")
+  else if (explicit_portal) "the note says 'portal'"
+  else if (rf %in% c(53, 61) && tf == 56) "56 / 56.1-56.9 on AFAFGIT and AFAS rows = portal (corpus 53 / 53.1-53.9)"
+  else if (tn %in% c(71:77, 74.1, 74.2)) "71-77, 74.1, 74.2 = portal (corpus 70-76, 73.1, 73.2)"
+  else if (tn %in% 82:85) "82-85 = portal (corpus 78-81)"
+  else if (tf %in% c(12, 32, 33, 52, 61, 63)) "12.x / 32.x / 33.x / 52.x / 61.x / 63.x pointers = corpus"
+  else "no rule in addendum 16A"
+  reading <- if (is.na(tn)) (if (grepl("names", token)) "HP to supply the names" else "HP to supply the ID")
+  else if (grepl("= portal|says 'portal'", rule)) "portal"
+  else if (grepl("= corpus$", rule)) "corpus"
+  else if (!is.na(corpus_target)) "corpus (default; unconfirmed)"
+  else if (!is.na(portal_target)) "portal (the only reading that resolves; unconfirmed)"
+  else "unresolved"
+  target <- if (grepl("^portal", reading)) portal_target
+  else if (grepl("^corpus", reading)) corpus_target else NA_character_
+  list(corpus_target = corpus_target, portal_target = portal_target,
+       rule = rule, reading = reading, target = target)
+}
+note_src <- bind_rows(
+  if (!is.null(te)) tibble(sheet = "eif_class_master", column = "eif_note",
+                           row_id = te$instrument_id, text = te$eif_note),
+  tibble(sheet = "instruments", column = "notes",
+         row_id = as.character(ti$instrument_id), text = ti$notes),
+  tibble(sheet = "instruments", column = "threshold_composite_note",
+         row_id = as.character(ti$instrument_id), text = ti$threshold_composite_note),
+  tibble(sheet = "anomalous_dyads", column = "dyad_note",
+         row_id = paste(td2$instrument_id, td2$member, sep = "/"), text = td2$dyad_note)) %>%
+  filter(!is.na(text), nzchar(trimws(text))) %>%
+  mutate(text = ascii_txt(text), row_inst = sub("/.*$", "", row_id))
+UNIT_RX <- "\\s*(?:days|day|months|month|mo|signator[a-z]*|years|year|y|d|deposits?|members|states|instruments?)\\b"
+DEC_RX <- paste0("(?<![0-9A-Za-z.=+~])(?<!Art )(?<!Article )([0-9]{1,2}\\.(?:[0-9]{1,2}|x))",
+                 "(?![0-9A-Za-z%]|\\.[0-9]|", UNIT_RX, ")")
+INT_RX <- paste0("(?<![0-9A-Za-z./=+~-])(?<!Art )(?<!Article )([0-9]{1,2})",
+                 "(?![0-9A-Za-z%/]|\\.[0-9x]|-(?:of|[0-9])|", UNIT_RX, ")")
+PHR_RX <- paste0("(?i)(same(?: [a-z-]+){0,4}? as|\\bame as|\\bas\\b|sibling(?: of|:)?|",
+                 "\\bamends\\b|\\bimplements\\b|family pointer to|pointer to|parent of|",
+                 "\\bparent\\b|\\bprecedes\\b|\\bfollows\\b|\\bafter\\b|\\bcf\\b|",
+                 "successor(?: =| to)|pursuant[ _]to|terminated(?: by| both)?|",
+                 "superseded(?: in practice)? by|\\bsee\\b|\\bportal\\b)")
+LIST_TAIL_RX <- "[0-9]{1,2}(?:\\.[0-9x]{1,2})?\\s*(?:/|,|-|and|&)\\s*$"
+rx_all <- function(rx, txt) {
+  m <- gregexpr(rx, txt, perl = TRUE)[[1]]
+  if (m[1] == -1) return(data.frame(pos = integer(0), tok = character(0)))
+  data.frame(pos = as.integer(m), tok = regmatches(txt, list(m))[[1]],
+             stringsAsFactors = FALSE)
+}
+clause_start <- function(txt, pos) {
+  pre <- substr(txt, 1, pos - 1)
+  cuts <- gregexpr(";|\\.\\s+(?=[A-Z\\[(])|\\s--\\s", pre, perl = TRUE)[[1]]
+  if (cuts[1] == -1) 1L else as.integer(max(cuts)) + 1L
+}
+find_pointers <- function(txt) {
+  out <- list(); txt0 <- txt
+  # 1. bracketed placeholders HP left for an ID ("[first MoU ID]") -- blanked
+  #    out afterwards so the digits inside them are never read as tokens
+  ph <- gregexpr("\\[[^\\]]*(?:\\bID\\b|instrument|names)[^\\]]*\\]", txt, perl = TRUE)[[1]]
+  if (ph[1] != -1) {
+    phs <- regmatches(txt, list(ph))[[1]]
+    for (i in seq_along(phs)) {
+      cs <- clause_start(txt, ph[i])
+      out[[length(out) + 1]] <- data.frame(
+        pos = as.integer(ph[i]), token = phs[i], phrase = "(placeholder)",
+        explicit_portal = FALSE, same_as = FALSE,
+        excerpt = trimws(substr(txt0, cs, min(nchar(txt0), ph[i] + nchar(phs[i]) + 40))),
+        stringsAsFactors = FALSE)
+      substr(txt, ph[i], ph[i] + nchar(phs[i]) - 1) <- strrep(" ", nchar(phs[i]))
+    }
+  }
+  toks <- rbind(cbind(rx_all(DEC_RX, txt), decimal = rep(TRUE, nrow(rx_all(DEC_RX, txt)))),
+                cbind(rx_all(INT_RX, txt), decimal = rep(FALSE, nrow(rx_all(INT_RX, txt)))))
+  if (nrow(toks) == 0) return(if (length(out)) do.call(rbind, out) else NULL)
+  for (i in seq_len(nrow(toks))) {
+    pos <- toks$pos[i]; cs <- clause_start(txt, pos)
+    pre <- substr(txt, cs, pos - 1)
+    pm <- gregexpr(PHR_RX, pre, perl = TRUE)[[1]]
+    phrase <- NA_character_; gap <- pre
+    if (pm[1] != -1) {
+      last <- length(pm)
+      phrase <- tolower(substr(pre, pm[last], pm[last] + attr(pm, "match.length")[last] - 1))
+      gap <- substr(pre, pm[last] + attr(pm, "match.length")[last], nchar(pre))
+      # other IDs of the same list ("56.1/56.2", "33.6-33.8", "32.1, 32.x")
+      repeat {
+        g2 <- sub(LIST_TAIL_RX, "", gap, perl = TRUE)
+        if (identical(g2, gap)) break
+        gap <- g2
+      }
+      if (nchar(gap) > 45 || grepl("[0-9]", gap) || grepl("(?i)protocols?\\s*$", gap, perl = TRUE) ||
+          # "parent (56)" is a pointer; "vs parent's 22 [months]" is not
+          (phrase == "parent" && !grepl("^\\s*\\($", gap)))
+        phrase <- NA_character_
+    }
+    # an integer is only a pointer after a pointer phrase; a decimal ID is
+    # kept as a bare mention too
+    if (is.na(phrase) && !toks$decimal[i]) next
+    out[[length(out) + 1]] <- data.frame(
+      pos = pos, token = toks$tok[i],
+      phrase = if (is.na(phrase)) "(bare mention)" else phrase,
+      explicit_portal = grepl("(?i)portal\\s*$", pre, perl = TRUE),
+      same_as = grepl("(?i)\\b(same|ame)\\b[^;]*\\bas\\b|^\\s*(clause )?as\\b", pre, perl = TRUE),
+      excerpt = trimws(substr(txt0, cs, min(nchar(txt0), pos + nchar(toks$tok[i]) + 50))),
+      stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  o <- do.call(rbind, out)
+  o[order(o$pos), ]
+}
+ptr_rows <- lapply(seq_len(nrow(note_src)), function(i) {
+  e <- find_pointers(note_src$text[i])
+  if (is.null(e)) return(NULL)
+  cbind(note_src[rep(i, nrow(e)), c("sheet", "column", "row_id", "row_inst")], e,
+        stringsAsFactors = FALSE)
+})
+pointers <- bind_rows(ptr_rows)
+if (nrow(pointers) > 0) {
+  rs <- lapply(seq_len(nrow(pointers)), function(i)
+    resolve_token(pointers$row_inst[i], pointers$token[i], pointers$explicit_portal[i]))
+  pointers <- pointers %>%
+    mutate(corpus_target = vapply(rs, function(r) r$corpus_target, character(1)),
+           portal_target = vapply(rs, function(r) r$portal_target, character(1)),
+           rule = vapply(rs, function(r) r$rule, character(1)),
+           proposed_reading = vapply(rs, function(r) r$reading, character(1)),
+           proposed_target = vapply(rs, function(r) r$target, character(1)),
+           rule = if_else(grepl("x$", token), "placeholder suffix (.x) left in the note", rule),
+           proposed_reading = if_else(grepl("x$", token), "HP to supply the ID", proposed_reading)) %>%
+    # a token that resolves under neither reading and is not a placeholder is
+    # a number, not a pointer
+    filter(grepl("^\\[|x$", token) | !is.na(corpus_target) | !is.na(portal_target),
+           # the row naming itself under the corpus reading is not a pointer
+           !(token == row_inst & (is.na(proposed_target) | proposed_target == row_inst) &
+               !grepl("^portal", proposed_reading))) %>%
+    mutate(corpus_title = title_of(corpus_target), portal_title = title_of(portal_target),
+           proposed_title = title_of(proposed_target),
+           self_reference = !is.na(proposed_target) & proposed_target == row_inst) %>%
+    distinct(sheet, column, row_id, token, phrase, .keep_all = TRUE) %>%
+    arrange(id_num(row_inst), sheet, pos) %>%
+    select(sheet, column, row_id, phrase, token, corpus_target, corpus_title,
+           portal_target, portal_title, rule, proposed_reading, proposed_target,
+           proposed_title, same_as, self_reference, excerpt)
+}
+write.csv(pointers, "output/review/note_pointers.csv", row.names = FALSE, na = "")
+ptr_tab <- if (nrow(pointers)) table(sub(" \\(.*$", "", pointers$proposed_reading)) else integer(0)
+logit(sprintf("Addendum 16A note pointers: %d pointer token(s) in %d note(s) -> output/review/note_pointers.csv (informational until HP confirms; 'Same as' pointers never copy cell values). Proposed readings: %s. Of these %d rest on no rule in the addendum (default reading, unconfirmed), %d are placeholders HP left for an ID, %d resolve to no instrument under the proposed reading.",
+              nrow(pointers), n_distinct(paste(pointers$sheet, pointers$row_id)),
+              if (nrow(pointers)) paste(sprintf("%s %d", names(ptr_tab), as.integer(ptr_tab)), collapse = ", ") else "none",
+              sum(pointers$rule == "no rule in addendum 16A"),
+              sum(grepl("placeholder", pointers$rule)),
+              sum(is.na(pointers$proposed_target) & !grepl("placeholder", pointers$rule))))
+
+# --- Part E: lineage ---------------------------------------------------------------
+REL_TYPES <- c("amends", "implements", "succeeded_by", "preceded_by", "rival_to",
+               "sibling_of", "pursuant_to", "absorbed_into_external")
+SYM_REL <- c("rival_to", "sibling_of")
+split_semi <- function(x) trimws(strsplit(ifelse(is.na(x), "", x), ";")[[1]])
+lin_hp <- inst %>% filter(!is.na(related_instrument) | !is.na(relation_type)) %>%
+  select(instrument_id, related_instrument, relation_type)
+lin_hp_bad <- character(0)
+lin_hp_long <- tibble(instrument_id = character(0), related_instrument = character(0),
+                      relation_type = character(0))
+if (nrow(lin_hp) > 0)
+  for (i in seq_len(nrow(lin_hp))) {
+    ri <- split_semi(lin_hp$related_instrument[i]); rt <- split_semi(lin_hp$relation_type[i])
+    ri <- ri[nzchar(ri)]; rt <- rt[nzchar(rt)]
+    ext_only <- length(ri) == 0 && length(rt) > 0 && all(rt == "absorbed_into_external")
+    if (any(!rt %in% REL_TYPES) || (length(rt) != length(ri) && !ext_only))
+      lin_hp_bad <- c(lin_hp_bad, lin_hp$instrument_id[i])
+    else lin_hp_long <- bind_rows(lin_hp_long, tibble(
+      instrument_id = lin_hp$instrument_id[i],
+      related_instrument = if (ext_only) "external" else ri, relation_type = rt))
+  }
+vcheck("addendum 16E: relation_type vocabulary and one relation per related_instrument entry (';'-separated)",
+       length(lin_hp_bad) == 0,
+       if (length(lin_hp_bad)) paste("violations:", paste(lin_hp_bad, collapse = ", "))
+       else sprintf("%d instrument(s) carry HP lineage (%d link(s))", nrow(lin_hp), nrow(lin_hp_long)),
+       hard = TRUE)
+lin_hp_unknown <- lin_hp_long %>%
+  filter(related_instrument != "external", !related_instrument %in% all_ids)
+vcheck("addendum 16E: every related_instrument entry is a corpus ID",
+       nrow(lin_hp_unknown) == 0,
+       if (nrow(lin_hp_unknown)) paste("not a corpus ID:", paste(sprintf("%s -> %s", lin_hp_unknown$instrument_id,
+                                                                        lin_hp_unknown$related_instrument), collapse = ", "))
+       else "all resolve")
+# proposals parsed from the notes ("Same as" is NOT lineage). The first ID
+# after the phrase is the target; "Art NN" and years are never read as IDs.
+LIN_RX <- c(
+  amends = "(?i)\\bamends\\b",
+  implements = "(?i)\\bimplements\\b|family pointer to|\\bas parent\\s*(?=\\()",
+  sibling_of = "(?i)\\bsibling(?: of|:)",
+  pursuant_to = "(?i)pursuant[ _]to",
+  succeeded_by = "(?i)\\bprecedes\\b|terminated by|superseded(?: in practice)? by|succeeded by|successor\\s*=",
+  preceded_by = "(?i)\\bfollows\\b|successor to|\\bafter\\s+(?=[0-9]{1,2}\\.[0-9])",
+  rival_to = "(?i)\\brival\\b")
+ABSORB_RX <- "(?i)absorbed into[^.;]*?(?:outside (?:the )?corpus|APTERR)"
+lin_row <- function(a, b, rel, tok = NA_character_, reading = NA_character_, src, basis = "note")
+  data.frame(instrument_id = a, related_instrument = b, relation_type = rel,
+             token = tok, reading = reading, basis = basis, source_text = src,
+             stringsAsFactors = FALSE)
+first_token <- function(txt) {
+  tk <- rbind(rx_all(DEC_RX, txt), rx_all(INT_RX, txt))
+  tk <- tk[!grepl("x$", tk$tok), , drop = FALSE]
+  if (nrow(tk) == 0) return(NULL)
+  tk <- tk[order(tk$pos), , drop = FALSE]
+  list(tok = tk$tok[1], explicit_portal = grepl("(?i)portal\\s*$", substr(txt, 1, tk$pos[1] - 1), perl = TRUE))
+}
+expand_range <- function(txt) {
+  # "30.1-30.6" -> every corpus ID between the two ends in the same family
+  m <- regmatches(txt, regexpr("([0-9]{1,2}\\.[0-9]{1,2})\\s*-\\s*([0-9]{1,2}\\.[0-9]{1,2})", txt, perl = TRUE))
+  if (!length(m)) return(character(0))
+  ends <- id_num(strsplit(gsub("\\s", "", m), "-")[[1]])
+  ids <- all_ids[floor(id_num(all_ids)) == floor(ends[1]) & id_num(all_ids) >= ends[1] - 1e-9 &
+                   id_num(all_ids) <= ends[2] + 1e-9]
+  ids[order(id_num(ids))]
+}
+lin_note <- list()
+for (i in seq_len(nrow(note_src))) {
+  if (note_src$sheet[i] == "anomalous_dyads") next
+  rid <- note_src$row_inst[i]
+  sentences <- trimws(strsplit(note_src$text[i], ";|(?<=[.])\\s+(?=[A-Z\\[(])", perl = TRUE)[[1]])
+  for (cl in sentences[nzchar(sentences)]) {
+    if (grepl(ABSORB_RX, cl, perl = TRUE))
+      lin_note[[length(lin_note) + 1]] <- lin_row(rid, "external", "absorbed_into_external", src = cl)
+    # "parent of <IDs>" is the inverse link: the child implements (or is
+    # pursuant to) the row
+    if (grepl("(?i)\\bparent of\\b", cl, perl = TRUE)) {
+      after <- sub("(?i).*?\\bparent of\\b", "", cl, perl = TRUE)
+      rel <- if (grepl("(?i)pursuant[ _]to", after, perl = TRUE)) "pursuant_to" else "implements"
+      kids <- expand_range(after)
+      ft <- first_token(sub("(?i)protocols?\\s*[0-9]{1,2}(?:\\s*-\\s*[0-9]{1,2})?", "", after, perl = TRUE))
+      if (!length(kids) && !is.null(ft)) {
+        r <- resolve_token(rid, ft$tok, ft$explicit_portal)
+        if (!is.na(r$target)) kids <- r$target
+      }
+      for (k in setdiff(kids, rid))
+        lin_note[[length(lin_note) + 1]] <- lin_row(k, rid, rel, src = cl,
+                                                    basis = sprintf("note on %s ('parent of')", rid))
+      next
+    }
+    for (rel in names(LIN_RX)) {
+      mm <- regexpr(LIN_RX[[rel]], cl, perl = TRUE)
+      if (mm[1] == -1) next
+      after <- substr(cl, mm[1] + attr(mm, "match.length"), nchar(cl))
+      placeholder <- grepl("^[^0-9]{0,40}\\[[^\\]]*\\bID\\b[^\\]]*\\]", after, perl = TRUE)
+      ft <- if (placeholder) NULL else first_token(gsub("\\[[^\\]]*(?:\\bID\\b|instrument|names)[^\\]]*\\]", " ", after, perl = TRUE))
+      if (is.null(ft)) {
+        lin_note[[length(lin_note) + 1]] <- lin_row(
+          rid, NA_character_, rel, reading = if (placeholder) "placeholder in the phrase" else "no ID in the phrase",
+          src = cl)
+        next
+      }
+      r <- resolve_token(rid, ft$tok, ft$explicit_portal)
+      lin_note[[length(lin_note) + 1]] <- lin_row(rid, r$target, rel, tok = ft$tok,
+                                                  reading = r$reading, src = cl)
+    }
+  }
+}
+lin_note <- bind_rows(lin_note) %>% as_tibble()
+ekey <- function(a, rel, b) {
+  sym <- rel %in% SYM_REL
+  lo <- ifelse(sym & !is.na(b) & id_num(a) > suppressWarnings(id_num(b)), b, a)
+  hi <- ifelse(sym & !is.na(b) & id_num(a) > suppressWarnings(id_num(b)), a, b)
+  paste(lo, rel, hi)
+}
+if (nrow(lin_note) > 0)
+  lin_note <- lin_note %>%
+    filter(is.na(related_instrument) | related_instrument != instrument_id) %>%
+    mutate(key = ekey(instrument_id, relation_type, related_instrument)) %>%
+    distinct(key, .keep_all = TRUE)
+# the addendum's known lineages: the fixture the parse is checked against
+fam_ids <- function(f) all_ids[floor(id_num(all_ids)) == f]
+kn <- function(a, b, rel) tibble(instrument_id = a, related_instrument = b, relation_type = rel)
+afas_impl <- setdiff(fam_ids(61), c("61", "61.1", "61.6"))
+known <- bind_rows(
+  kn(c("12.1", "12.2", "12.3"), "12", "amends"),
+  kn("32.1", "32.2", "rival_to"),
+  kn(c("32.1", "32.2"), "32.4", "succeeded_by"),
+  kn(setdiff(fam_ids(53), "53"), "53", "implements"),
+  kn(afas_impl, "61.1", "implements"),
+  kn("61.6", "61.1", "amends"), kn("61.1", "61", "succeeded_by"),
+  kn("62.1", "62", "amends"), kn("63.1", "63", "amends"), kn("74.2", "74", "amends"),
+  kn(c("73.1", "73.2"), "73", "amends"), kn("73", "external", "absorbed_into_external"),
+  kn("76", "75", "sibling_of"), kn("78", "80", "pursuant_to")) %>%
+  mutate(key = ekey(instrument_id, relation_type, related_instrument))
+# 71 succeeded_by AIJV 1983 / AICO 1996 "if they are in the corpus (resolve by title)"
+all_titles <- tibble(instrument_id = all_ids, title = title_of(all_ids))
+aijv <- all_titles %>% filter(grepl("Industrial Joint Venture|AIJV", title, ignore.case = TRUE))
+aico <- all_titles %>% filter(grepl("Industrial Cooperation Scheme|AICO", title, ignore.case = TRUE))
+if (nrow(aijv) + nrow(aico) > 0)
+  known <- bind_rows(known, kn("71", c(aijv$instrument_id, aico$instrument_id), "succeeded_by") %>%
+                       mutate(key = ekey(instrument_id, relation_type, related_instrument)))
+note_has_phrase <- paste(lin_note$instrument_id, lin_note$relation_type)[is.na(lin_note$related_instrument)]
+hp_keys <- if (nrow(lin_hp_long)) ekey(lin_hp_long$instrument_id, lin_hp_long$relation_type,
+                                       lin_hp_long$related_instrument) else character(0)
+lineage_proposed <- bind_rows(
+  lin_note %>%
+    # a phrase without an ID is folded into the known-list row where one exists
+    filter(!(is.na(related_instrument) &
+               paste(instrument_id, relation_type) %in% paste(known$instrument_id, known$relation_type))) %>%
+    mutate(known_list = case_when(
+      key %in% known$key ~ "matches the known list",
+      is.na(related_instrument) ~ "not on the known list (no ID in the phrase)",
+      paste(instrument_id, relation_type) %in% paste(known$instrument_id, known$relation_type) &
+        !relation_type %in% c("implements", "amends") ~ "CONFLICTS with the known list (different target)",
+      TRUE ~ "not on the known list")),
+  known %>% filter(!key %in% lin_note$key) %>%
+    mutate(token = NA_character_, reading = NA_character_,
+           basis = "known list only",
+           source_text = if_else(paste(instrument_id, relation_type) %in% note_has_phrase,
+                                 "addendum 16E known lineage -- the note has the phrase but no ID",
+                                 "addendum 16E known lineage -- no phrase for it in HP's notes"),
+           known_list = "known list, NOT found by the note parse")) %>%
+  mutate(instrument_title = title_of(instrument_id),
+         related_title = if_else(related_instrument %in% "external",
+                                 "(outside the corpus)", title_of(related_instrument)),
+         in_corpus = related_instrument %in% all_ids | related_instrument %in% "external",
+         hp_confirmed = key %in% hp_keys) %>%
+  arrange(id_num(instrument_id), relation_type) %>%
+  select(instrument_id, instrument_title, relation_type, related_instrument,
+         related_title, basis, known_list, reading, token, in_corpus,
+         hp_confirmed, source_text)
+write.csv(lineage_proposed, "output/review/lineage_proposed.csv", row.names = FALSE, na = "")
+lin_conf <- lineage_proposed %>% filter(grepl("^CONFLICTS", known_list))
+lin_new <- lineage_proposed %>% filter(grepl("^not on the known list", known_list))
+logit(sprintf("Addendum 16E lineage: %d link(s) parsed from HP's notes. Against the %d known lineages: %d reproduced by the parse, %d not found in the notes (listed 'known list only'), %d conflict(s)%s. %d parsed link(s) are not on the known list: %s. 71 -> AIJV 1983 / AICO 1996 by title: %s. All in output/review/lineage_proposed.csv; promoted to the HP columns only on HP's confirmation.",
+              nrow(lin_note), nrow(known), sum(known$key %in% lin_note$key),
+              sum(!known$key %in% lin_note$key), nrow(lin_conf),
+              if (nrow(lin_conf)) paste0(" (", paste(sprintf("%s %s %s", lin_conf$instrument_id, lin_conf$relation_type,
+                                                              coalesce(lin_conf$related_instrument, "?")), collapse = "; "), ")") else "",
+              nrow(lin_new),
+              if (nrow(lin_new)) paste(sprintf("%s %s %s", lin_new$instrument_id, lin_new$relation_type,
+                                               coalesce(lin_new$related_instrument, "(no ID)")), collapse = "; ") else "none",
+              if (nrow(aijv) + nrow(aico) > 0)
+                paste(c(sprintf("AIJV = %s", aijv$instrument_id), sprintf("AICO = %s", aico$instrument_id)), collapse = "; ")
+              else "neither title is among the titled corpus instruments (not in the corpus as it stands; the note names them without an ID)"))
+
+# --- Part C: signing-day dates ---------------------------------------------------------
+sign_day <- d %>%
+  filter(!is.na(d_rat), d_rat == d_sign) %>%
+  rowwise() %>%
+  mutate(reg_res = reg_lookup(instrument_id, member)) %>%
+  ungroup() %>%
+  mutate(resolution = case_when(reg_res %in% "other_act" ~ "other_act",
+                                reg_res %in% c("source_error", "wrong_eif") ~ "genuine",
+                                TRUE ~ "default_suspected")) %>%
+  select(instrument_id, member, d_rat, d_rat_source, act_type, resolution,
+         in_estimation_sample)
+logit(sprintf("Addendum 16C signing-day dates: %d dyad(s) with d_rat_final = d_sign -> review (%s).",
+              nrow(sign_day),
+              if (nrow(sign_day)) paste(sprintf("%s/%s %s", sign_day$instrument_id, sign_day$member,
+                                                sign_day$resolution), collapse = "; ") else "none"))
+
+# --- Part C: resolved view ---------------------------------------------------------------
+dyads_resolved <- d %>%
+  transmute(instrument_id, member, instrument_name, d_adopt,
+            d_rat_legacy = d_rat_orig,
+            on_anomalous_sheet = as.integer(on_sheet),
+            rat_verify_flag, d_rat_template = d_rat_verified,
+            in_backlog = as.integer(bk_row), d_rat_backlog = bk_d_rat,
+            backlog_absent = bk_absent, backlog_hold = bk_hold,
+            d_rat_final, source = d_rat_source,
+            verified_absent = as.integer(verified_absent),
+            act_type, act_type_source,
+            event_in_window = status,
+            after_cutoff = as.integer(!is.na(d_rat_final) & d_rat_final > d_cutoff),
+            signing_day = as.integer(!is.na(d_rat_final) & d_rat_final == d_sign),
+            accession_membership, accession_act,
+            deposit_batch_id, batch_size, joint_instrument,
+            in_estimation_sample, eif_class, anomaly_ww) %>%
+  arrange(id_num(instrument_id), member)
+write.csv(dyads_resolved, "output/dyads_resolved.csv", row.names = FALSE, na = "")
+write.csv(note_unparsed, "output/review/dyad_note_unparsed.csv", row.names = FALSE, na = "")
+bk_tab <- function(x) x %>%
+  transmute(instrument_id, member, d_rat_legacy, d_rat_backlog = bk_d_rat,
+            backlog_absent = bk_absent, backlog_hold = bk_hold, basis = bk_basis,
+            act_type = bk_act, note = bk_note)
+write.csv(bind_rows(
+  bk_tab(bk_changed) %>% mutate(outcome = paste0("applied -- changes the legacy value: ", bk_changed$change)),
+  bk_tab(bk_confirmed) %>% mutate(outcome = "applied -- confirms the legacy value"),
+  bk_tab(bk_shadowed) %>% mutate(outcome = "not applied -- a template entry takes precedence"),
+  bk_tab(bk_holds) %>% mutate(outcome = "ON HOLD -- not applied; HP's one look")),
+  "output/review/backlog_resolution.csv", row.names = FALSE, na = "")
+logit(sprintf("Addendum 16C outputs: output/dyads_resolved.csv (%d dyads: legacy / template / backlog / final / source / act type); output/review/backlog_resolution.csv (%d backlog records by outcome).",
+              nrow(dyads_resolved), if (is.null(bk)) 0L else nrow(bk)))
 
 # --- persisted review list --------------------------------------------------
 review <- bind_rows(
@@ -1403,10 +2487,22 @@ review <- bind_rows(
     tibble(item = "eif_lag_obs vs eif_lag_clause (R6 review)",
            instrument_id = lag_chk$instrument_id, member = NA_character_,
            detail = sprintf("deviation %.0f days", lag_chk$dev)),
-  if (nrow(eifstate_viol) > 0)
+  if (nrow(eifstate_viol) > 0) {
+    es <- eifstate_dy %>%
+      mutate(sw = swap_note(d_rat, d_eif, "the deposit", "d_eif")) %>%
+      group_by(instrument_id) %>%
+      summarise(detail = sprintf("d_eif_state != d_eif on the pivotal set (d_eif %s; late pivotal deposit(s): %s); suspected rat_type miscoding or EIF error%s",
+                                 first(d_eif),
+                                 paste(sprintf("%s %s", member, d_rat), collapse = ", "),
+                                 if (all(grepl("no swap", sw))) " [day-month swap test: no swap resolves it]"
+                                 else paste0(" [day-month swap test: ",
+                                             paste(sprintf("%s -- %s", member[!grepl("no swap", sw)],
+                                                           gsub("^ \\[day-month swap test: |\\]$", "", sw[!grepl("no swap", sw)])),
+                                                   collapse = "; "), "]")),
+                .groups = "drop")
     tibble(item = "R9-3A: post-EIF deposit under unanimity (R6 review)",
-           instrument_id = eifstate_viol$instrument_id, member = NA_character_,
-           detail = "d_eif_state != d_eif on the pivotal set; suspected rat_type miscoding or EIF error"),
+           instrument_id = es$instrument_id, member = NA_character_, detail = es$detail)
+  },
   if (nrow(sig_gt_m) > 0)
     tibble(item = "addendum 6: n_signatories > members_at_adoption",
            instrument_id = sig_gt_m$instrument_id, member = NA_character_,
@@ -1432,23 +2528,42 @@ review <- bind_rows(
   if (nrow(phantom) > 0)
     tibble(item = "addendum 7: phantom dyad on pool-defined instrument",
            instrument_id = phantom$instrument_id, member = phantom$member,
-           detail = sprintf("member outside the pool at signature (%d accession dyads vs %d future-member slots)%s",
+           detail = sprintf("member outside the pool at signature (%d later-member dyads vs %d future-member slots); non-pivotal under R6 either way -- %s",
                             phantom$n_acc, phantom$slots,
-                            ifelse(phantom$flag_r1 == 1 | !is.na(phantom$d_rat),
-                                   "; CARRIES A RATIFICATION RECORD -- data error", ""))),
+                            case_when(
+                              !is.na(phantom$d_rat) & phantom$act_type %in% "accession" ~
+                                sprintf("record %s is an ACCESSION act (%s): reconciled", phantom$d_rat, phantom$d_rat_source),
+                              !is.na(phantom$d_rat) & !is.na(phantom$act_type) ~
+                                sprintf("record %s is typed '%s' by the depositary for a member that joined after adoption (non-pivotal by membership)", phantom$d_rat, phantom$act_type),
+                              !is.na(phantom$d_rat) ~
+                                sprintf("record %s carries no act type yet (probably an accession; R10 harvests the Document Type)", phantom$d_rat),
+                              phantom$verified_absent ~ "no record (verified-absent)",
+                              phantom$flag_r1 == 1 ~ "the legacy file marks it ratified but holds NO DATE (R1; censored meanwhile) -- R10 harvests the record, probably an accession",
+                              TRUE ~ "no record")),
+           needs = case_when(
+             !is.na(phantom$d_rat) & phantom$act_type %in% "accession" ~ "none (resolved)",
+             !is.na(phantom$d_rat) & !is.na(phantom$act_type) ~ "none (informational)",
+             !is.na(phantom$d_rat) ~ "R10",
+             phantom$flag_r1 == 1 & !phantom$verified_absent ~ "R10",
+             TRUE ~ "none (informational)")),
   if (nrow(sig_posteif_dyads) > 0)
     tibble(item = "addendum 6: post-EIF deposit on signatory-defined instrument (candidate accession or data error)",
            instrument_id = sig_posteif_dyads$instrument_id,
            member = sig_posteif_dyads$member,
-           detail = sprintf("d_rat %s > d_eif %s", sig_posteif_dyads$d_rat,
-                            sig_posteif_dyads$d_eif)),
+           detail = sprintf("d_rat %s > d_eif %s%s", sig_posteif_dyads$d_rat,
+                            sig_posteif_dyads$d_eif,
+                            swap_note(sig_posteif_dyads$d_rat, sig_posteif_dyads$d_eif,
+                                      "d_rat", "d_eif"))),
   if (nrow(consent_before_parent) > 0)
     tibble(item = "addendum 11A: consent precedes own parent ratification",
            instrument_id = consent_before_parent$instrument_id,
            member = consent_before_parent$member,
-           detail = sprintf("d_rat %s < parent d_rat %s",
+           detail = sprintf("d_rat %s < parent d_rat %s%s",
                             consent_before_parent$d_rat,
-                            consent_before_parent$d_parent_rat)),
+                            consent_before_parent$d_parent_rat,
+                            swap_note(consent_before_parent$d_parent_rat,
+                                      consent_before_parent$d_rat,
+                                      "the parent deposit", "d_rat"))),
   if (nrow(term_date_missing) > 0)
     tibble(item = "addendum 12: terminated without d_terminated (HP date hunt)",
            instrument_id = term_date_missing$instrument_id,
@@ -1458,22 +2573,35 @@ review <- bind_rows(
     tibble(item = "addendum 12: deposit postdates termination",
            instrument_id = dep_after_term$instrument_id,
            member = dep_after_term$member,
-           detail = sprintf("d_rat %s > d_terminated %s -- data error or supersession-date error; event kept as recorded pending resolution",
-                            dep_after_term$d_rat, dep_after_term$d_terminated)),
+           detail = sprintf("d_rat %s > d_terminated %s -- data error or supersession-date error; event kept as recorded pending resolution%s",
+                            dep_after_term$d_rat, dep_after_term$d_terminated,
+                            swap_note(dep_after_term$d_rat, dep_after_term$d_terminated,
+                                      "d_rat", "d_terminated"))),
   if (nrow(term_before_eif) > 0)
     tibble(item = "addendum 12: termination precedes entry into force",
            instrument_id = term_before_eif$instrument_id,
            member = NA_character_,
-           detail = sprintf("d_terminated %s < d_eif %s -- if genuine, candidate not_yet_in_force-then-abandoned handling (case-by-case)",
+           detail = sprintf("d_terminated %s < d_eif %s -- if genuine, candidate not_yet_in_force-then-abandoned handling (case-by-case)%s",
                             term_before_eif$d_terminated,
-                            term_before_eif$d_eif)),
-  if (any(d$instrument_id %in% c("32.1", "32.2")))
+                            term_before_eif$d_eif,
+                            swap_note(term_before_eif$d_eif, term_before_eif$d_terminated,
+                                      "d_eif", "d_terminated"))),
+  {
+    # open only until HP has verified the EIF and no interim (flag_r1) deposit
+    # date remains on the instrument
+    pil <- c("32.1", "32.2")
+    pil_open <- vapply(pil, function(i)
+      any(d$instrument_id == i) &&
+        !(isTRUE(inst$eif_verify_flag[inst$instrument_id == i] == 1) &&
+            sum(d$flag_r1[d$instrument_id == i]) == 0), logical(1))
+    if (any(pil_open))
     tibble(item = "addendum 13E: pilot facts pending CIL confirmation",
-           instrument_id = c("32.1", "32.2"), member = NA_character_,
+           instrument_id = pil[pil_open], member = NA_character_,
            detail = c("First Pilot: confirm pivotal roster BRN/MYS/SGP, joiner sequence THA 2011-10-25 / KHM 2015-07-07 / MMR 2016-02-24, collective EIF = third pivotal deposit (recorded 2010-10-25), termination 2020-09-20",
-                      "Second Pilot: CONFIRM instrument ID 32.2; supply pivotal deposit dates IDN/PHL/LAO (anomalous-dyads sheet) and d_eif (= third pivotal deposit, verified pair); confirm events VNM 2014-12-19 / THA 2015-05-01 and termination 2020-09-20")),
+                      "Second Pilot: CONFIRM instrument ID 32.2; supply pivotal deposit dates IDN/PHL/LAO (anomalous-dyads sheet) and d_eif (= third pivotal deposit, verified pair); confirm events VNM 2014-12-19 / THA 2015-05-01 and termination 2020-09-20")[pil_open])
+  },
   if (!isTRUE(any(inst$instrument_id == "32.4" & inst$eif_verify_flag == 1)))
-    tibble(item = "addendum 13E: 32.4 candidate clause-cap-recorded-as-EIF",
+    tibble(item = "addendum 13E: 32.4 candidate clause-cap-recorded-as-EIF (clause-cap)",
            instrument_id = "32.4", member = NA_character_,
            detail = "recorded d_eif 2019-07-21 = adoption + 180 days exactly; all ten deposits postdate it -- the pilots' successor's 'blown hortatory deadline'; verify actual EIF (cf. instrument 23)"),
   if (nrow(closed_contra) > 0)
@@ -1502,11 +2630,21 @@ review <- bind_rows(
   if (nrow(nyif_contra) > 0)
     tibble(item = "addendum 14B: legacy/verified d_eif on a not_yet_in_force instrument (contradiction)",
            instrument_id = nyif_contra$instrument_id, member = NA_character_,
-           detail = sprintf("legacy d_eif %s%s -- forced NA (verified-absent); confirm the status or correct the EIF",
+           detail = sprintf("legacy d_eif %s%s -- forced NA (verified-absent); %s",
                             nyif_contra$d_eif_orig,
                             ifelse(is.na(nyif_contra$d_eif_verified), "",
                                    sprintf(" (and a VERIFIED date %s!)",
-                                           nyif_contra$d_eif_verified)))),
+                                           nyif_contra$d_eif_verified)),
+                            case_when(
+                              !is.na(nyif_contra$d_eif_verified) ~ "a verified EIF contradicts the status: correct one of them",
+                              nyif_contra$d_eif_orig == d$d_cutoff[1] ~ "the legacy value is the censoring-cutoff filler: explained",
+                              nyif_contra$instrument_id %in% leg_eq_dl$instrument_id ~ "the legacy value is the clause DEADLINE recorded as the EIF (validator 1): explained",
+                              TRUE ~ "the legacy value looks like a real date: confirm the status or correct the EIF")),
+           needs = case_when(
+             !is.na(nyif_contra$d_eif_verified) ~ "HP",
+             nyif_contra$d_eif_orig == d$d_cutoff[1] |
+               nyif_contra$instrument_id %in% leg_eq_dl$instrument_id ~ "none (resolved)",
+             TRUE ~ "HP")),
   if (nrow(sunset_inst) > 0)
     tibble(item = "addendum 14A: sunset-clause extension verification",
            instrument_id = sunset_inst$instrument_id, member = NA_character_,
@@ -1532,21 +2670,30 @@ review <- bind_rows(
   tibble(item = "addendum 15A: portal coverage gap, one-look check",
          instrument_id = c("57", "58", "59"), member = NA_character_,
          detail = "master row, ABSENT from the ratification corpus; between portal 59 (corpus 56) and portal 62 (corpus 60) only two portal numbers exist for these three master integer IDs -- one lacks a portal entry or the numbering diverges; mark the unmatched one CIL-or-manual before the R10 scrape"),
+  # (closed once the registry records the resolution: wrong_eif, Secretariat
+  # date entered through the verified pair)
+  if (is.na(reg_lookup("67")))
   tibble(item = "addendum 15C live case: Contractors Agreement EIF/PHL contradiction",
          instrument_id = "67", member = "PHL",
          detail = "CIL-reported EIF 1988-06-19 (entered in d_eif_verified as-reported) vs PHL sixth ratification 1988-06-22 -- one date is wrong (20/05 misread as 22/06, or EIF should be 22/07); Secretariat record is the tiebreaker, R10 to pull"),
   tibble(item = "addendum 15B: second direct polcat edit retrofitted (not named in the addendum)",
          instrument_id = "16", member = NA_character_,
          detail = "baseline diff found live 15 vs legacy 10 (same pre-column direct-edit pattern as ATIC); restored to legacy and re-entered as polcat_verified = 15, flag 1 -- please confirm"),
+  if (isTRUE(inst$eif_class[inst$instrument_id == "61"] %in% DEPOSIT_MAP))
   tibble(item = "addendum 15F entry 15: ATISA eif_class / scope decision",
          instrument_id = "61", member = NA_character_,
          detail = "in sample as rat_type 1 with the deposit_unanimous prefill, but entry 15 calls it the auto_deferral flagship (EIF 2021-04-05 precedes most deposits) -- recode eif_class and decide scope membership"),
-  tibble(item = "addendum 14 seeds: pending verification",
-         instrument_id = c("47", "52.10", NA_character_),
-         member = NA_character_,
-         detail = c("TAGP candidate (adopted 2002-07-05; CONFIRM mapping): fill sunset_years from Art VIII.4; EIF from CIL (recorded 2004-05-21); extension status pending AMEM/sectoral records",
-                    "Tourism Professionals MRA candidate (adopted 2012-11-09; CONFIRM mapping): Art 9.2 verification pending -- the rat_type 4 call locks in or is revisited; eif_trigger left blank meanwhile",
-                    "Flight Crew Licensing MRA (Part B seed): no confident ID match in the corpus -- identify the instrument and code not_yet_in_force with inst_status_source")),
+  {
+    # the TAGP seed closes once sunset_years is on file (the sunset row below
+    # then carries the extension check)
+    seed_open <- c(isTRUE(is.na(inst$sunset_years[inst$instrument_id == "47"])), TRUE, TRUE)
+    tibble(item = "addendum 14 seeds: pending verification",
+           instrument_id = c("47", "52.10", NA_character_)[seed_open],
+           member = NA_character_,
+           detail = c("TAGP candidate (adopted 2002-07-05; CONFIRM mapping): fill sunset_years from Art VIII.4; EIF from CIL (recorded 2004-05-21); extension status pending AMEM/sectoral records",
+                      "Tourism Professionals MRA candidate (adopted 2012-11-09; CONFIRM mapping): Art 9.2 verification pending -- the rat_type 4 call locks in or is revisited; eif_trigger left blank meanwhile",
+                      "Flight Crew Licensing MRA (Part B seed): no confident ID match in the corpus -- identify the instrument and code not_yet_in_force with inst_status_source")[seed_open])
+  },
   if (nrow(lag_late_stray) > 0)
     tibble(item = "addendum 10A: eif_lag_late on a rat_type 1/4 instrument (ignored semantics)",
            instrument_id = lag_late_stray$instrument_id, member = NA_character_,
@@ -1565,7 +2712,9 @@ review <- bind_rows(
   if (nrow(r5_left) > 0)
     tibble(item = "R5 pre-adoption date unresolved",
            instrument_id = r5_left$instrument_id, member = r5_left$member,
-           detail = "still excluded from duration models"),
+           detail = sprintf("d_rat %s < d_sign %s; still excluded from duration models%s",
+                            r5_left$d_rat, r5_left$d_sign,
+                            swap_note(r5_left$d_sign, r5_left$d_rat, "d_sign", "d_rat"))),
   if (nrow(eif_mismatch) > 0)
     tibble(item = "R9-3B: in-sample eif_class vs rat_type mismatch",
            instrument_id = eif_mismatch$instrument_id, member = NA_character_,
@@ -1574,15 +2723,159 @@ review <- bind_rows(
   if (nrow(eif_stray) > 0)
     tibble(item = "R9-3B: deposit_* class outside ratification sample (candidate omission)",
            instrument_id = eif_stray$instrument_id, member = NA_character_,
-           detail = sprintf("eif_class '%s'; not an error to auto-fix",
-                            eif_stray$eif_class)),
+           detail = sprintf("eif_class '%s'; no rows in the dyad data -- an R10 target, not HP entry (output/review/master_without_dyads.csv)",
+                            eif_stray$eif_class),
+           needs = "R10"),
   if (nrow(eif_nonestated) > 0)
     tibble(item = "R9-3B: none_stated -- HP double-check",
            instrument_id = eif_nonestated$instrument_id, member = NA_character_,
-           detail = "no EIF clause identified")
+           detail = "no EIF clause identified"),
+  # ---- R9 addendum 16 ----
+  if (nrow(date_errors) > 0)
+    tibble(item = "addendum 16D validator 3: date cell is not date-typed (not read; treated as blank)",
+           instrument_id = sub("/.*$", "", date_errors$key),
+           member = ifelse(grepl("/", date_errors$key), sub("^.*/", "", date_errors$key), NA_character_),
+           detail = sprintf("%s!%s (%s) holds %s '%s' -- re-enter it as a real date cell",
+                            date_errors$sheet, date_errors$cell, date_errors$column,
+                            date_errors$kind, date_errors$raw)),
+  if (nrow(td_unknown) > 0)
+    tibble(item = "addendum 16C: anomalous_dyads row names no instrument x member in the panel (skipped)",
+           instrument_id = td_unknown$instrument_id, member = td_unknown$member,
+           detail = sprintf("sheet row %d -- check the ID and the ISO3 code", td_unknown$sheet_row)),
+  if (nrow(td_dup) > 0)
+    tibble(item = "addendum 16C: duplicate anomalous_dyads key (first row used)",
+           instrument_id = td_dup$instrument_id, member = td_dup$member,
+           detail = sprintf("sheet row %d repeats an earlier row for the same dyad", td_dup$sheet_row)),
+  if (nrow(td_num_ambig) > 0)
+    tibble(item = "addendum 16C: numeric instrument_id on the dyad sheet (trailing-zero ambiguity)",
+           instrument_id = td_num_ambig$instrument_id, member = td_num_ambig$member,
+           detail = sprintf("sheet row %d: the ID cell is a number, so x.10 and x.1 cannot be told apart -- enter the ID as text", td_num_ambig$sheet_row)),
+  if (nrow(absent_over_date) > 0)
+    tibble(item = "addendum 16C: verified-absent overrides a legacy deposit date",
+           instrument_id = absent_over_date$instrument_id, member = absent_over_date$member,
+           detail = sprintf("legacy deposit %s is overridden to NO RECORD by the %s (applied) -- confirm the legacy date was wrong",
+                            absent_over_date$d_rat_legacy, absent_over_date$d_rat_source)),
+  if (nrow(tmpl_vs_bk) > 0)
+    tibble(item = "addendum 16C: template and backlog disagree (template wins)",
+           instrument_id = tmpl_vs_bk$instrument_id, member = tmpl_vs_bk$member,
+           detail = sprintf("template: %s; backlog: %s", tmpl_vs_bk$tmpl_txt, tmpl_vs_bk$bk_txt)),
+  if (nrow(bk_holds) > 0)
+    tibble(item = "addendum 16C: backlog record on hold (not applied) -- HP's one look",
+           instrument_id = bk_holds$instrument_id, member = bk_holds$member,
+           detail = sprintf("backlog says %s; legacy %s stays in force meanwhile%s",
+                            ifelse(bk_holds$bk_absent, "NO RECORD on the portal",
+                                   paste("deposit", bk_holds$bk_d_rat)),
+                            ifelse(is.na(bk_holds$d_rat_legacy), "blank", as.character(bk_holds$d_rat_legacy)),
+                            ifelse(is.na(bk_holds$bk_note), "", paste0(" -- ", bk_holds$bk_note)))),
+  if (nrow(bk_changed) > 0)
+    tibble(item = "addendum 16C: applied backlog value differs from the legacy value",
+           instrument_id = bk_changed$instrument_id, member = bk_changed$member,
+           detail = sprintf("%s (legacy %s -> backlog %s; applied -- spot-check in output/dyads_resolved.csv)",
+                            bk_changed$change,
+                            ifelse(is.na(bk_changed$d_rat_legacy), "blank", as.character(bk_changed$d_rat_legacy)),
+                            ifelse(bk_changed$bk_absent, "no record", as.character(bk_changed$bk_d_rat))),
+           needs = "none (informational)"),
+  if (nrow(sign_day) > 0)
+    tibble(item = "addendum 16C: signing-day deposit date",
+           instrument_id = sign_day$instrument_id, member = sign_day$member,
+           detail = sprintf("d_rat_final %s equals the signing day (source: %s%s)%s -- resolution: %s",
+                            sign_day$d_rat, sign_day$d_rat_source,
+                            ifelse(is.na(sign_day$act_type), "", paste0(", act ", sign_day$act_type)),
+                            ifelse(sign_day$in_estimation_sample == 1, "",
+                                   "; class-excluded instrument, outside the estimation sample"),
+                            sign_day$resolution),
+           resolution = sign_day$resolution,
+           needs = if_else(sign_day$resolution == "default_suspected", "HP", "none (resolved)")),
+  if (nrow(dup_review) > 0)
+    tibble(item = "addendum 16D validator 5: duplicate deposit block, instruments signed more than a year apart",
+           instrument_id = dup_review$instrument_id_b, member = NA_character_,
+           detail = sprintf("the legacy deposit dates of %s (signed %s) coincide with those of %s (signed %s) on %d member(s) (%d and %d dated dyads); the dates fit the later instrument -- the legacy deposit dates on %s are UNVERIFIED until the portal is re-read",
+                            dup_review$instrument_id_b, dup_review$adopt_b,
+                            dup_review$instrument_id_a, dup_review$adopt_a,
+                            dup_review$n_common, dup_review$n_dated_b, dup_review$n_dated_a,
+                            ifelse(dup_review$adopt_b < dup_review$adopt_a,
+                                   dup_review$instrument_id_b, dup_review$instrument_id_a))),
+  if (nrow(class_note) > 0)
+    tibble(item = "addendum 16B: class word in the instruments notes disagrees with the master class",
+           instrument_id = class_note$instrument_id, member = NA_character_,
+           detail = sprintf("notes say '%s'; master eif_class is %s -- the master governs (the note is never parsed)",
+                            class_note$note_class, coalesce(class_note$eif_class, "blank"))),
+  if (nrow(xw_disagree) > 0)
+    tibble(item = "addendum 16A: portal_id cell disagrees with the crosswalk seed (never overwritten)",
+           instrument_id = xw_disagree$instrument_id, member = NA_character_,
+           detail = sprintf("cell %s vs seed %s (%s)", xw_disagree$portal_id_hp,
+                            xw_disagree$portal_id_seed, xw_disagree$short_title)),
+  if (nrow(xw_tz) > 0)
+    tibble(item = "addendum 16A: portal_id cell is a number -- trailing zero lost",
+           instrument_id = xw_tz$instrument_id, member = NA_character_,
+           detail = sprintf("the cell reads %s; the seed's %s is used (same number). Portal ids are text ids: format the cell as text to keep the zero",
+                            xw_tz$portal_id_hp, xw_tz$portal_id_seed),
+           needs = "none (informational)"),
+  if (nrow(xw_adopt) > 0)
+    tibble(item = "addendum 16A: crosswalk seed and corpus disagree on the adoption date",
+           instrument_id = xw_adopt$instrument_id, member = NA_character_,
+           detail = sprintf("seed %s vs corpus %s", xw_adopt$d_adopt_seed, xw_adopt$d_adopt_corpus)),
+  if (nrow(lin_hp_unknown) > 0)
+    tibble(item = "addendum 16E: related_instrument is not a corpus ID",
+           instrument_id = lin_hp_unknown$instrument_id, member = NA_character_,
+           detail = sprintf("'%s' (%s) -- keys are corpus IDs; portal numbers belong in portal_id",
+                            lin_hp_unknown$related_instrument, lin_hp_unknown$relation_type))
 )
+# ---- addendum 16 Part K: type, what each row needs, registry resolutions ----
+for (cc in c("needs", "resolution"))
+  if (!cc %in% names(review)) review[[cc]] <- NA_character_
+review_type <- function(item) case_when(
+  grepl("phantom|n_signatories > members|signatory-unanimous should|closed club|closed-coded", item) ~ "pool / accession",
+  grepl("polcat", item) ~ "polcat",
+  grepl("eif_class|deposit_\\* class|none_stated|class word|scope decision", item) ~ "class / scope",
+  grepl("portal|crosswalk|backlog|duplicate deposit block|related_instrument", item) ~ "source / crosswalk",
+  grepl("date cell|anomalous_dyads|dyad sheet|BLOCKING", item) ~ "template cell",
+  grepl("terminated without|termination precedes|not_yet_in_force|sunset|expired", item) ~ "status / lifecycle",
+  grepl("seeds|pilot facts", item) ~ "pending verification",
+  grepl("deadline|k_required|k outside|eif_lag_late|presumptive|staged", item) ~ "clause coding",
+  TRUE ~ "date anomaly")
+REG_ITEM <- c(
+  post_eif_deposit = "post-EIF deposit on signatory-defined|deposit count at EIF != n_signatories|post-EIF deposit under unanimity|eif_lag_obs vs eif_lag_clause",
+  threshold_practice = "eif_lag_obs vs eif_lag_clause|activation boundary != k",
+  signing_day_date = "signing-day",
+  duplicate_deposit_block = "duplicate deposit block",
+  eif_source_conflict = "EIF/PHL contradiction",
+  clause_cap_as_eif = "clause-cap",
+  consent_before_parent = "consent precedes own parent",
+  pre_adoption_deposit = "pre-adoption date unresolved")
+review <- review %>%
+  mutate(type = review_type(item),
+         needs = case_when(!is.na(needs) ~ needs,
+                           grepl("^RESOLVED", detail) ~ "none (resolved)",
+                           TRUE ~ "HP"),
+         registry = NA_character_)
+if (nrow(reg) > 0 && nrow(review) > 0)
+  for (i in seq_len(nrow(reg))) {
+    rx <- REG_ITEM[reg$type[i]]
+    if (is.na(rx)) next
+    hit <- grepl(rx, review$item) & review$instrument_id %in% reg$instrument_id[i] &
+      (is.na(reg$member[i]) | is.na(review$member) | review$member %in% reg$member[i]) &
+      is.na(review$registry)
+    if (!any(hit)) next
+    review$registry[hit] <- reg$resolution[i]
+    review$resolution[hit] <- coalesce(review$resolution[hit], reg$resolution[i])
+    review$needs[hit] <- switch(reg$resolution[i],
+      unresolved = "HP",
+      practice_differs = "none (by design: k and dates stand as sourced)",
+      "none (resolved)")
+    review$detail[hit] <- paste0(review$detail[hit], sprintf(" [registry: %s%s]", reg$resolution[i],
+                                 if (reg$resolution[i] == "practice_differs") "; fails by design" else ""))
+  }
+review <- review %>%
+  select(type, needs, item, instrument_id, member, detail, resolution)
 if (nrow(review) > 0) {
-  write.csv(review, "output/hp_review_list.csv", row.names = FALSE)
+  write.csv(review, "output/hp_review_list.csv", row.names = FALSE, na = "")
+  rvt <- review %>% count(type, needs) %>% arrange(type, needs)
+  logit(sprintf("Review list by type and what each row needs: %s.",
+                paste(sprintf("%s / %s %d", rvt$type, rvt$needs, rvt$n), collapse = "; ")))
+  logit(sprintf("Review list: %d row(s) need HP, %d wait for R10, %d are informational or resolved.",
+                sum(review$needs == "HP"), sum(review$needs == "R10"),
+                sum(!review$needs %in% c("HP", "R10"))))
   logit(sprintf("Review list persisted to output/hp_review_list.csv (%d items).",
                 nrow(review)))
 } else if (file.exists("output/hp_review_list.csv")) {
@@ -1591,6 +2884,133 @@ if (nrow(review) > 0) {
 } else {
   logit("Review list empty.")
 }
+
+# --- addendum 16 Part K item 3: what is left for HP ---------------------------
+# For each HP-input column: applicable, filled, outstanding -- written to
+# output/review/hp_outstanding.csv (one row per column) and
+# output/review/hp_outstanding_cells.csv (one row per outstanding cell).
+ti_id <- as.character(ti$instrument_id)
+raw_filled <- function(col) {
+  v <- if (col %in% names(ti)) ti[[col]] else rep(NA_character_, nrow(ti))
+  # literal "NA" is a not-applicable marker in any column; the other
+  # placeholders only count in date columns ("none" is a deadline_type value)
+  low <- tolower(trimws(as.character(v)))
+  ok <- filled(v) & low != "na" &
+    !(col %in% TPL_DATE_COLS$instruments & low %in% DATE_PLACEHOLDERS)
+  ti_id[ok]
+}
+est_ids <- inst_est$instrument_id
+rt_of <- setNames(inst$rat_type, inst$instrument_id)
+out_spec <- list(
+  list("instrument_name", "required", "every instrument", inst$instrument_id),
+  list("deadline_type", "required", "estimation sample", est_ids),
+  list("deadline_days", "required", "deadline_type hard or presumptive",
+       inst_est$instrument_id[inst_est$deadline_type %in% c("hard", "presumptive")]),
+  list("deadline_anchor", "required", "deadline_type hard or presumptive",
+       inst_est$instrument_id[inst_est$deadline_type %in% c("hard", "presumptive")]),
+  list("eif_lag_clause_days", "required", "deposit_* class, except fixed_date_individual",
+       inst_est$instrument_id[inst_est$eif_class %in% DEPOSIT_MAP &
+                                !inst_est$eif_trigger %in% "fixed_date_individual"]),
+  list("k_required", "required", "effective rat_type 2",
+       inst_est$instrument_id[inst_est$rat_type == 2]),
+  list("signatory_defined", "recommended", "estimation sample (blank reads as 0)", est_ids),
+  list("n_signatories", "required", "signatory_defined = 1",
+       inst_est$instrument_id[inst_est$signatory_defined %in% 1]),
+  list("external_pivots", "required", "estimation sample (explicit 0/1)", est_ids),
+  list("n_external", "required", "external_pivots = 1",
+       inst_est$instrument_id[inst_est$external_pivots %in% 1]),
+  list("consent_act", "required", "estimation sample", est_ids),
+  list("eif_trigger", "required", "effective rat_type 4",
+       inst_est$instrument_id[inst_est$rat_type == 4]),
+  list("accession_open", "required", "effective rat_type 3 or 4",
+       inst_est$instrument_id[inst_est$rat_type %in% 3:4]),
+  list("eif_verify_flag", "verification pass", "estimation sample (EIF examined)", est_ids),
+  list("d_adopt_confirmed", "required", "adoption date disagrees with the master (adopt_mismatch_days != 0)",
+       ti_id[!is.na(suppressWarnings(as.numeric(ti$adopt_mismatch_days))) &
+               suppressWarnings(as.numeric(ti$adopt_mismatch_days)) != 0]),
+  list("inst_status", "R10 harvests; fill where known", "every instrument", inst$instrument_id),
+  list("d_terminated", "required", "inst_status terminated",
+       inst$instrument_id[inst$inst_status %in% "terminated"]),
+  list("inst_status_source", "required", "inst_status not_yet_in_force",
+       inst$instrument_id[inst$inst_status %in% "not_yet_in_force"]),
+  list("portal_id", "opportunistic (R10 crosswalk)", "every instrument", inst$instrument_id),
+  list("polcat_verify_flag", "verification pass", "every instrument", inst$instrument_id),
+  list("fractional_confirm_distinct", "confirmation (blank = presumed distinct)", "fractional IDs",
+       ti_id[suppressWarnings(as.numeric(ti_id)) != floor(suppressWarnings(as.numeric(ti_id)))]))
+out_tab <- bind_rows(lapply(out_spec, function(o) {
+  app <- intersect(o[[4]], ti_id)
+  fl <- if (o[[1]] == "d_terminated") inst$instrument_id[!is.na(inst$d_terminated)]
+        else if (o[[1]] == "d_adopt_confirmed") ti_id[!is.na(ti_dates$adopt)]
+        else raw_filled(o[[1]])
+  miss <- setdiff(app, fl)
+  miss <- miss[order(suppressWarnings(as.numeric(miss)))]
+  tibble(sheet = "instruments", column = o[[1]], kind = o[[2]], applicable_rule = o[[3]],
+         applicable = length(app), filled = length(intersect(app, fl)),
+         filled_outside_rule = length(setdiff(fl, app)),
+         outstanding = length(miss), outstanding_ids = paste(miss, collapse = "; "))
+}))
+opt_cols <- c("d_sign_if_different", "eif_lag_late", "rat_type_corrected", "parent_instrument",
+              "threshold_composite", "threshold_composite_note", "sunset_years",
+              "deadline_modality", "parent_club_auth", "term_verify_flag",
+              "inst_status_verified", "d_terminated_verified", "polcat_verified",
+              "d_eif_verified", "related_instrument", "relation_type", "notes")
+out_tab <- bind_rows(out_tab, bind_rows(lapply(intersect(opt_cols, names(ti)), function(cc)
+  tibble(sheet = "instruments", column = cc, kind = "optional / where the clause calls for it",
+         applicable_rule = "no fixed denominator", applicable = NA_integer_,
+         filled = length(raw_filled(cc)), filled_outside_rule = NA_integer_,
+         outstanding = NA_integer_, outstanding_ids = ""))))
+# the dyad sheet: a row is settled once HP has examined it (flag) or an
+# applied backlog record covers the dyad
+dy_state <- d %>% filter(on_sheet) %>%
+  transmute(instrument_id, member,
+            state = case_when(rat_verify_flag == 1 ~ "examined on the sheet",
+                              d_rat_source == "backlog" ~ "covered by an applied backlog record",
+                              bk_row & bk_hold %in% 1 ~ "backlog record on hold",
+                              TRUE ~ "not yet examined"))
+dy_open <- dy_state %>% filter(state %in% c("not yet examined", "backlog record on hold"))
+out_tab <- bind_rows(out_tab,
+  tibble(sheet = "anomalous_dyads", column = "rat_verify_flag (+ d_rat_verified, dyad_note)",
+         kind = "verification pass", applicable_rule = "every row on the sheet",
+         applicable = nrow(dy_state), filled = sum(dy_state$state == "examined on the sheet"),
+         filled_outside_rule = sum(dy_state$state == "covered by an applied backlog record"),
+         outstanding = nrow(dy_open),
+         outstanding_ids = paste(sprintf("%s/%s", dy_open$instrument_id, dy_open$member), collapse = "; ")),
+  if (!is.null(te)) {
+    te_open <- te %>% filter(is.na(eif_class))
+    tibble(sheet = "eif_class_master", column = "eif_class", kind = "required (full master corpus)",
+           applicable_rule = "every master row", applicable = nrow(te),
+           filled = sum(!is.na(te$eif_class)), filled_outside_rule = NA_integer_,
+           outstanding = nrow(te_open),
+           outstanding_ids = paste(te_open$instrument_id[order(suppressWarnings(as.numeric(te_open$instrument_id)))],
+                                   collapse = "; "))
+  })
+write.csv(out_tab, "output/review/hp_outstanding.csv", row.names = FALSE, na = "")
+out_cells <- out_tab %>%
+  filter(!is.na(outstanding), outstanding > 0, sheet == "instruments") %>%
+  select(column, kind, outstanding_ids) %>%
+  mutate(instrument_id = strsplit(outstanding_ids, "; ")) %>%
+  tidyr::unnest(instrument_id) %>%
+  select(instrument_id, column, kind)
+out_by_inst <- out_cells %>%
+  filter(kind %in% c("required", "recommended", "verification pass")) %>%
+  group_by(instrument_id) %>%
+  summarise(n_outstanding = n(), columns = paste(column, collapse = "; "), .groups = "drop") %>%
+  left_join(inst %>% select(instrument_id, instrument_name, rat_type, in_estimation_sample),
+            by = "instrument_id") %>%
+  arrange(desc(n_outstanding), suppressWarnings(as.numeric(instrument_id))) %>%
+  select(instrument_id, instrument_name, rat_type, in_estimation_sample, n_outstanding, columns)
+write.csv(out_by_inst, "output/review/hp_outstanding_by_instrument.csv", row.names = FALSE, na = "")
+req <- out_tab %>% filter(kind == "required")
+logit(sprintf("WHAT IS LEFT FOR HP (addendum 16K-3): required cells outstanding %d across %d column(s) (%s); verification passes -- EIF %d of %d, polcat %d of %d, dyad sheet %d of %d rows open; master eif_class %d of %d unclassified. Tables: output/review/hp_outstanding.csv, hp_outstanding_by_instrument.csv.",
+              sum(req$outstanding), sum(req$outstanding > 0),
+              paste(sprintf("%s %d", req$column[req$outstanding > 0], req$outstanding[req$outstanding > 0]),
+                    collapse = ", "),
+              out_tab$outstanding[out_tab$column == "eif_verify_flag"],
+              out_tab$applicable[out_tab$column == "eif_verify_flag"],
+              out_tab$outstanding[out_tab$column == "polcat_verify_flag"],
+              out_tab$applicable[out_tab$column == "polcat_verify_flag"],
+              nrow(dy_open), nrow(dy_state),
+              if (is.null(te)) 0L else sum(is.na(te$eif_class)), if (is.null(te)) 0L else nrow(te)))
 
 # --- save -------------------------------------------------------------------
 logit("")
