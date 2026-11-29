@@ -1,16 +1,60 @@
-# Saved portal pages (R10 pilot, offline fallback)
+# Saved portal pages (R10 pilot)
 
-`agreement.asean.org` cannot be reached from the build environment
-(checked 2026-11-29: the outbound proxy refuses the host). Per R9 addendum 16,
-Part L, the pilot was stopped there and no other route was tried. The
-fallback is to parse pages saved here by hand.
+## On hold since 2026-11-29
+
+HP reported on 2026-11-29 that the ASEAN agreements portal
+(`agreement.asean.org`) has been hijacked. `data/portal/HOLD.txt` records
+this. While that file exists:
+
+* `r10_portal_pilot.R` makes no request to the portal, whatever flag it is
+  given;
+* a saved page is read only if `_provenance.csv` (below) gives it a capture
+  date before the hold date.
+
+**Do not save pages from the live site for the pilot until the portal is
+restored.** Pages you saved before the hijack, or archived copies you trust,
+can be used now: put them here and list them in `_provenance.csv` with the
+date the portal served them. Only HP lifts the hold.
+
+The report was not checked from the build environment. The portal host was
+never reachable from there: the one `robots.txt` request of 2026-11-29 was
+refused by the environment's own proxy, and no other route was tried.
+
+## What the pilot is, and HP's part
+
+The pilot is a small trial of the R10 scrape, run before any full scrape. It
+reads the portal pages of 36 instruments: the 28 of the AFAS family (portal 20
+and 20.1 to 20.27) and the 8 other instruments in HP's backlog of portal
+reads. HP has hand reads for 23 of the 36 (161 records). The pilot compares
+what the parser reads with those hand reads:
+
+1. the 80 backlog records HP transcribed from pasted portal tables must be
+   reproduced exactly (date and document type);
+2. the 81 records HP took from notes are compared and the differences listed;
+3. the portal's status and EIF date are compared with HP's `inst_status` and
+   examined EIF dates;
+4. the entry-into-force clause text must be captured for every pilot
+   instrument.
+
+Nothing from the pilot is written into final values or into the template. The
+full scrape waits for HP's go-ahead.
+
+The pages reach the parser in one of two ways. HP's part differs:
+
+* **HP saves the pages** (below). About 40 files by hand, no data entry.
+* **The portal host is allowed for the build environment.** One setting,
+  outside the repository. The script then fetches the pages itself: one
+  request every two seconds, each page once.
+
+Either way HP then reads `output/review/r10_pilot_mismatch.csv` and decides
+whether the full scrape goes ahead.
 
 ## What to save
 
-`data/portal/pilot_scope.csv` lists the 36 pilot instruments (the AFAS
-family, portal 20 and 20.1-20.27, and the other instruments in the backlog)
-with their portal numbers, the detail-page id where it is known, and the
-file name to use.
+`data/portal/pilot_scope.csv` lists the 36 pilot instruments with their
+portal numbers, the detail-page id where it is on file, and the file name to
+use. Read the `corpus_label` and `portal_label` columns: a spreadsheet
+program shows 61.10 as 61.1 and 20.10 as 20.1 in the plain number columns.
 
 1. **Listing pages.** Every listing page of the portal that shows a pilot
    instrument's row (portal number, title, place and date of signature,
@@ -19,24 +63,59 @@ file name to use.
 2. **Detail pages.** For each pilot instrument, the page behind its status
    link (`/agreement/detail/<n>.html`, with the "Instruments of
    Ratification" table). Save each as `detail_<n>.html`, where `<n>` is the
-   number in that URL. Eighteen of the numbers are already in
-   `pilot_scope.csv`; for the rest, the number is in the status link.
+   number in that address. The number is on file for 32 of the 36 (18 from
+   the crosswalk seed, 14 from the `inst_status_source` cells of the
+   template), so `pilot_scope.csv` gives the file name. Only four have to be
+   read off the status link: portal 56.5, 56.7, 20 and 20.6.
 
-Save as "Web Page, HTML only" (the page source). Do not rename the number in
-a detail file. The file's modification time is recorded as the fetch time.
+Save as "Web Page, HTML only" (the page source). Do not change the number in
+a detail file's name.
+
+## `_provenance.csv`: when each page was captured
+
+A file's time stamp does not survive an upload through GitHub, so the capture
+date is written down. One row per saved file:
+
+| column | content |
+|---|---|
+| `file` | the file name, e.g. `detail_331.html` |
+| `captured_on` | the day the portal served the page, `YYYY-MM-DD`; for an archived copy, the day of the archive's snapshot |
+| `source` | e.g. `browser save`, or the archive's address |
+| `saved_by` | who saved it |
+| `note` | anything worth knowing |
+
+A page with no row here is still read when no hold is in force, but its
+capture date is reported as not recorded. Under a hold it is not read.
+
+Pages the script fetches itself are logged in `_fetch_log.csv` (every
+request, with its time and outcome), and need no row here.
 
 ## Then
 
 ```
-Rscript r10_portal_pilot.R --offline
+Rscript r10_portal_pilot.R
 ```
 
-It writes `data/portal/pilot_instruments.csv`,
-`data/portal/pilot_deposits.csv` and `output/review/r10_pilot_mismatch.csv`
-(the four acceptance tests). Nothing is written into final values or into the
-template.
+The default never touches the network (`--online` is the only mode that
+does, and the hold refuses it). It writes
+`data/portal/pilot_instruments.csv`, `data/portal/pilot_deposits.csv`,
+`output/review/r10_pilot_checks.csv` (every comparison) and
+`output/review/r10_pilot_mismatch.csv` (those that differ or could not be
+made). `output/review/r10_pilot_status.txt` gives a verdict per test.
+
+## What to expect from the first real pages
 
 The parser was written from the addendum's description of the pages and has
-not yet read a real one. The first saved pages are its test: if the listing
-rows or the deposit table are laid out differently, the acceptance tests will
-show it and the row rules in `r10_portal_pilot.R` get adjusted.
+not yet read a real one. `tests/test_r10_pilot.R` exercises it on made-up
+pages; that shows its logic, not that it reads the portal correctly. The
+first real pages are its test, and its row rules will probably need
+adjusting.
+
+Where the parser cannot be sure what it read, a check is reported as "not
+tested", never as agreeing. In particular a "no record" row of the backlog
+agrees only on a page whose deposit table was read under its "Instruments of
+Ratification" heading and shows at least one member's row.
+
+The address of the listing pages other than the site root is not known. In
+the online mode the script requests the root and the detail pages; a listing
+row the root does not show is "not tested" until that address is added.
