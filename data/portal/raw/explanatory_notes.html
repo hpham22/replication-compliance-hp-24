@@ -1,0 +1,377 @@
+
+<!DOCTYPE html>
+
+<html>
+
+
+
+<head>
+
+	<title>Explanatory Notes</title>
+
+	<link rel="icon"
+
+		href="https://agreement.asean.org/layout/front/image/favicon.ico" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widi.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widget.page.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.widistyle.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/loaderbox.css" />
+
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/datebox.css" />
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/tc.css" />
+	
+
+	<!-- jQuery -->
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/jquery-1.8.3.min.js"></script>
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/bootstrap.min.js"></script>
+
+	
+
+	<!-- uplaod file -->
+
+    <script type="text/javascript" src="https://agreement.asean.org/extra/js/plugins/jquery.form.min.js"></script>
+
+	
+
+	
+
+	<!-- FaceBox -->
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/uibutton.css">
+
+	<script
+
+		src="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.js"></script>
+
+	<link rel="stylesheet"
+
+		href="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.css">
+
+
+
+	<script src="https://agreement.asean.org/extra/js/apps.js"></script>
+
+	<script src="https://agreement.asean.org/extra/js/plugins/jquery.highlight.js"></script>
+
+
+
+	<script type="text/javascript">
+
+		$(document).ready(function(){
+
+			$("#loading_progress").hide();
+
+			
+
+			$('a#ajax_load').live('click',function(){
+
+				var page = $(this).attr('href');
+
+				//$("#container_ajax_load").load(page+" div#container_ajax_load");	
+
+				$.ajax({
+
+				  	url: page,
+
+				  	type: "GET",
+
+				  	dataType: "html",
+
+				  	beforeSend: function(){
+
+				  		$("#loading_progress").show();
+
+			        },
+
+				  	success: function (res) {
+
+				  		$("#loading_progress").hide();
+
+				       	$("#container_ajax_load").html(res);
+
+					}
+
+				});
+
+				
+
+				window.history.pushState("string", "Title", page);
+
+
+
+				var titlePage = $(this).attr('data-title');
+
+				if(titlePage != "")$('title').text(titlePage);
+
+				
+
+				return false;
+
+			});	
+
+
+
+			$('ul.dropdown-menu').on('click',function(){
+
+				$('li.dropdown').removeClass('open');
+
+			});
+
+		});
+
+	</script>
+	
+    <script type="text/javascript">
+
+				$(document).ready(function(){
+
+								
+
+					$("form#search").on("submit", function( event ) {
+
+						event.preventDefault();
+
+						
+
+						if($('input[name=q]').val().trim() == ""){
+
+							load("https://agreement.asean.org/search/ajax_list_data.html","#search_result");
+
+
+
+							window.history.pushState("string", "Title", "https://agreement.asean.org/home.html");
+
+							$('title').text("List of Agreements");
+
+						}else{
+
+							
+
+							var page = $(this).attr('action');
+
+							var param = "?"+$(this).serialize();
+
+							
+
+							//load("https://agreement.asean.org/search/ajax_search_list.html"+param,"#search_result");
+
+							$.ajax({
+
+							  	url: "https://agreement.asean.org/search/ajax_search_list.html",
+
+							  	data: $(this).serialize(),
+
+							  	type: "GET",
+
+							  	dataType: "html",
+
+							  	beforeSend: function(){
+
+							  		$("#loading_progress").show();
+
+						        },
+
+							  	success: function (res) {
+
+							  		$("#loading_progress").hide();
+
+							       	$("#search_result").html(res);
+
+								}
+
+							});
+
+
+
+							window.history.pushState("string", "Title", page+param);
+
+							$('title').text("Search");
+
+						}
+
+					});	
+
+				});
+
+			</script>
+	
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/custom.css">
+
+</head>
+
+<body>
+
+	<div class="asean-header-container">
+
+		<div class="asean-container">
+
+			<div class="asean-header">
+
+				<div class="asean-header-left">
+
+					<p class="asean-header-title">
+
+						<b>ASEAN</b> Legal Instruments<sup><a href="https://agreement.asean.org/explanatory/show.html" data-title="Explanatory Notes">1</a></sup>
+
+					</p>
+
+					<p class="asean-header-title-alt"><!-- ASEAN Legal Instruments --></p>
+
+				</div>
+
+				<div class="asean-header-right">
+
+					<div class="asean-logo-box" style="margin-bottom: 20px;">
+
+						<img src="https://agreement.asean.org/layout/front/image/logo-asean-hi1.png" height="51px" />
+						<!--
+						<p class="asean-logo-title">
+
+							ASSOCIATION<br />OF SOUTHEAST<br />ASIAN NATIONS
+
+						</p>
+						-->
+					</div>
+
+				</div>
+
+			</div>
+
+			 
+
+			<div class="asean-header-menu">
+
+				<ul class="nav">
+
+					<li class="asean-menu"><a href="http://www.asean.org">Home</a></li>
+					
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/1.html" data-title="APSC">APSC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/2.html" data-title="AEC">AEC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/3.html" data-title="ASCC">ASCC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                                        <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu-alt">Search</li>
+                    <li class="asean-menu-alt"><form method="get" action="https://agreement.asean.org/search.html" id="search" />
+                    <input name="q" placeholder="Type your keywords" type="text" value="">&nbsp;&nbsp;<input type="submit" name="submit" value="Search" style="position: absolute; left: -9999px" />
+                    </form></li>
+                    <li class="asean-menu-alt"><a data-title="Advance Search" href="https://agreement.asean.org/search/advance.html">Advance Search</a></li>
+				</ul>
+
+				
+
+			</div>
+
+		</div>
+
+	</div>
+
+	<div class="asean-container">
+
+		<div class="container" id="container_ajax_load">
+
+		<!-- Content -->
+
+		
+                <div id="search_result">        <div align="justify">1. The Matrix covers &quot;legal instruments&quot;, which, within this context, is ASEAN legal instruments concluded among and between ASEAN Member States. There are various understandings and interpretations of what is considered international legal instruments. As such, the Matrix only focuses on legal instruments by which the consent to be bound is expressed through either signature of the authorized representatives of Member States or the signature is subject to ratification and/or acceptance in accordance with the internal procedures of respective Member States.<br><br>
+        2. The Matrix does not include Statements and Declarations, which are issued or adopted by ASEAN Member States that appear to reflect their aspirations and/or political will.<br><br>
+        3. The Matrix has also categorized the legal instruments under the three community pillars, namely, the APSC, AEC and ASCC for easy identification and information. The categorization is based on the ASEAN Ministerial Sectoral Body/ies that is responsible for the implementation of the specific instrument and does not aim to define whether or not the specific instrument is a political, economic or socio-cultural agreement.<br><br>
+        4. Under each Community Pillar, the legal instruments are listed from the most recent to older instruments in chronological order and they are grouped together based on subject-matter. For example, the Treaty of Amity and Cooperation in Southeast Asia (TAC) of 1976 and its three Protocols amending the TAC concluded in different times have been grouped together. The same will also apply to some agreements in the AEC. For instance, the ASEAN Framework Agreement on Services concluded in 1995 and the 17 different Protocols to implement various packages or to amend the Framework Agreement that were concluded in different times have all been grouped together.<br><br><i>**Treaty on Mutual Legal Assistance in Criminal Matters was concluded among like-minded ASEAN Countries on 29 November 2004 in Kuala Lumpur, Malaysia.</i></div>
+</div>
+
+
+			
+
+
+		</div>
+
+	</div>
+
+	<div class="footer">
+
+		<div class="asean-container">
+
+			<div id="contact">
+
+				&nbsp;&nbsp;&nbsp; <font color="ffc000">Contact</font>
+
+				<br />
+
+				<hr />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font
+
+					style="font-weight: bold; font-size: 12pt; color: white;">Treaty Division<br />&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Legal Services & Agreements Directorate</font> <br />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font><span><a
+
+						style="color: white; font-weight: bold;"
+
+						href="mailto:LSADirectorate@asean.org">LSADirectorate@asean.org</a>
+
+				</span> </font> <br /> <br />
+
+			</div>
+
+		</div>
+
+	</div>
+
+	
+
+	<div id="loading_progress">
+
+		<div class="loading_progress_content">Loading... Please Wait</div>
+
+	</div>
+
+</body>
+
+</html>
+
+

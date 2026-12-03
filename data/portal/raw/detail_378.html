@@ -1,0 +1,4173 @@
+
+<!DOCTYPE html>
+
+<html>
+
+
+
+<head>
+
+	<title>Document Detail</title>
+
+	<link rel="icon"
+
+		href="https://agreement.asean.org/layout/front/image/favicon.ico" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widi.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widget.page.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.widistyle.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/loaderbox.css" />
+
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/datebox.css" />
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/tc.css" />
+	
+
+	<!-- jQuery -->
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/jquery-1.8.3.min.js"></script>
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/bootstrap.min.js"></script>
+
+	
+
+	<!-- uplaod file -->
+
+    <script type="text/javascript" src="https://agreement.asean.org/extra/js/plugins/jquery.form.min.js"></script>
+
+	
+
+	
+
+	<!-- FaceBox -->
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/uibutton.css">
+
+	<script
+
+		src="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.js"></script>
+
+	<link rel="stylesheet"
+
+		href="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.css">
+
+
+
+	<script src="https://agreement.asean.org/extra/js/apps.js"></script>
+
+	<script src="https://agreement.asean.org/extra/js/plugins/jquery.highlight.js"></script>
+
+
+
+	<script type="text/javascript">
+
+		$(document).ready(function(){
+
+			$("#loading_progress").hide();
+
+			
+
+			$('a#ajax_load').live('click',function(){
+
+				var page = $(this).attr('href');
+
+				//$("#container_ajax_load").load(page+" div#container_ajax_load");	
+
+				$.ajax({
+
+				  	url: page,
+
+				  	type: "GET",
+
+				  	dataType: "html",
+
+				  	beforeSend: function(){
+
+				  		$("#loading_progress").show();
+
+			        },
+
+				  	success: function (res) {
+
+				  		$("#loading_progress").hide();
+
+				       	$("#container_ajax_load").html(res);
+
+					}
+
+				});
+
+				
+
+				window.history.pushState("string", "Title", page);
+
+
+
+				var titlePage = $(this).attr('data-title');
+
+				if(titlePage != "")$('title').text(titlePage);
+
+				
+
+				return false;
+
+			});	
+
+
+
+			$('ul.dropdown-menu').on('click',function(){
+
+				$('li.dropdown').removeClass('open');
+
+			});
+
+		});
+
+	</script>
+	
+    <script type="text/javascript">
+
+				$(document).ready(function(){
+
+								
+
+					$("form#search").on("submit", function( event ) {
+
+						event.preventDefault();
+
+						
+
+						if($('input[name=q]').val().trim() == ""){
+
+							load("https://agreement.asean.org/search/ajax_list_data.html","#search_result");
+
+
+
+							window.history.pushState("string", "Title", "https://agreement.asean.org/home.html");
+
+							$('title').text("List of Agreements");
+
+						}else{
+
+							
+
+							var page = $(this).attr('action');
+
+							var param = "?"+$(this).serialize();
+
+							
+
+							//load("https://agreement.asean.org/search/ajax_search_list.html"+param,"#search_result");
+
+							$.ajax({
+
+							  	url: "https://agreement.asean.org/search/ajax_search_list.html",
+
+							  	data: $(this).serialize(),
+
+							  	type: "GET",
+
+							  	dataType: "html",
+
+							  	beforeSend: function(){
+
+							  		$("#loading_progress").show();
+
+						        },
+
+							  	success: function (res) {
+
+							  		$("#loading_progress").hide();
+
+							       	$("#search_result").html(res);
+
+								}
+
+							});
+
+
+
+							window.history.pushState("string", "Title", page+param);
+
+							$('title').text("Search");
+
+						}
+
+					});	
+
+				});
+
+			</script>
+	
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/custom.css">
+
+</head>
+
+<body>
+
+	<div class="asean-header-container">
+
+		<div class="asean-container">
+
+			<div class="asean-header">
+
+				<div class="asean-header-left">
+
+					<p class="asean-header-title">
+
+						<b>ASEAN</b> Legal Instruments<sup><a href="https://agreement.asean.org/explanatory/show.html" data-title="Explanatory Notes">1</a></sup>
+
+					</p>
+
+					<p class="asean-header-title-alt"><!-- ASEAN Legal Instruments --></p>
+
+				</div>
+
+				<div class="asean-header-right">
+
+					<div class="asean-logo-box" style="margin-bottom: 20px;">
+
+						<img src="https://agreement.asean.org/layout/front/image/logo-asean-hi1.png" height="51px" />
+						<!--
+						<p class="asean-logo-title">
+
+							ASSOCIATION<br />OF SOUTHEAST<br />ASIAN NATIONS
+
+						</p>
+						-->
+					</div>
+
+				</div>
+
+			</div>
+
+			 
+
+			<div class="asean-header-menu">
+
+				<ul class="nav">
+
+					<li class="asean-menu"><a href="http://www.asean.org">Home</a></li>
+					
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/1.html" data-title="APSC">APSC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/2.html" data-title="AEC">AEC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/3.html" data-title="ASCC">ASCC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                                        <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu-alt">Search</li>
+                    <li class="asean-menu-alt"><form method="get" action="https://agreement.asean.org/search.html" id="search" />
+                    <input name="q" placeholder="Type your keywords" type="text" value="">&nbsp;&nbsp;<input type="submit" name="submit" value="Search" style="position: absolute; left: -9999px" />
+                    </form></li>
+                    <li class="asean-menu-alt"><a data-title="Advance Search" href="https://agreement.asean.org/search/advance.html">Advance Search</a></li>
+				</ul>
+
+				
+
+			</div>
+
+		</div>
+
+	</div>
+
+	<div class="asean-container">
+
+		<div class="container" id="container_ajax_load">
+
+		<!-- Content -->
+
+					
+			
+
+			<hr />
+
+			<div id="search_result">
+
+				<div class="index-list-box">
+
+					<!-- 
+
+					<p class="asean-title-top">Document Details</p>
+
+					<hr />
+
+					 -->
+
+					<div>
+
+						<!-- 
+
+						<p class="asean-title-top">ASEAN Trade in Services Agreement</p>
+
+						
+
+						<div style="text-align: left;"><a target="_blank" href="https://agreement.asean.org/feed/detail/378.html">Feed</a></div>
+
+					
+
+						<br />
+
+						<table class="asean-agreement-info">
+
+							<tr>
+
+								<td align="left" valign="top" width="250px">Pillar</td>
+
+								<td align="left" style="width: 20px;" valign="top">:</td>
+
+								<td width="" valign="top">ASEAN ECONOMIC COMMUNITY</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Place of Signature</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">Manila, Philippines</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Date of Signature</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">07 October 2020</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">
+
+									Ratification/Acceptance/Notification
+
+								</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">This Agreement shall enter into force one hundred and eighty (180) days after the signing of this Agreement. 
+Member States shall complete their internal procedures for the entry into force of this Agreement. Each Member State shall, upon the completion of its internal procedures for the entry into force of this Agreement, notify the Secretary-General of ASEAN in writing. 
+Where a Member State is unable to notify the completion of its internal procedures within one hundred and eighty (180) days after the date of signing, the rights and obligations of that Member State under this Agreement shall commence on the date on which the Member State notifies the completion of its internal procedures.</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Document/External Information Source</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									<a target='_blank' href='https://agreement.asean.org/media/download/20201111041414.pdf'>Download</a>
+								</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Status</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									In Force (IF)
+								</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Date of Entry Into Force (EIF)</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									05 April 2021
+								</td>
+
+							</tr>
+
+							
+						</table>
+
+						
+
+						
+						<hr />
+
+						<p class="asean-place-title">Related Instruments</p>
+
+						<table id="table_id" class="table table-striped table-hover table-condensed table-bordered sortable asean-list-table">
+
+							<thead>
+
+                                <tr>
+
+                                    <th style="width: 20px; text-align: center;">No.</th>
+
+                                    <th>Name of Instrument</th>
+
+                                    <th>Signature</th>
+
+                                    <th>Ratification/Acceptance/ Notification</th>
+
+                                    <th>Status</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                            
+                            	<tr>
+
+                            		<td style="text-align: center;">1. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20201111045141.pdf">ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Bangkok, Thailand</div>
+
+                            			15 December, 1995
+                            		</td>
+
+                            		<td>The Framework Agreement shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with Secretary-General of ASEAN.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			12 August, 1998
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 12 August, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 30 April, 1999
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 30 December, 1995
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 23 July, 1997
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 22 March, 2002
+                            				<div>(Notification Letter)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 23 July, 1997
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 18 March, 1996
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 29 December, 1995
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 30 July, 1997
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Timor-Leste
+                            				: 24 November, 2025
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 20 February, 1997
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">2. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119142455.pdf">Protocol to Implement the Initial Package of Commitments under the ASEAN Framework Agreement on Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Kuala Lumpur, Malaysia</div>
+
+                            			15 December, 1997
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with the Secretary-General of ASEAN which shall be done not later than 31/03/1998.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			19 September, 1998
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 19 September, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 30 April, 1999
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 31 March, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 26 June, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 17 March, 1998
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 15 December, 1997
+                            				
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 24 March, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 24 March, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 17 February, 1998
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 31 March, 1998
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">3. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119143050.pdf">Protocol to Implement the Second Package of Commitments under the ASEAN Framework Agreement on Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Hanoi, Viet Nam</div>
+
+                            			16 December, 1998
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with the Secretary-General of ASEAN, which shall be done not later than 31/03/1999.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			08 November, 1999
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 02 August, 1999
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 30 April, 1999
+                            				<div>(Instrument of Accession)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 07 December, 1999
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 29 June, 1999
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 06 April, 1999
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 28 March, 1999
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 11 February, 1999
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 31 March, 1999
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 17 February, 1999
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 15 March, 1999
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">4. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119143520.pdf">Protocol to Implement the Third Package of Commitments under the ASEAN Framework Agreement on Services </a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Hanoi, Viet Nam</div>
+
+                            			31 December, 2001
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of Instruments of Ratification or Acceptance by all   signatory governments with the Secretary-General of ASEAN, which shall be done not later than 31/03/2002.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			31 December, 2003
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 24 June, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 21 February, 2003
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 31 December, 2003
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 23 March, 2002
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 31 December, 2001
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 08 January, 2002
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 13 January, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 12 June, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 08 March, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 25 March, 2002
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">5. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20150911032605.pdf">Protocol to Implement the Second Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services </a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Yangon,  Myanmar</div>
+
+                            			06 April, 2002
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with the Secretary-General of ASEAN, which shall be done not later than 30/09/2002.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>Not In Force (NIF)</div>
+                            			
+
+                            			
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 26 August, 2003
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 19 December, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 29 January, 2003
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 25 September, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 08 October, 2002
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 02 September, 2002
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">6. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119144022.pdf">Protocol to Amend the ASEAN Framework Agreement on Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Phnom Penh, Cambodia</div>
+
+                            			02 September, 2003
+                            		</td>
+
+                            		<td>Not Required (This Protocol shall enter into force on 31/12/2004).
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			31 December, 2004
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 30 December, 2004
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 30 December, 2004
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 24 January, 2005
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 05 August, 2004
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 29 November, 2004
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 20 July, 2004
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">7. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180205162752.pdf">Protocol to Implement the Fourth Package of Commitments under the ASEAN Framework Agreement on Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Jakarta, Indonesia</div>
+
+                            			03 September, 2004
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with the Secretary-General of ASEAN, which shall be done not later than 31/03/2005
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>Not In Force (NIF)</div>
+                            			
+
+                            			
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 09 November, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 26 March, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 08 September, 2008
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 14 October, 2008
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 14 June, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 06 October, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 05 January, 2005
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">8. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119151709.pdf">Protocol to Implement the Fourth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Phnom Penh, Cambodia</div>
+
+                            			23 November, 2004
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments with the Secretary-General of ASEAN, which shall be done not later than 31/03/2005.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			13 November, 2007
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 09 March, 2006
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 19 January, 2005
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 13 November, 2007
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 24 November, 2006
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 21 April, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 06 June, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 18 April, 2007
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 29 April, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 19 September, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 10 June, 2005
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">9. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119150352.pdf">Protocol to Implement the Third Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Vientiane,  Lao PDR</div>
+
+                            			06 April, 2005
+                            		</td>
+
+                            		<td>This Protocol shall enter into force upon the deposit of Instruments of Ratification or Acceptance by all signatory governments with the Secretary-General of ASEAN, which shall be done not later than 31/12/2005 </td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			08 September, 2008
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 11 May, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 11 January, 2007
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 08 September, 2008
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 27 February, 2008
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 02 June, 2005
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 09 February, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 03 March, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 06 January, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 27 February, 2006
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 01 March, 2006
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">10. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119144736.pdf">Protocol to Implement the Fifth Package of Commitments Under the ASEAN Framework Agreement on
+ Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Cebu, Philippines</div>
+
+                            			08 December, 2006
+                            		</td>
+
+                            		<td>This Protocol shall enter into force 90 (ninety) days after the date of its signature.
+
+Member Countries undertake to complete their internal procedures of ratification for the entry into force of this Protocol.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			08 March, 2007
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 26 March, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 08 February, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 30 May, 2007
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">11. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119152323.pdf">Protocol to Implement the Fifth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Bangkok, Thailand</div>
+
+                            			08 February, 2007
+                            		</td>
+
+                            		<td>This Protocol shall enter into force on the sixtieth day after the deposit of the sixth Instrument of Ratification or Acceptance from ASEAN Member Countries with the Secretary-General of ASEAN, and shall become effective only among the Contracting Parties that have ratified or accepted it.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			06 March, 2010
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 15 November, 2011
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 25 March, 2009
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 26 October, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 14 October, 2008
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 06 January, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 18 June, 2008
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 17 April, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 20 May, 2008
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 24 July, 2009
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 15 June, 2010
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">12. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119144918.pdf">Protocol to Implement the Sixth Package of Commitments under the ASEAN Framework Agreement on Services 
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Singapore</div>
+
+                            			19 November, 2007
+                            		</td>
+
+                            		<td>This Protocol shall enter into force ninety (90) days after the date of its signature
+
+Member Countries undertake to complete their respective internal procedures for the entry into force of this Protocol.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			19 February, 2008
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 26 March, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 20 April, 2010
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 26 August, 2008
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 19 November, 2007
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 17 March, 2008
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">13. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119150844.pdf">Protocol to Implement the Fourth Package of Commitments on Financial Services Under the ASEAN Framework Agreement on Services </a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Da Nang, Viet Nam</div>
+
+                            			04 April, 2008
+                            		</td>
+
+                            		<td>This Protocol shall enter into force 90 days after the date of its signing.
+
+Member States undertake to complete their respective internal procedures of enter into force of this Protocol. 
+
+Each Member States shall, upon the completion of its internal procedures, notify the ASEAN Secretariat in writing. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			04 July, 2008
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 12 January, 2009
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 25 February, 2009
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 06 April, 2009
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 23 January, 2009
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 09 June, 2009
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 06 August, 2009
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 21 October, 2008
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 12 September, 2008
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">14. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119145303.pdf">Protocol to Implement the Seventh Package of Commitments under the ASEAN Framework Agreement on Services    </a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Cha Am, Thailand</div>
+
+                            			26 February, 2009
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force ninety (90) days after the date of signature for Member States that have signed. For a Member State that is unable to submit its full commitments under the Seventh Package by the time of signing of this Protocol: (a) commitments that are submitted thereafter but before the entry into force of this Protocol and its Annexes, shall also enter into force ninety (90) days after the date of signature of this Protocol; and (b) commitments that are submitted after the entry into force of this Protocol and its Annexes shall enter into force upon their submission.  
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			26 May, 2009
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 26 March, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 23 February, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 01 February, 2010
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 16 July, 2009
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 02 April, 2009
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">15. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20161129082806.pdf">Protocol to Implement the Sixth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Hanoi, Viet Nam</div>
+
+                            			10 December, 2009
+                            		</td>
+
+                            		<td>This Protocol shall enter into force on the sixtieth day after the deposit of the sixth Instrument of Ratification or Acceptance from ASEAN Member States with the Secretary-General of ASEAN, and shall become effectively only among the Member States that have ratifies or accepted it. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			14 January, 2012
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 14 November, 2011
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 09 September, 2013
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 06 January, 2011
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 08 July, 2013
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 19 July, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 07 May, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 17 April, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 22 November, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 20 November, 2010
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 16 August, 2010
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">16. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20170605103724.pdf">Protocol to Implement the Eighth Package of Commitments under the ASEAN Framework Agreement on Services
+</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Hanoi, Viet Nam</div>
+
+                            			28 October, 2010
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force ninety (90) days after the date of signature. Member States undertake to complete their internal procedures for the entry into force of this Protocol and its Annexes. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			28 January, 2011
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 25 September, 2012
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 26 March, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 07 July, 2014
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 04 December, 2015
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 13 September, 2011
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 08 March, 2013
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 18 July, 2012
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">17. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119151245.pdf">Protocol to Implement the Fifth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Hanoi, Viet Nam</div>
+
+                            			04 May, 2011
+                            		</td>
+
+                            		<td>This Protocol and commitments set out in the Annexes shall enter into force ninety (90) days after the date of its signing. 
+
+Member States undertake to complete their internal procedures of ratification or acceptance for the entry into force of this Protocol. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			04 August, 2011
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 09 August, 2011
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 10 August, 2011
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 22 August, 2013
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 04 October, 2011
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 02 August, 2012
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 21 November, 2011
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 18 January, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 13 September, 2011
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 05 July, 2011
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 21 September, 2011
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">18. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180710070818.pdf">Protocol to Implement the Seventh Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Phnom Penh, Cambodia</div>
+
+                            			16 December, 2011
+                            		</td>
+
+                            		<td>This Protocol shall enter into force on the sixtieth day after the deposit of the sixth Instrument of Ratification or Acceptance from ASEAN Member States with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified or accepted it. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			11 January, 2014
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 06 March, 2013
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 17 October, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 05 June, 2014
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 24 December, 2012
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 12 October, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 23 May, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 12 November, 2013
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 23 October, 2012
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 06 February, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 29 October, 2012
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">19. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180710041220.pdf">Protocol to Implement the Eighth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Pakse, Lao PDR</div>
+
+                            			20 December, 2013
+                            		</td>
+
+                            		<td>This Protocol shall enter into force on the sixtieth day after the deposit of the seventh Instrument of Ratification or Acceptance from ASEAN Member States with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified or accepted it. For each Member State ratifying or accepting the Protocol after the deposit of the seventh Instrument of Ratification or Acceptance, the Protocol shall enter into force on the sixtieth day after the deposit by such Member State of its Instrument of Ratification or Acceptance.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			16 December, 2016
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 20 November, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 17 October, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 07 January, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 25 April, 2017
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 26 January, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 08 July, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 07 October, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 26 May, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 18 September, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 16 November, 2015
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">20. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20161228095506.pdf">Protocol to Implement the Sixth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Kuala Lumpur, Malaysia</div>
+
+                            			20 March, 2015
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in the Annexes shall enter into force ninety (90) days after the date of its signing. Subsequent commitments made in accordance with paragraph 5 shall enter into force ninety (90) days after the date such commitments are notified in writing to the ASEAN Finance Ministers’ Meeting. 
+
+Where a Member State is unable to complete its internal procedures for the entry into force of this Protocol within ninety (90) days from the date of its signing, the rights and obligations of that Member State under this Protocol shall commence on the first day following the date on which notification was made under Paragraph 8.
+
+Where a Participating Member State is unable to complete its internal procedures within ninety (90) days after the date upon which subsequent commitments made by Participating Member States in accordance with Paragraph 5 are notified to the ASEAN Finance Ministers’ Meeting, the rights and obligations of that Participating Member State shall commence on the first day following the date on which notification was made under Paragraph 8.
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			18 June, 2015
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 06 January, 2016
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 13 January, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 07 August, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 04 December, 2015
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 25 June, 2015
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 19 January, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 14 June, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 28 July, 2015
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 29 June, 2015
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 16 December, 2015
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">21. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20160329160515.pdf">Protocol to Implement the Ninth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Kuala Lumpur, Malaysia</div>
+
+                            			06 November, 2015
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force on the sixtieth day after the deposit of the seventh Instrument of Ratification or Acceptance from ASEAN Member States with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified or accepted it. For each Member State ratifying or accepting the Protocol after the deposit of the seventh Instrument of Ratification or Acceptance, the Protocol shall enter into force on the sixtieth day after the deposit by such Member State of its Instrument of Ratification or Acceptance.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			19 January, 2020
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 20 November, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 16 February, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 31 July, 2024
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 14 March, 2017
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 11 October, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 28 February, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 31 May, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 26 April, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 20 October, 2016
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">22. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180927094816.pdf">Protocol to Implement the Ninth Package of Commitments under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Makati City, the Philippines</div>
+
+                            			27 November, 2015
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force one hundred and eighty (180) days after the date of signature. Member States undertake to complete their internal procedures for the entry into force of this Protocol and its Annexes. Each Member State shall, upon the completion of its internal procedures for the entry into force of this Protocol, notify the ASEAN Secretariat in writing. Where a Member State is unable to notify the completion of its internal procedures within one hundred and eighty (180) days of the date of signature, the rights and obligations of that Member State under this Protocol and its Annexes shall commence on the date on which the Member State notifies the completion of its internal procedures.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			25 May, 2016
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 04 March, 2016
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 20 April, 2017
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 21 January, 2019
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 04 December, 2015
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 27 May, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 17 March, 2016
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 31 January, 2018
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 16 March, 2016
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 01 April, 2016
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 25 January, 2017
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">23. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20160810102929.pdf">Protocol to Implement the Seventh Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Ha Noi, Viet Nam</div>
+
+                            			23 June, 2016
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in the Annexes shall enter into force one hundred and eighty (180) days after the date of its signing. Subsequent commitments made in accordance with paragraph 5 shall enter into force one hundred and eighty (180) days after the date such commitments are notified in writing to the AFMM. Where a Member State is unable to complete its internal procedures for the entry into force of this Protocol within one hundred and eighty (180) days from the date of its signing, the rights and obligations of that Member State under this Protocol shall commence on the first day following the date on which notification was made under paragraph 8. Where a Participating Member State is unable to complete its internal procedures within one hundred and eighty (180) days after the date upon which subsequent commitments made by Participating Member States in accordance with paragraph 5 are notified to the AFMM, the rights and obligations of that Participating Member State shall commence on the first day following the date on which notification was made under paragraph 8. 
+</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			20 December, 2016
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 01 February, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 18 December, 2017
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 19 February, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 07 December, 2016
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 19 May, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 03 August, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 08 June, 2017
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 28 October, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 17 November, 2016
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 10 March, 2017
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">24. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180321162551.pdf">Protocol to Implement the Tenth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Singapore</div>
+
+                            			13 October, 2017
+                            		</td>
+
+                            		<td>This Protocol and Commitments set out in its Annexes shall enter into force on the sixtieth day after the deposit of the seventh Instrument of Ratification or Acceptance with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified or accepted.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			17 April, 2021
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 24 August, 2020
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 16 February, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 31 July, 2024
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 08 December, 2020
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 15 March, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 23 June, 2022
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 03 January, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 26 June, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 26 November, 2018
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">25. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20190215091942.pdf">Protocol to Implement the Tenth Package of Commitments under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Singapore</div>
+
+                            			11 November, 2018
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force ninety (90) days after the date of signature of this Protocol. Member States shall complete their internal procedures for the entry into force of this Protocol and its Annexes. Each Member State shall, upon the completion of its internal procedures for the entry into force of this Protocol, notify the Secretary-General of ASEAN in writing. Where a Member State is unable to notify the completion of its internal procedures within ninety (90) days of the date of signature, the rights and obligations of that Member State under this Protocol and its Annexes shall commence on the date on which the Member State notifies the completion of its internal procedures. </td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			09 February, 2019
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 09 March, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 17 December, 2020
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 13 May, 2022
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 01 April, 2019
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 22 January, 2019
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 31 May, 2022
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 18 April, 2019
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 12 February, 2019
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 22 January, 2021
+                            				<div>(Instrument of Notification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">26. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20190731091904.pdf">Protocol to Implement the Eighth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services </a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Chiang Rai, Thailand</div>
+
+                            			05 April, 2019
+                            		</td>
+
+                            		<td>This Protocol and its Annexes shall enter into force one hundred and eighty (180) days after the date of its signing. Subsequent commitments made in accordance with paragraph 5 shall enter into force one hundred and eighty (180) days after the date such commitments are notified in writing to the ASEAN Finance Ministers' Meeting (AFMM) by the Secretary-General of ASEAN in coordination with the participating Member States.
+Each Member State undertakes to complete its internal procedures of ratification or acceptance for the entry into force of this Protocol and its Annexes.
+Each Member State shall, upon the completion of its internal procedures of ratification or acceptance for the entry into force of this Protocol and its Annexes, deposit its Instrument of Ratification or Acceptance with the Secretary-General of ASEAN, who shall notify other Member States of such deposit.
+Where a Member State is unable to complete its internal procedures for the entry into force of this Protocol and its Annexes within one hundred and eighty (180) days from the date of its signing, the rights and obligations of that Member State under this Protocol and its Annexes shall commence on the first day following the date on which notification was made under paragraph 8. 
+Where a participating Member State is unable to complete its internal procedures for the entry into force of the subsequent commitments made in accordance with paragraph 5 within one hundred and eighty (180) days after the date upon which its subsequent commitments are notified in writing to the AFMM, the rights and obligations of that participating Member State under the subsequent commitments shall commence on the first day following the date on which notification was made under paragraph 8.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			02 October, 2019
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 05 December, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 10 January, 2020
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 07 January, 2020
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 07 October, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 18 June, 2020
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 19 December, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 12 August, 2019
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 12 February, 2020
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 31 October, 2019
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">27. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20200716110442.pdf">Protocol to Implement the Eleventh Package of Commitments on Air Transport Services Under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Ha Noi, Viet Nam</div>
+
+                            			15 November, 2019
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force on the 60th day after the deposit of the seventh Instrument of Ratification, Approval or Acceptance with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified, approved or accepted it.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			02 September, 2022
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 29 October, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 27 March, 2026
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Indonesia
+                            				: 31 July, 2024
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 08 January, 2021
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 04 July, 2022
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 23 June, 2022
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 22 April, 2021
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Thailand
+                            				: 23 March, 2022
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 11 June, 2021
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">28. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20240909092201.pdf">Protocol to Implement the Twelfth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Bali, Indonesia</div>
+
+                            			17 October, 2022
+                            		</td>
+
+                            		<td>This Protocol and the commitments set out in its Annexes shall enter into force on the 60th day after the deposit of the seventh Instrument of Ratification, Approval, or Acceptance with the Secretary-General of ASEAN, and shall become effective only among the Member States that have ratified, approved, or accepted it. For each Member State ratifying, approving, or accepting the Protocol after the deposit of the seventh Instrument of Ratification, Approval, or Acceptance, the Protocol and the commitments set out in its Annexes shall enter into force on the 60th day after the deposit by such Member State of its Instrument of Ratification, Approval, or Acceptance.</td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			26 May, 2026
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 15 July, 2025
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 27 March, 2026
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Lao PDR
+                            				: 19 December, 2023
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Malaysia
+                            				: 06 December, 2023
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Philippines
+                            				: 21 November, 2024
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 11 August, 2023
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Viet Nam
+                            				: 12 October, 2023
+                            				<div>(Instrument of Approval)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">29. </td>
+
+                            		<td style="width: 200px;">
+
+                            			
+											<a target="_blank" href="https://agreement.asean.org/media/download/20260421112709.pdf">Protocol to Implement the Ninth Package of Commitments on Financial Services under the ASEAN Framework Agreement on Services</a>
+
+										
+                            		</td>
+
+                            		<td style="text-align: center; width: 140px;">
+
+                            			<div style="font-weight: bold;">Jakarta, Indonesia</div>
+
+                            			09 April, 2026
+                            		</td>
+
+                            		<td>This Protocol and its Annexes shall enter into force one hundred and eighty (180) days after the date of its signing. Subsequent commitments made in accordance with paragraph 5 shall enter into force one hundred and eighty (180) days after the date such commitments are notified in writing to the ASEAN Finance Ministers’ Meeting (AFMM) by the Secretary-General of ASEAN in coordination with the participating Member States.
+
+Each Member State undertakes to complete its internal procedures of ratification or acceptance for the entry into force of this Protocol and its Annexes.
+
+Each Member State shall, upon the completion of its internal procedures of ratification or acceptance for the entry into force of this Protocol and its Annexes, deposit its Instrument of Ratification or Acceptance with the Secretary-General of ASEAN, who shall notify other Member States of such deposit. </td>
+
+                            		<td style="width: 230px; text-align: center;">
+
+                            			<div style='font-weight: bold;'>In Force (IF)</div>
+                            			
+
+                            			06 October, 2026
+                            		
+
+                            			
+                            			
+                            			<ol style="text-align: left; margin: 0px; padding: 0px; margin-left: 20px;">
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Brunei Darussalam
+                            				: 01 October, 2026
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Cambodia
+                            				: 06 November, 2026
+                            				<div>(Instrument of Acceptance)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Myanmar
+                            				: 06 November, 2026
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            				<li style="margin-top: 13px;line-height: normal;">
+
+                            				Singapore
+                            				: 07 September, 2026
+                            				<div>(Instrument of Ratification)</div>
+                            				</li>
+
+                            			
+                            			</ol>
+
+                            			
+                            		</td>
+
+                            	</tr>
+
+	                            
+	                            
+
+	                            
+	                    	</tbody>
+
+						</table>
+
+						
+						
+
+						<hr />
+
+						 -->
+
+						 
+
+						<p class="asean-place-title">Instruments of Ratification</p>
+
+						<div>
+
+							<table id="table_id" class="table table-striped table-hover table-condensed table-bordered sortable asean-list-table">
+
+								<thead>
+
+                                <tr>
+
+                                    <th style="width: 20px; text-align: center;">No.</th>
+
+                                    <th>Member State</th>
+
+                                    <th>Date</th>
+
+                                    <th>Document Type</th>
+
+                                    
+
+                                    <!-- 
+
+                                    <th>Description</th>
+
+                                     -->
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                            
+                            	<tr>
+
+                            		<td style="text-align: center;">1. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Brunei Darussalam
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			27 July 2021
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20210729032323.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">2. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Cambodia
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			24 August 2023
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20230825093728.pdf">Instrument of Ratification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">3. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Indonesia
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			20 February 2023
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20230222101420.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">4. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Lao PDR
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			11 January 2022
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20220112125832.pdf">Instrument of Acceptance</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">5. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Malaysia
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			21 June 2021
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20210621122337.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">6. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Myanmar
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			31 May 2022
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20220610073513.pdf">Instrument of Ratification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">7. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Singapore
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			01 April 2021
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20210408085056.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">8. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Thailand
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			05 April 2021
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20210408085120.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">9. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Timor-Leste
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			24 November 2025
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20251207131819.pdf">Instrument of Accession</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">10. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Viet Nam
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			29 October 2021
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20211101143110.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+	                            
+	                            </tbody>
+
+							</table>
+
+						</div>
+
+					</div>
+
+				</div>
+
+				
+
+				<div style="clear: both;"></div>
+
+				<div class="uibutton-toolbar extend" style="margin-bottom: 40px; width: 96.7%">
+
+					<a id="ajax_load" data-title="List of Agreements" href="https://agreement.asean.org/home.html" class="uibutton"><i class="ico-chevron-left"></i> Back</a>
+
+				</div>
+
+			</div>
+		</div>
+
+	</div>
+
+	<div class="footer">
+
+		<div class="asean-container">
+
+			<div id="contact">
+
+				&nbsp;&nbsp;&nbsp; <font color="ffc000">Contact</font>
+
+				<br />
+
+				<hr />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font
+
+					style="font-weight: bold; font-size: 12pt; color: white;">Treaty Division<br />&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Legal Services & Agreements Directorate</font> <br />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font><span><a
+
+						style="color: white; font-weight: bold;"
+
+						href="mailto:LSADirectorate@asean.org">LSADirectorate@asean.org</a>
+
+				</span> </font> <br /> <br />
+
+			</div>
+
+		</div>
+
+	</div>
+
+	
+
+	<div id="loading_progress">
+
+		<div class="loading_progress_content">Loading... Please Wait</div>
+
+	</div>
+
+</body>
+
+</html>
+
+

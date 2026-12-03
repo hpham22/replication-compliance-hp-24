@@ -1,0 +1,817 @@
+
+<!DOCTYPE html>
+
+<html>
+
+
+
+<head>
+
+	<title>Document Detail</title>
+
+	<link rel="icon"
+
+		href="https://agreement.asean.org/layout/front/image/favicon.ico" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widi.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/widget.page.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/index.widistyle.css" />
+
+	<link type="text/css" rel="stylesheet"
+
+		href="https://agreement.asean.org/layout/front/theme/Default/loaderbox.css" />
+
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/datebox.css" />
+	<link type="text/css" rel="stylesheet" href="https://agreement.asean.org/layout/front/theme/Default/tc.css" />
+	
+
+	<!-- jQuery -->
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/jquery-1.8.3.min.js"></script>
+
+	<script type="text/javascript"
+
+		src="https://agreement.asean.org/layout/front/include/bootstrap/js/bootstrap.min.js"></script>
+
+	
+
+	<!-- uplaod file -->
+
+    <script type="text/javascript" src="https://agreement.asean.org/extra/js/plugins/jquery.form.min.js"></script>
+
+	
+
+	
+
+	<!-- FaceBox -->
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/uibutton.css">
+
+	<script
+
+		src="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.js"></script>
+
+	<link rel="stylesheet"
+
+		href="https://agreement.asean.org/extra/js/plugins/lightbox/facebox.css">
+
+
+
+	<script src="https://agreement.asean.org/extra/js/apps.js"></script>
+
+	<script src="https://agreement.asean.org/extra/js/plugins/jquery.highlight.js"></script>
+
+
+
+	<script type="text/javascript">
+
+		$(document).ready(function(){
+
+			$("#loading_progress").hide();
+
+			
+
+			$('a#ajax_load').live('click',function(){
+
+				var page = $(this).attr('href');
+
+				//$("#container_ajax_load").load(page+" div#container_ajax_load");	
+
+				$.ajax({
+
+				  	url: page,
+
+				  	type: "GET",
+
+				  	dataType: "html",
+
+				  	beforeSend: function(){
+
+				  		$("#loading_progress").show();
+
+			        },
+
+				  	success: function (res) {
+
+				  		$("#loading_progress").hide();
+
+				       	$("#container_ajax_load").html(res);
+
+					}
+
+				});
+
+				
+
+				window.history.pushState("string", "Title", page);
+
+
+
+				var titlePage = $(this).attr('data-title');
+
+				if(titlePage != "")$('title').text(titlePage);
+
+				
+
+				return false;
+
+			});	
+
+
+
+			$('ul.dropdown-menu').on('click',function(){
+
+				$('li.dropdown').removeClass('open');
+
+			});
+
+		});
+
+	</script>
+	
+    <script type="text/javascript">
+
+				$(document).ready(function(){
+
+								
+
+					$("form#search").on("submit", function( event ) {
+
+						event.preventDefault();
+
+						
+
+						if($('input[name=q]').val().trim() == ""){
+
+							load("https://agreement.asean.org/search/ajax_list_data.html","#search_result");
+
+
+
+							window.history.pushState("string", "Title", "https://agreement.asean.org/home.html");
+
+							$('title').text("List of Agreements");
+
+						}else{
+
+							
+
+							var page = $(this).attr('action');
+
+							var param = "?"+$(this).serialize();
+
+							
+
+							//load("https://agreement.asean.org/search/ajax_search_list.html"+param,"#search_result");
+
+							$.ajax({
+
+							  	url: "https://agreement.asean.org/search/ajax_search_list.html",
+
+							  	data: $(this).serialize(),
+
+							  	type: "GET",
+
+							  	dataType: "html",
+
+							  	beforeSend: function(){
+
+							  		$("#loading_progress").show();
+
+						        },
+
+							  	success: function (res) {
+
+							  		$("#loading_progress").hide();
+
+							       	$("#search_result").html(res);
+
+								}
+
+							});
+
+
+
+							window.history.pushState("string", "Title", page+param);
+
+							$('title').text("Search");
+
+						}
+
+					});	
+
+				});
+
+			</script>
+	
+
+	<link rel="stylesheet" href="https://agreement.asean.org/extra/css/custom.css">
+
+</head>
+
+<body>
+
+	<div class="asean-header-container">
+
+		<div class="asean-container">
+
+			<div class="asean-header">
+
+				<div class="asean-header-left">
+
+					<p class="asean-header-title">
+
+						<b>ASEAN</b> Legal Instruments<sup><a href="https://agreement.asean.org/explanatory/show.html" data-title="Explanatory Notes">1</a></sup>
+
+					</p>
+
+					<p class="asean-header-title-alt"><!-- ASEAN Legal Instruments --></p>
+
+				</div>
+
+				<div class="asean-header-right">
+
+					<div class="asean-logo-box" style="margin-bottom: 20px;">
+
+						<img src="https://agreement.asean.org/layout/front/image/logo-asean-hi1.png" height="51px" />
+						<!--
+						<p class="asean-logo-title">
+
+							ASSOCIATION<br />OF SOUTHEAST<br />ASIAN NATIONS
+
+						</p>
+						-->
+					</div>
+
+				</div>
+
+			</div>
+
+			 
+
+			<div class="asean-header-menu">
+
+				<ul class="nav">
+
+					<li class="asean-menu"><a href="http://www.asean.org">Home</a></li>
+					
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/1.html" data-title="APSC">APSC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/2.html" data-title="AEC">AEC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                    					<li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="https://agreement.asean.org/search/by_pillar/3.html" data-title="ASCC">ASCC</a></li>
+                    <!--
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="APSC">APSC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="AEC">AEC</a></li>
+                    <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu"><a id="ajax_load" href="" data-title="ASCC">ASCC</a></li>-->
+                                        <li class="asean-menu-alt">|</li>
+                    <li class="asean-menu-alt">Search</li>
+                    <li class="asean-menu-alt"><form method="get" action="https://agreement.asean.org/search.html" id="search" />
+                    <input name="q" placeholder="Type your keywords" type="text" value="">&nbsp;&nbsp;<input type="submit" name="submit" value="Search" style="position: absolute; left: -9999px" />
+                    </form></li>
+                    <li class="asean-menu-alt"><a data-title="Advance Search" href="https://agreement.asean.org/search/advance.html">Advance Search</a></li>
+				</ul>
+
+				
+
+			</div>
+
+		</div>
+
+	</div>
+
+	<div class="asean-container">
+
+		<div class="container" id="container_ajax_load">
+
+		<!-- Content -->
+
+					
+			
+
+			<hr />
+
+			<div id="search_result">
+
+				<div class="index-list-box">
+
+					<!-- 
+
+					<p class="asean-title-top">Document Details</p>
+
+					<hr />
+
+					 -->
+
+					<div>
+
+						<!-- 
+
+						<p class="asean-title-top">Protocol to Implement the Eighth Package of Commitments under the ASEAN Framework Agreement on Services
+</p>
+
+						
+
+						<div style="text-align: left;"><a target="_blank" href="https://agreement.asean.org/feed/detail/198.html">Feed</a></div>
+
+					
+
+						<br />
+
+						<table class="asean-agreement-info">
+
+							<tr>
+
+								<td align="left" valign="top" width="250px">Pillar</td>
+
+								<td align="left" style="width: 20px;" valign="top">:</td>
+
+								<td width="" valign="top">ASEAN ECONOMIC COMMUNITY</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Place of Signature</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">Hanoi, Viet Nam</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Date of Signature</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">28 October 2010</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">
+
+									Ratification/Acceptance/Notification
+
+								</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td valign="top">This Protocol and the commitments set out in its Annexes shall enter into force ninety (90) days after the date of signature. Member States undertake to complete their internal procedures for the entry into force of this Protocol and its Annexes. 
+</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Document/External Information Source</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									<a target='_blank' href='https://agreement.asean.org/media/download/20170605103724.pdf'>Download</a>
+								</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Status</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									In Force (IF)
+								</td>
+
+							</tr>
+
+							<tr>
+
+								<td align="left" valign="top">Date of Entry Into Force (EIF)</td>
+
+								<td align="left" valign="top">:</td>
+
+								<td width="">
+
+									28 January 2011
+								</td>
+
+							</tr>
+
+							
+						</table>
+
+						
+
+						
+						
+
+						<hr />
+
+						 -->
+
+						 
+
+						<p class="asean-place-title">Instruments of Ratification</p>
+
+						<div>
+
+							<table id="table_id" class="table table-striped table-hover table-condensed table-bordered sortable asean-list-table">
+
+								<thead>
+
+                                <tr>
+
+                                    <th style="width: 20px; text-align: center;">No.</th>
+
+                                    <th>Member State</th>
+
+                                    <th>Date</th>
+
+                                    <th>Document Type</th>
+
+                                    
+
+                                    <!-- 
+
+                                    <th>Description</th>
+
+                                     -->
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                            
+                            	<tr>
+
+                            		<td style="text-align: center;">1. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Brunei Darussalam
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			25 September 2012
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20220614050512.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">2. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Cambodia
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			26 March 2014
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20150107100513.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">3. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Indonesia
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			07 July 2014
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140716153218.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">4. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Lao PDR
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			04 December 2015
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20170213085909.pdf">Instrument of Acceptance</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">5. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Philippines
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			31 January 2018
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20180205163649.pdf">Instrument of Ratification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">6. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Singapore
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			13 September 2011
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20170213090004.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">7. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Thailand
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			08 March 2013
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20161220083019.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+                            	<tr>
+
+                            		<td style="text-align: center;">8. </td>
+
+                            		<td style="width: 200px; text-align: center;">
+
+              
+                                        Viet Nam
+                            		</td>
+
+                            		<td style="text-align: center; width: 150px;">
+
+                            			18 July 2012
+                            		</td>
+
+                            		<td style="width: 200px; text-align: center: ;">
+										
+											<a target="_blank" href="https://agreement.asean.org/media/download/20140119145816.pdf">Instrument of Notification</a>
+
+										                            			
+                            		</td>
+
+                            		
+
+                            		<!-- 
+
+                            		<td></td>
+
+                            		 -->
+
+                            	</tr>
+
+	                            
+	                            
+	                            </tbody>
+
+							</table>
+
+						</div>
+
+					</div>
+
+				</div>
+
+				
+
+				<div style="clear: both;"></div>
+
+				<div class="uibutton-toolbar extend" style="margin-bottom: 40px; width: 96.7%">
+
+					<a id="ajax_load" data-title="List of Agreements" href="https://agreement.asean.org/home.html" class="uibutton"><i class="ico-chevron-left"></i> Back</a>
+
+				</div>
+
+			</div>
+		</div>
+
+	</div>
+
+	<div class="footer">
+
+		<div class="asean-container">
+
+			<div id="contact">
+
+				&nbsp;&nbsp;&nbsp; <font color="ffc000">Contact</font>
+
+				<br />
+
+				<hr />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font
+
+					style="font-weight: bold; font-size: 12pt; color: white;">Treaty Division<br />&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Legal Services & Agreements Directorate</font> <br />
+
+				&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <font><span><a
+
+						style="color: white; font-weight: bold;"
+
+						href="mailto:LSADirectorate@asean.org">LSADirectorate@asean.org</a>
+
+				</span> </font> <br /> <br />
+
+			</div>
+
+		</div>
+
+	</div>
+
+	
+
+	<div id="loading_progress">
+
+		<div class="loading_progress_content">Loading... Please Wait</div>
+
+	</div>
+
+</body>
+
+</html>
+
+
