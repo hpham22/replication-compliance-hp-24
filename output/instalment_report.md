@@ -206,7 +206,7 @@ Rows on the instalment-5 list that are gone: 32.
 |---|---|---|
 | R9-3A: post-EIF deposit under unanimity (R6 review) | 25 | 43, 55, 56, 61, 61.1, 61.10, 61.12, 61.13, 61.14, 61.16, 61.17, 61.2, ... (+13) |
 | addendum 13E: pilot facts pending CIL confirmation | 2 | 32.1, 32.2 |
-| addendum 14 seeds: pending verification | 2 | 47, NA |
+| addendum 14 seeds: pending verification | 2 | 47, (no ID) |
 | R5 pre-adoption date unresolved | 1 | 53.4/VNM |
 | R9-3B: in-sample eif_class vs rat_type mismatch | 1 | 43 |
 | addendum 14B: not_yet_in_force without inst_status_source | 1 | 52.12 |
@@ -220,7 +220,7 @@ Gone since the previous instalment:
 | R9-3A: post-EIF deposit under unanimity (R6 review) | 22 | 43, 61, 61.1, 61.10, 61.12, 61.13, 61.14, 61.16, 61.17, 61.2, 61.20, 61.22, 61.23, 61.25, ... (+8) |
 | R9-3B: in-sample eif_class vs rat_type mismatch | 2 | 43, 61 |
 | addendum 13E: pilot facts pending CIL confirmation | 2 | 32.1, 32.2 |
-| addendum 14 seeds: pending verification | 2 | 47, NA |
+| addendum 14 seeds: pending verification | 2 | 47, (no ID) |
 | R5 pre-adoption date unresolved | 1 | 53.4/VNM |
 | R9 addendum: presumptive x rat_type 1-3 co-occurrence | 1 | 61 |
 | addendum 15C live case: Contractors Agreement EIF/PHL contradiction | 1 | 67/PHL |
@@ -358,6 +358,8 @@ New outputs: `output/tables/family_rule_sequences.csv`, `output/tables/nyif_anat
 | MMR | 2 | 2 | 4 | 10 | 19.4 |
 | VNM | 2 | 2 | 3 | 14 | 2.8 |
 
+On 2 instrument(s) in force under unanimity a pool member has no deposit on record, so the last depositor shown may not be the closer (the as-recorded column counts them): 7 (shown SGP, 2018-04-13; no record for MYS); 33.8 (shown LAO, 2022-03-10; no record for KHM).
+
 **Deposit batches:** 121 batches cover 361 dated dyads; sizes 72x2, 24x3, 13x4, 2x5, 3x6, 1x7, 1x8, 1x9, 3x10, 1x11; largest KHM 1999-04-30 (11 instruments); SGP 2009-07-23 (10 instruments); THA 2009-11-23 (10 instruments); VNM 2009-12-22 (10 instruments).
 
 ## 7. Models
@@ -398,7 +400,7 @@ The six robustness columns of Part G (`output/tables/tab_robustness_a16.txt`):
 | R7 subset-rule k | done | k_required 30 of 30 |
 | R8 fractional IDs distinct | blocked on HP | fractional_confirm_distinct untouched (blank is read as distinct) |
 | R9 HP template and merge (addenda 1-16) | partial | instalment 7 merged; see item 3 for what is open |
-| R10 portal scrape | on hold since 2026-11-29 (HP reports the portal compromised); pilot not run | HOLD since 2026-11-29 (reported by HP): HP reports that the ASEAN agreements portal (agreement.asean.org) has been hijacked. No request is made, and a saved page is read only if data/portal/raw/_provenance.csv gives it a capture date before the hold; no page is saved. Pilot not run. Last record before the hold: BLOCKED 2026-11-29: agreement.asean.org cannot be reached from this environment (CONNECT tunnel failed, response 403). |
+| R10 portal scrape | partial: the pilot has run; the full scrape waits for HP's go-ahead | RUN 2026-12-03 (online): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 agree, 0 differ, 0 not tested). Test 2: INCOMPLETE, 3 difference(s) listed (137 agree, 1 not tested). Test 3: COMPARED, 0 difference(s) listed (57 agree, 0 not tested). Test 4: PASS (36 agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 180 comparison(s) agree, 0 differ. Nothing was written into final values or the template. |
 | 00a repair + template update | done | in-place updater now keeps HP's deletions as well as HP's fills |
 | 00c merge | done | runs clean on instalment 7; all hard gates green |
 | 00b panel | done | class exclusion, deferral-extension flag, masking gates |
@@ -415,7 +417,7 @@ The six robustness columns of Part G (`output/tables/tab_robustness_a16.txt`):
 2. **A run driver and a regression suite for the updater and the merge.** One script that runs `00a -> 00c -> 00b -> 01-05 -> 00d` and refuses the model scripts unless every hard gate is green, plus small fixture workbooks for the cases met so far (a cell HP cleared, a text-typed date, a numeric ID that lost its zero, a duplicate dyad row), so that no future change can touch a filled HP cell unnoticed.
 3. **Ready-made alternates for the two decisions pending with HP.** The main table (`02`) re-estimated with the deferral extension on, and with participating-only and individual activation pooled as the reference (the participating-only reference rests on 3 instruments and 12 events), so each decision can be read off a table.
 
-The R10 pilot is not on this list: it is on hold since 2026-11-29, when HP reported the portal compromised (`data/portal/HOLD.txt`). Once HP lifts the hold it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.
+R10 is not on this list: the pilot has run (section 11), and the full scrape waits for HP's go-ahead.
 
 ## 9. Departures from the addendum as written
 
@@ -473,55 +475,112 @@ The R10 pilot is not on this list: it is on hold since 2026-11-29, when HP repor
     `<U+00A0>` and the like.
 
 
-## 10. Since the first report: HP's replies, the portal hold, what waits on the portal
+## 10. Since the first report: HP's replies, the portal, what waits on it
 
-**HP's replies on file** (`data/hp_inputs/hp_replies.csv`; a reply changes no value by itself):
+**HP's replies on file** (`data/hp_inputs/hp_replies.csv`, in date order; a reply changes no value by itself):
 
 | date | about | HP's words | effect |
 |---|---|---|---|
 | 2026-11-29 | sample_43 (43) | Yes, 43 should stay out of sample since it's an "auto_lapse". | 43 stays outside the estimation sample on its master class (auto_lapse). No value changes: the class rule had already excluded it. |
-| 2026-11-29 | lineage_note_76 (76) | 76 in the current dataset, but could be 73 on portal_id. I cannot check this yet, since the ASEAN official database has been hijacked. | Parked until HP can check on the portal. The note stays on master row 76 as HP typed it and no absorbed_into_external link is promoted. |
-| 2026-11-29 | portal_state | I cannot check this yet, since the ASEAN official database has been hijacked. | R10 pilot on hold (data/portal/HOLD.txt): no request to the portal, and no page saved from it since the hold is read, until HP says the portal is restored. |
+| 2026-11-29 | lineage_note_76 (76) | 76 in the current dataset, but could be 73 on portal_id. I cannot check this yet, since the ASEAN official database has been hijacked. | The note stays on master row 76 as HP typed it and no absorbed_into_external link is promoted. HP chose to check on the portal first; the titles, dates and portal_id cells on file already identify the instruments (the note fits corpus 73, portal 74). |
+| 2026-11-29 | portal_state | I cannot check this yet, since the ASEAN official database has been hijacked. | The second sentence of the reply above, stored a second time because the hold rested on it (HP said it once). R10 pilot put on hold on 2026-11-29 (data/portal/HOLD.txt): no request to the portal, and pages saved from the portal on or after 2026-11-29 were not read, until HP said the portal was restored. |
+| 2026-12-03 | portal_state | Back to work. The official ASEAN database is functional now. | Hold lifted on HP's word: data/portal/HOLD.txt removed. The period 2026-11-29 to 2026-12-03 stays on record in data/portal/suspect_windows.csv; a page captured inside it is never read. |
 
-**Portal hold, in force since 2026-11-29** (`data/portal/HOLD.txt`). While it stands, `r10_portal_pilot.R` makes no request to the portal and reads a saved page only if `data/portal/raw/_provenance.csv` gives it a capture date before the hold. Only HP lifts it. The report of a compromise was not checked from the build environment, which could never reach the host.
+**No portal hold is in force.** The period during which the portal was reported compromised stays on file (`data/portal/suspect_windows.csv`): 2026-11-29 to 2026-12-03 (hold lifted 2026-12-03). A page captured inside such a period is never read, and while one is on file a page without a capture date is not read either. Neither HP's report of the compromise nor HP's report that the portal works again was checked from the build environment.
 
-**What waits on the portal** (`output/review/waiting_on_portal.csv`, built by the merge):
+**What waits on the portal** (`output/review/waiting_on_portal.csv`, built by the merge). The rows are not additive: one portal page can settle several of them.
 
-| group | rows | portal is the only source | CIL or the text also serves |
-|---|---|---|---|
-| A. HP's reads on the portal | 23 | 13 | 9 |
-| B. R10 pilot | 1 | 1 | 0 |
-| C. R10 full scrape (after the pilot and HP's go-ahead) | 10 | 9 | 1 |
-| D. HP's passes that use the portal only in part | 2 | 0 | 2 |
-| E. Open, but not for want of the portal | 2 | 0 | 0 |
-
-HP's own reads (group A) and the two open items the portal cannot settle (group E):
-
-| group | item | what waits | portal needed | meanwhile |
+| group | rows | the portal is the only source | the portal or another source | no portal needed |
 |---|---|---|---|---|
-| A | 53.5/IDN | second look at the deposit record: HP's first read gives 2011-11-29, the legacy file 2003-08-29 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
-| A | 61.5/LAO | second look at the deposit record: HP's first read gives no record, the legacy file 2010-02-01 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
-| A | 61.5/MYS | second look at the deposit record: HP's first read gives no record, the legacy file 2009-07-16 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
-| A | 61.5/SGP | second look at the deposit record: HP's first read gives no record, the legacy file 2009-04-02 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
-| A | 71/MYS | second look at the deposit record: HP's first read gives 1981-09-29, the legacy file 1981-11-29 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
-| A | 61.3/IDN | post eif deposit: Deposit 1999-12-07, after the listed EIF 1999-11-08. No deposit in the legacy file is dated 1999-11-08, so the EIF date may be th... | yes (the record and its scan) | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
-| A | 61.4/MYS | signing day date: Date equals the signing day (2001-12-31) | yes (the record and its scan) | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
-| A | 61.5 | re-read of the whole deposit table (every legacy date on it is unverified): The legacy deposit block is identical to that of 61.14 (signed 2009) on... | yes | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
-| A | 61.7 | re-read of the whole deposit table (every legacy date on it is unverified): The legacy deposit block matches that of 61.16 (signed 2010) on seven o... | yes | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
-| A | 30.2/IDN | consent before parent: Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; o... | yes, or CIL | the dyad is out of the risk set until resolved: its clock starts at the member's deposi... |
-| A | 30.3/IDN | consent before parent: Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; o... | yes, or CIL | the dyad is out of the risk set until resolved: its clock starts at the member's deposi... |
-| A | 68/IDN | pre adoption deposit: Carried from the review list (R5): deposit 1986-01-29 precedes adoption 1986-06-24; out of the duration models meanwhile | yes, or CIL | the dyad is out of the duration models (pre-adoption date) until corrected |
-| A | 61.12/MYS | deposit dated the signing day (2007-11-19, legacy source): read the record and its scan before calling it a default | yes (the record and its scan) | the date stands, marked default_suspected |
-| A | 3 item(s) | one look at the portal numbers between 59 and 62: which of 57, 58 and 59 has no portal entry (that one is marked CIL-or-manual before the scrape) | yes | none of the three is in the dyad file; nothing in the data depends on it before the ful... |
-| A | 29 item(s) | the depositary's record (date and document type) for dyads the legacy file marks ratified without a date | yes, or CIL | censored at the cutoff (interim rule); most are later members' accessions |
-| A | 61/MMR | the real record: the legacy deposit date 2022-05-31 is the censoring cutoff itself | yes, or CIL | class-excluded instrument: the date matters only with the deferral extension on |
-| A | 61.25/MMR | the real record: the legacy deposit date 2022-05-31 is the censoring cutoff itself | yes, or CIL | class-excluded instrument: the date matters only with the deferral extension on |
-| A | 54/LAO | the record for this dyad: the sheet row is open (see its issue and dyad_note cells) | yes, or CIL | the legacy value stands |
-| A | 7/MYS | the closing deposit: unanimity, EIF 2025-07-31 examined by HP, 9 of 10 pool deposits on file and none for this member | yes, or CIL | after the cutoff: no model changes before the cutoff refresh; the last-depositor tables... |
-| A | 33.8/KHM | the closing deposit: unanimity, EIF 2023-01-10 examined by HP, 9 of 10 pool deposits on file and none for this member | yes, or CIL | after the cutoff: no model changes before the cutoff refresh; the last-depositor tables... |
-| A | 76 | HP's check of which instrument the master note belongs to. HP, 2026-11-29: "76 in the current dataset, but could be 73 on portal_id. I cannot check... | HP's call: the titles, dates and portal_id cells on file already identify the instruments | the note stays where HP typed it; no lineage link is promoted |
-| A | 61.6 | confirm the crosswalk pair corpus 61.6 = portal 20.6 on the listing: Protocol to Amend AFAS (title inferred from the date; confirm) (basis: HP paste) | yes (the title on the listing row) | the seed pair is used as it stands |
-| A | 62 | confirm the crosswalk pair corpus 62 = portal 64 on the listing: Agreement on the CEPT Scheme for AFTA (inferred from its protocol series; confirm)... | yes (the title on the listing row) | the seed pair is used as it stands |
-| E | 61.1/MYS | post eif deposit: Instrument of Notification dated 2002-03-22, after EIF 1998-08-12; no document on the portal | no: HP's read is on file and found no document there; what is open is the Secretariat's practice | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
-| E | 61.2/MMR | signing day date: Date equals the signing day (1997-12-15); no document on the portal | no: HP's read is on file and found no document there; what is open is the Secretariat's practice | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| A. Single records wanted from the portal | 24 | 13 | 10 | 1 |
+| B. R10 pilot | 1 | 1 | 0 | 0 |
+| C. R10 full scrape (after the pilot and HP's go-ahead) | 12 | 10 | 2 | 0 |
+| D. HP's passes that use the portal only in part | 2 | 0 | 2 | 0 |
+| E. Open, but not for want of the portal | 2 | 0 | 0 | 2 |
+
+Whose task each row is:
+
+| group | who | rows |
+|---|---|---|
+| A. Single records wanted from the portal | HP | 21 |
+| A. Single records wanted from the portal | the R10 scrape (HP may read it sooner) | 3 |
+| B. R10 pilot | the pilot script (run by hand); HP reads its mismatch list | 1 |
+| C. R10 full scrape (after the pilot and HP's go-ahead) | the R10 scrape | 10 |
+| C. R10 full scrape (after the pilot and HP's go-ahead) | the R10 scrape proposes; HP confirms | 1 |
+| C. R10 full scrape (after the pilot and HP's go-ahead) | the R10 scrape, or HP where the status is known | 1 |
+| D. HP's passes that use the portal only in part | HP | 2 |
+| E. Open, but not for want of the portal | HP | 2 |
+
+The single records wanted from the portal (group A, 24 rows) and the open items the portal cannot settle (group E, 2 rows):
+
+| group | item | who | what waits | portal needed | meanwhile |
+|---|---|---|---|---|---|
+| A | 53.5/IDN | HP | second look at the deposit record: HP's first read gives 2011-11-29, the legacy file 2003-08-29 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
+| A | 61.5/LAO | HP | second look at the deposit record: HP's first read gives no record, the legacy file 2010-02-01 (the same page as the re-read of this instrument's whole table, listed in this group) | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
+| A | 61.5/MYS | HP | second look at the deposit record: HP's first read gives no record, the legacy file 2009-07-16 (the same page as the re-read of this instrument's whole table, listed in this group) | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
+| A | 61.5/SGP | HP | second look at the deposit record: HP's first read gives no record, the legacy file 2009-04-02 (the same page as the re-read of this instrument's whole table, listed in this group) | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
+| A | 71/MYS | HP | second look at the deposit record: HP's first read gives 1981-09-29, the legacy file 1981-11-29 | yes | the legacy value stays in force (the backlog record is on hold, not applied) |
+| A | 61.3/IDN | HP | post eif deposit: Deposit 1999-12-07, after the listed EIF 1999-11-08. No deposit in the legacy file is dated 1999-11-08, so the EIF date may be the wrong element | yes (the record and its scan) | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| A | 61.4/MYS | HP | signing day date: Date equals the signing day (2001-12-31) | yes (the record and its scan) | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| A | 61.5 | HP | re-read of the whole deposit table (every legacy date on it is unverified): The legacy deposit block is identical to that of 61.14 (signed 2009) on all six dated dyads. HP's portal read differs: no record for LAO, MYS, MMR, SGP. [...] | yes | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| A | 61.7 | HP | re-read of the whole deposit table (every legacy date on it is unverified): The legacy deposit block matches that of 61.16 (signed 2010) on seven of eight dated dyads; the dates run 2011-2018 for a 2004 protocol. HP's portal read: no record for MYS and MMR. [...] | yes | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| A | 30.2/IDN | HP | consent before parent: Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; out of the risk set meanwhile | yes, or CIL | the dyad is out of the risk set until resolved: its clock starts at the member's deposit on the parent, which is later than this deposit |
+| A | 30.3/IDN | HP | consent before parent: Carried from the review list (addendum 11A): deposit 2011-11-24 precedes IDN's own deposit on the parent (30), 2011-11-29; out of the risk set meanwhile | yes, or CIL | the dyad is out of the risk set until resolved: its clock starts at the member's deposit on the parent, which is later than this deposit |
+| A | 68/IDN | HP | pre adoption deposit: Carried from the review list (R5): deposit 1986-01-29 precedes adoption 1986-06-24; out of the duration models meanwhile | yes, or CIL | the dyad is out of the duration models (pre-adoption date) until corrected |
+| A | 61.12/MYS | HP | deposit dated the signing day (2007-11-19, legacy source): read the record and its scan before calling it a default | yes (the record and its scan) | the date stands, marked default_suspected |
+| A | 3 item(s) | HP | one look at the listing: portal numbers 60 and 61 lie between portal 59 (corpus 56) and portal 62 (corpus 60), and the master sheet has 3 rows there (master rows 57, 58, 59, none of them in the dyad file). [...] | yes | none of the three is in the dyad file; nothing in the data depends on it before the full scrape |
+| A | 29 item(s) | the R10 scrape (HP may read it sooner) | the depositary's record (date and document type) for dyads the legacy file marks ratified without a date. 27 of the 29 are on the review list as waiting for R10; [...] | yes, or CIL | censored at the cutoff (interim rule); most are later members' accessions |
+| A | 61/MMR | HP | the real record: the legacy deposit date 2022-05-31 is the censoring cutoff itself | yes, or CIL | kept as an event on the cutoff day: it enters the deposit-batch table and the deferral-extension counts (class-excluded instrument: no main model uses it) |
+| A | 61.25/MMR | HP | the real record: the legacy deposit date 2022-05-31 is the censoring cutoff itself | yes, or CIL | kept as an event on the cutoff day: it enters the deposit-batch table and the deferral-extension counts (class-excluded instrument: no main model uses it) |
+| A | 54/LAO | HP | the record for this dyad: the sheet row is open (see its issue and dyad_note cells) | yes, or CIL | LAO stays without a deposit (censored; listed as a holdout) until the record is entered |
+| A | 7/MYS | the R10 scrape (HP may read it sooner) | the closing deposit: class deposit_unanimous, EIF 2025-07-31 examined by HP, 9 of 10 pool deposits on file and none for this member (the instrument has no portal number on file: the scrape reaches it only once the crosswalk has it) | yes, or CIL | One pool deposit is missing and the EIF less the clause's lag is after the cutoff, so that deposit lies after the cutoff: no model changes before the cutoff refresh; [...] |
+| A | 33.8/KHM | the R10 scrape (HP may read it sooner) | the closing deposit: class deposit_unanimous, EIF 2023-01-10 examined by HP, 9 of 10 pool deposits on file and none for this member (the instrument has no portal number on file: the scrape reaches it only once the crosswalk has it) | yes, or CIL | One pool deposit is missing and the EIF less the clause's lag is after the cutoff, so that deposit lies after the cutoff: no model changes before the cutoff refresh; [...] |
+| A | 76 | HP | HP's check of which instrument the master note belongs to. HP, 2026-11-29: "76 in the current dataset, but could be 73 on portal_id. I cannot check this yet, since the ASEAN official database has been hijacked." | no: the titles, dates and portal_id cells on file already identify the instruments; the listing lets HP confirm | the note stays where HP typed it; no lineage link is promoted |
+| A | 61.6 | HP | confirm the crosswalk pair corpus 61.6 = portal 20.6 on the listing: Protocol to Amend AFAS (title inferred from the date; confirm) (basis: HP paste) | yes (the title on the listing row) | the seed pair is used as it stands |
+| A | 62 | HP | confirm the crosswalk pair corpus 62 = portal 64 on the listing: Agreement on the CEPT Scheme for AFTA (inferred from its protocol series; confirm) (basis: adoption-date match) | yes (the title on the listing row) | the seed pair is used as it stands |
+| A | 32.2 | HP | the terminated status and its date rest on a code prefill that term_verify_flag does not yet confirm (status source: "code prefill (addendum 13E; confirm on portal/CIL)") | yes, or CIL | the prefilled status and date are in use (10 dyads of this instrument) |
+| E | 61.1/MYS | HP | post eif deposit: Instrument of Notification dated 2002-03-22, after EIF 1998-08-12; no document on the portal | no: HP's read is on file and found no document there; what is open is the Secretariat's practice | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+| E | 61.2/MMR | HP | signing day date: Date equals the signing day (1997-12-15); no document on the portal | no: HP's read is on file and found no document there; what is open is the Secretariat's practice | the dates stand as sourced; the anomaly-exclusion column of 04 drops them |
+
+## 11. The R10 pilot
+
+**What was asked of the portal:** 59 request(s) reached the site, between 2026-12-03T08:27:31Z and 2026-12-03T09:16:31Z (UTC); 55 page(s) are cached under `data/portal/raw/` (18 listing pages, 36 detail pages, the explanatory notes). Every request is in `data/portal/raw/_fetch_log.csv`. robots.txt: the site has none (HTTP 404), so no rule applies.
+
+**The run, in the pilot's own words** (`output/review/r10_pilot_status.txt`): RUN 2026-12-03 (online): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 agree, 0 differ, 0 not tested). Test 2: INCOMPLETE, 3 difference(s) listed (137 agree, 1 not tested). Test 3: COMPARED, 0 difference(s) listed (57 agree, 0 not tested). Test 4: PASS (36 agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 180 comparison(s) agree, 0 differ. Nothing was written into final values or the template.
+
+Read: 36 pilot instruments (36 with a listing row, 36 with a usable detail page), 307 deposit records, and the whole listing as it stood (264 rows: 87 numbered instruments and 177 sub-instruments; `data/portal/pilot_listing_inventory.csv`).
+
+**Every comparison made** (`output/review/r10_pilot_checks.csv`; "listed" = shown for information, neither an agreement nor a difference):
+
+| test | agree | differ | not tested | listed |
+|---|---|---|---|---|
+| 1 backlog (table) reproduced exactly | 156 | 0 | 0 | 0 |
+| 2 backlog (notes) compared | 137 | 3 | 1 | 64 |
+| 3 status and EIF date vs HP | 57 | 0 | 0 | 15 |
+| 4 eif_clause_text captured | 36 | 0 | 0 | 0 |
+| act type vs Document Type | 2 | 0 | 0 | 0 |
+| backlog hold vs portal (informational) | 0 | 0 | 0 | 5 |
+| consent_act vs record type (informational) | 19 | 0 | 0 | 10 |
+| crosswalk | 71 | 1 | 0 | 1 |
+| joint instrument | 0 | 0 | 0 | 1 |
+| portal: listing row vs detail page (informational) | 144 | 0 | 0 | 0 |
+| portal: listing row's deposit list vs detail table (informational) | 36 | 0 | 0 | 0 |
+
+**What does not simply agree** (11 line(s): the differences, what could not be compared, the backlog's holds and the joint instrument):
+
+| test | item | on file | on the portal | result | note |
+|---|---|---|---|---|---|
+| crosswalk | 70 | 71 | 70 | DIFFERS | portal number on file vs the number printed today on this instrument's row (matched by its detail-page id) |
+| 2 backlog (notes) compared | 53.5/IDN | 2011-11-29 | 2003-08-29 | DIFFERS | date (date column; page confirmed by the title in the page's source (a commented-out block)) |
+| 2 backlog (notes) compared | 61.2/MMR | ratification | empty | not tested | the Document Type cell of the portal's row is empty (no document is listed), so the act type could not be compared |
+| 2 backlog (notes) compared | 61.2/MYS | ratification | notification | DIFFERS | act type (Document Type) |
+| 2 backlog (notes) compared | 61.5/SGP | no record | 2002-09-25 | DIFFERS | the portal shows a record where the backlog has none |
+| backlog hold vs portal | 71/MYS | HP read: 1981-09-29; legacy file: 1981-11-29 | 1981-09-29 | listed | backlog hold: the portal agrees with HP's read |
+| backlog hold vs portal | 53.5/IDN | HP read: 2011-11-29; legacy file: 2003-08-29 | 2003-08-29 | listed | backlog hold: the portal agrees with the legacy file |
+| backlog hold vs portal | 61.5/LAO | HP read: no record; legacy file: 2010-02-01 | no record | listed | backlog hold: the portal agrees with HP's read |
+| backlog hold vs portal | 61.5/MYS | HP read: no record; legacy file: 2009-07-16 | no record | listed | backlog hold: the portal agrees with HP's read |
+| backlog hold vs portal | 61.5/SGP | HP read: no record; legacy file: 2009-04-02 | 2002-09-25 | listed | backlog hold: the portal agrees with neither HP's read nor the legacy file |
+| joint instrument | 61.19;61.21/BRN | one PDF under each instrument | 20191129103430.pdf and 20191129103713.pdf | listed | joint instrument on file (HP's read): the member's rows link to files at different addresses, uploaded 2 min 43 s apart; whether they are one document cannot be told from the addresses (the files were not fetched) |
+
+Nothing from the pilot was written into final values or into the template. Each line above is for HP to read; the full scrape waits for HP's go-ahead.
 

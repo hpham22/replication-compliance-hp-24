@@ -556,8 +556,10 @@ Recorded 2026-11-29 with the merge of HP's seventh template instalment
 
 ### Part L: outcome of the R10 pilot (as reported on 2026-11-29)
 
-*This block is the record of the first report. The section after it says
-what has changed since: the hold, and the corrections to the script.*
+*This block is the record of the first report. The two sections after it say
+what has changed since: the hold and the first corrections to the script
+(2026-11-29), then the lifting of the hold and the pilot's run on the real
+portal (2026-12-03).*
 
 * **Reachability check, 2026-11-29:** one request for
   `https://agreement.asean.org/robots.txt`. The environment's outbound proxy
@@ -585,7 +587,15 @@ what has changed since: the hold, and the corrections to the script.*
 
 ### After the report: HP's replies of 2026-11-29, and the portal hold
 
-The report closed with three questions. HP's replies, verbatim:
+The instalment report closed with three questions to HP:
+
+1. Should 43 stay out of the sample? It leaves only because its master class
+   is `auto_lapse`.
+2. Does the "Absorbed into APTERR" note on master row 76 belong on 73? The
+   known lineages give it to 73.
+3. For the pilot: will HP save the pages, or allow the host?
+
+HP's replies, verbatim:
 
 > 1. Yes, 43 should stay out of sample since it's an "auto_lapse".
 > 2. 76 in the current dataset, but could be 73 on portal_id. I cannot check
@@ -594,16 +604,18 @@ The report closed with three questions. HP's replies, verbatim:
 >    relation to your two questions.
 
 Replies 1 and 2 are kept in `data/hp_inputs/hp_replies.csv`, which the merge
-reads. A reply changes no value by itself.
+reads. The second sentence of reply 2 is stored there a second time, as the
+row `portal_state`, because the hold rested on it: HP said it once. Reply 3
+is HP's own request, not an answer; it is not in the file. A reply changes
+no value by itself.
 
 **43.** Confirmed out. No number moves: the class rule had already excluded
 it. The merge log's departure line now cites the reply.
 
-**The note on master row 76.** Untouched, and parked until HP can check. The
-note stays where HP typed it, no `absorbed_into_external` link is promoted,
-and the reply is shown beside the proposal in
-`output/review/lineage_proposed.csv` (column `hp_reply`). What the files
-already hold, so that the check is short when HP comes to it:
+**The note on master row 76.** Untouched. The note stays where HP typed it,
+no `absorbed_into_external` link is promoted, and the reply is shown beside
+the proposal in `output/review/lineage_proposed.csv` (column `hp_reply`).
+What the files already hold:
 
 | corpus ID | instrument | portal number (HP's `portal_id` cell) |
 |---|---|---|
@@ -615,42 +627,66 @@ already hold, so that the check is short when HP comes to it:
 HP's own note on master row 73 already records the absorption into APTERR,
 and the known lineages of Part E give it to corpus 73. Read as portal
 numbers, 73 is the Industrial Projects agreement and 76 the ships agreement.
-The only place where a corpus ID and its portal number differ by three is
-the block corpus 53 to 56 (portal 56 to 59). All of these pairs are HP's own
-portal reads: they agree with one another, and none was checked against the
-portal from here.
+No portal number on file is three below its corpus ID; where the two differ
+by three (corpus 53 to 56, portal 56 to 59) the portal number is the higher
+one. HP's `portal_id` cells and the seed agree on every one of these pairs.
 
-**The portal.** HP reports it hijacked. The pilot is on hold:
-`data/portal/HOLD.txt`. While that file exists `r10_portal_pilot.R` makes no
-request, whatever flag it is given, and reads a saved page only if
-`data/portal/raw/_provenance.csv` gives it a capture date before the hold.
-Only HP lifts the hold. The report was not checked from the build
-environment, which could never reach the host.
+What this adds up to: on what is on file the note fits corpus 73 (portal 74)
+only, and that row already carries it. Neither corpus 76 (the aircraft
+agreement, portal 77, as HP's own note on row 75 says) nor portal 73 (the
+Industrial Projects agreement) is the Food Security Reserve. The files
+already identify the instruments, so the item did not strictly need the
+portal; HP chose to check there first. What closes it: HP confirms, then
+either clears the note on row 76 or says it stays. (On 2026-12-03 the
+listing itself was read: see the last section.)
 
-**Question 3** was answered in conversation. The short version is in
-`data/portal/raw/README.md` ("What the pilot is, and HP's part").
+**The portal.** HP's words name "the ASEAN official database"; this record
+reads them as the agreements portal (`agreement.asean.org`), where the check
+HP mentions would be made. The pilot was put on hold:
+`data/portal/HOLD.txt`. While that file existed `r10_portal_pilot.R` made no
+request, whatever flag it was given, and read a saved page only if its
+capture date on record (the script's own fetch log, or
+`data/portal/raw/_provenance.csv` for a hand-saved page) was before the
+hold. Only HP lifts a hold. HP's report of the hijack was not checked from
+the build environment, which could not reach the host at the time.
+
+**The report's third question** (will HP save the pages, or allow the host?)
+was overtaken by the hold. Reply 3, HP's request for a reminder of what the
+pilot is and what HP's part in it is, was answered in conversation; the
+short version is in `data/portal/raw/README.md`.
 
 **What waits on the portal.** `output/review/waiting_on_portal.csv`, built by
-the merge from the data: HP's own reads (holds, the 61.5 and 61.7 re-reads,
-unresolved registry entries, undated deposit records, the coverage gap), the
-pilot, and what the full scrape is to bring. A column says where CIL or the
-treaty text serves as well, and two open items are listed apart because the
-portal cannot settle them (61.1/MYS and 61.2/MMR: HP's read is on file and
-found no document there).
+the merge from what it can derive from the data (it is not a list of
+everything). Five groups: A, single records wanted from the portal (the
+backlog's holds, the re-reads of whole tables, unresolved registry entries,
+signing-day and cutoff-day dates, undated deposit records, the two closing
+deposits, the coverage gap, seed pairs to confirm, the note on row 76, an
+unconfirmed termination); B, the pilot; C, what the full scrape is to bring;
+D, HP's EIF and clause passes, which use the portal only in part; E, two
+open items the portal cannot settle (61.1/MYS and 61.2/MMR: HP's read is on
+file and found no document there). A column `who` says whose task a row is,
+in the same words as `needs` on the review list; another says where CIL or
+the treaty text serves as well. The rows are not additive: one portal page
+can settle several. Counts are in section 10 of the instalment report.
 
 **Two review rows added, one closed.**
 
 * Added: a closing deposit that an examined EIF implies but the file does
-  not hold. Unanimity, EIF examined by HP, nine of ten deposits on file:
-  7/MYS (EIF 2025-07-31) and 33.8/KHM (EIF 2023-01-10). Both fall after the
-  cutoff, so no model changes before the cutoff refresh; meanwhile
-  `closers.csv` names the ninth depositor on each.
+  not hold. Class `deposit_unanimous`, EIF examined by HP, nine of ten pool
+  deposits on file and all on or before the EIF: 7/MYS (EIF 2025-07-31) and
+  33.8/KHM (EIF 2023-01-10). Both fall after the cutoff, so no model changes
+  before the cutoff refresh. `closers.csv` shows the ninth depositor on each
+  (Singapore, Laos) and now says in a `note` column that a pool deposit is
+  not on record, so the member shown may not be the closer; state counts
+  taken from the as-recorded column include these two. The rule lists a case
+  only where HP's own entries leave no other reading; where pool deposits lie
+  after the EIF (43.12, 43.13) nothing is implied.
 * Closed: the "Flight Crew Licensing MRA: no confident ID match" seed row.
   52.12 carries that name, `not_yet_in_force` and its status source.
 
-**Corrections to `r10_portal_pilot.R`.** A review of the script against
-made-up pages found faults. None had touched any data, because the pilot
-never ran. Corrected:
+**First corrections to `r10_portal_pilot.R` (2026-11-29).** A review of the
+script against made-up pages found faults. None had touched any data,
+because the pilot had not run. Corrected then:
 
 * Offline is now the default and `--online` the only mode that makes a
   request. Any other argument stops the script, so a mistyped flag cannot
@@ -689,19 +725,24 @@ never ran. Corrected:
 * The addendum-9 check is coded: `consent_act` against the portal's record
   type, for information.
 
-Still open in the script: the address of the listing pages other than the
-site root is not known, so the online mode requests the root and the detail
-pages only. `tests/test_r10_pilot.R` runs 82 checks on made-up pages with no
-network request. They show the script's logic. They do not show that the
-parser reads the real portal: that needs real pages.
+At that point `tests/test_r10_pilot.R` ran 82 checks on made-up pages with
+no network request, and the address of the listing pages was not known. Both
+have moved on: see the last section.
 
 **Noticed in passing, for HP (nothing changed).**
 
 * The master note on 81 (AATHP) says "In force 15.5 months after signing".
-  The dates on file give 17.5 months (2002-06-10 to 2003-11-25), which is
-  what case entry 24 says.
+  15.5 months is the time from signing (2002-06-10) to the sixth deposit
+  (Thailand, 2003-09-26); the entry into force follows 60 days later
+  (2003-11-25), at 17.5 months, which is what case entry 24 says. The note
+  measures to the deposit that triggered the clause, not to the EIF.
 * 43.12 and 43.13 are in the estimation sample as `deposit_unanimous` on the
   code prefill. Their EIF on file is 2007-03-08, 90 days after signing, and
   all five deposits on each are later, which is what entry into force by
-  lapse of time looks like. Both are on the review list (pivotal deposits
+  lapse of time looks like. 61.10 was signed the same day (2006-12-08), has
+  the same EIF, and HP has already classed it `auto_lapse` with the EIF
+  examined. The review list prints another lead for the same two
+  instruments (reading the EIF as 2007-08-03, a day-month swap); that reading
+  would still leave Indonesia's 2010 deposit after the EIF, so the lapse
+  reading is the stronger one. Both are on the review list (pivotal deposits
   after the EIF under unanimity). Their class is HP's call.

@@ -45,8 +45,15 @@ md_table <- function(df, max_rows = Inf) {
     body,
     if (more > 0) sprintf("_(%d more row(s) in the file)_", more))
 }
-rd_csv <- function(path) if (file.exists(path))
-  read.csv(path, colClasses = "character", stringsAsFactors = FALSE, na.strings = "") else NULL
+rd_csv <- function(path) if (file.exists(path) && file.size(path) > 0)
+  tryCatch(read.csv(path, colClasses = "character", stringsAsFactors = FALSE, na.strings = ""), error = function(e) NULL) else NULL
+# a long cell is cut at the end of a sentence or clause, never inside a quotation
+cut_text <- function(x, n) vapply(x, function(v) {
+  if (is.na(v) || nchar(v) <= n || grepl("\"", v, fixed = TRUE)) return(v)
+  head <- substr(v, 1, n)
+  k <- max(c(0, unlist(gregexpr("[.;:] ", head))))
+  if (k < n / 3) v else paste0(substr(v, 1, k), " [...]")
+}, character(1), USE.NAMES = FALSE)
 ids <- function(x, n = 40) {
   x <- unique(x); x <- x[order(num_id(sub("/.*$", "", x)), x)]
   if (length(x) > n) paste0(paste(x[seq_len(n)], collapse = ", "), sprintf(", ... (+%d)", length(x) - n))
@@ -201,6 +208,11 @@ add(sprintf("**Instruments that moved (%d), in adoption order:**", nrow(moved)),
 TWELVE <- c("61.10", "61.12", "61.13", "61.14", "61.16", "61.17", "61", "61.20", "61.22", "61.23", "61.25", "61.26")
 extra <- setdiff(inst_now$instrument_id[inst_now$in_estimation_sample == 0], TWELVE)
 replies <- rd_csv("data/hp_inputs/hp_replies.csv")
+if (!is.null(replies)) {            # in date order: of several replies on one item the latest counts
+  for (cc in c("date", "item", "instrument_id", "member", "reply", "effect")) if (!cc %in% names(replies)) replies[[cc]] <- NA_character_
+  rdt <- as.Date(replies$date, format = "%Y-%m-%d")
+  replies <- replies[order(!is.na(rdt), rdt, seq_len(nrow(replies))), , drop = FALSE]
+}
 reply_on <- function(it) if (is.null(replies)) NULL else { r <- replies[replies$item %in% it, , drop = FALSE]; if (nrow(r)) r[nrow(r), ] else NULL }
 if (length(extra)) {
   r43 <- reply_on("sample_43")
@@ -290,7 +302,7 @@ if (!is.null(rv)) {
     add(sprintf("**New since instalment 5** (%d rows then, %d now): %d row(s) not on the instalment-5 list.", nrow(r5), nrow(rv), nrow(new5)), "",
         md_table(new5 %>% count(item, needs) %>% arrange(desc(n)) %>% mutate(item = substr(item, 1, 95))), "",
         sprintf("Rows on the instalment-5 list that are gone: %d.", nrow(gone5)), "",
-        md_table(gone5 %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), instrument_id, paste0(instrument_id, "/", member)), 12), .groups = "drop") %>%
+        md_table(gone5 %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), coalesce(instrument_id, "(no ID)"), paste0(instrument_id, "/", member)), 12), .groups = "drop") %>%
                    arrange(desc(n)) %>% mutate(item = substr(item, 1, 95))), "")
   }
   if (!is.null(r6f)) {
@@ -300,10 +312,10 @@ if (!is.null(rv)) {
     add(sprintf("**What this instalment resolved:** %d row(s) that were on the instalment-%d list are gone, and %d row(s) still listed are marked resolved (kept for the record).",
                 nrow(gone6), INSTALMENT - 1, nrow(res_now)), "",
         "Gone since the previous instalment:", "",
-        md_table(gone6 %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), instrument_id, paste0(instrument_id, "/", member)), 14), .groups = "drop") %>%
+        md_table(gone6 %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), coalesce(instrument_id, "(no ID)"), paste0(instrument_id, "/", member)), 14), .groups = "drop") %>%
                    arrange(desc(n)) %>% mutate(item = substr(item, 1, 95))), "",
         "Still listed, marked resolved:", "",
-        md_table(res_now %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), instrument_id, paste0(instrument_id, "/", member)), 14), .groups = "drop") %>%
+        md_table(res_now %>% group_by(item) %>% summarise(n = n(), which = ids(ifelse(is.na(member), coalesce(instrument_id, "(no ID)"), paste0(instrument_id, "/", member)), 14), .groups = "drop") %>%
                    arrange(desc(n)) %>% mutate(item = substr(item, 1, 95))), "")
   }
   hp <- rv[rv$needs == "HP", ]
@@ -384,6 +396,12 @@ if (!is.null(dl)) {
 }
 cs <- rd_csv("output/tables/closers_summary.csv")
 if (!is.null(cs)) add("**Closers by member** (`closers_summary.csv`; dates as recorded, ties counted for each member):", "", md_table(cs), "")
+clf <- rd_csv("output/tables/closers.csv")
+if (!is.null(clf) && "note" %in% names(clf) && any(!is.na(clf$note)))
+  add(sprintf("On %d instrument(s) in force under unanimity a pool member has no deposit on record, so the last depositor shown may not be the closer (the as-recorded column counts them): %s.",
+              sum(!is.na(clf$note)),
+              paste(sprintf("%s (shown %s, %s; no record for %s)", clf$instrument_id[!is.na(clf$note)], clf$member[!is.na(clf$note)], clf$d_rat[!is.na(clf$note)],
+                            sub("^closing deposit not on file: (.*?) has no deposit.*$", "\\1", clf$note[!is.na(clf$note)])), collapse = "; ")), "")
 bt <- rd_csv("output/tables/deposit_batches.csv")
 if (!is.null(bt))
   add(sprintf("**Deposit batches:** %d batches cover %d dated dyads; sizes %s; largest %s.",
@@ -422,9 +440,23 @@ ho_get <- function(col, f) if (is.null(ho)) NA else ho[[f]][ho$column == col][1]
 pilot_done <- file.exists("data/portal/pilot_instruments.csv")
 HOLD_FILE <- "data/portal/HOLD.txt"
 hold_on <- file.exists(HOLD_FILE)
-hold_since <- if (hold_on) trimws(sub("^[^:]*:", "", grep("^\\s*since\\s*:", readLines(HOLD_FILE, warn = FALSE), value = TRUE, ignore.case = TRUE)[1])) else NA_character_
+hold_since <- if (hold_on) {
+  hv <- grep("^\\s*(refuse_pages_from|since)\\s*:", readLines(HOLD_FILE, warn = FALSE), value = TRUE, ignore.case = TRUE)
+  if (length(hv)) trimws(sub("^[^:]*:", "", hv[1])) else NA_character_
+} else NA_character_
+suspect <- rd_csv("data/portal/suspect_windows.csv")
 pilot_note <- if (file.exists("output/review/r10_pilot_status.txt")) paste(readLines("output/review/r10_pilot_status.txt"), collapse = " ") else
-  "not yet attempted in this run (see the separate Part L report)"
+  "not yet attempted (no status file)"
+pilot_ran <- grepl("^RUN", pilot_note) && pilot_done
+# the state of R10 in one phrase, from the hold file and the pilot's own status line
+r10_state <- {
+  if (hold_on) sprintf("on hold, pages refused from %s (HP reports the portal compromised)%s", hold_since, if (pilot_ran) "; pilot run on pages captured earlier" else "; pilot not run")
+  else if (pilot_ran) "partial: the pilot has run; the full scrape waits for HP's go-ahead"
+  else if (grepl("^BLOCKED", pilot_note)) "blocked (portal not reachable from this environment)"
+  else if (grepl("^HOLD", pilot_note)) "hold lifted; pilot not run since"
+  else if (grepl("^(STOPPED|NOT RUN|WAIT|ERROR)", pilot_note)) "pilot not completed (see the note)"
+  else "not started"
+}
 ledger <- tibble::tribble(
   ~task, ~status, ~note,
   "R0 ID repairs (a relabels, b cutoff fillers, c master cross-check, d truncated IDs)", "done",
@@ -441,11 +473,7 @@ ledger <- tibble::tribble(
   "R7 subset-rule k", "done", sprintf("k_required %s of %s", ho_get("k_required", "filled"), ho_get("k_required", "applicable")),
   "R8 fractional IDs distinct", "blocked on HP", "fractional_confirm_distinct untouched (blank is read as distinct)",
   "R9 HP template and merge (addenda 1-16)", "partial", sprintf("instalment %d merged; see item 3 for what is open", INSTALMENT),
-  "R10 portal scrape",
-  if (hold_on) sprintf("on hold since %s (HP reports the portal compromised)%s", hold_since, if (pilot_done) "; pilot run on pages captured earlier" else "; pilot not run")
-  else if (pilot_done) "partial (pilot run)"
-  else if (grepl("^BLOCKED", pilot_note)) "blocked (portal not reachable from this environment)" else "not started",
-  pilot_note,
+  "R10 portal scrape", r10_state, pilot_note,
   "00a repair + template update", "done", "in-place updater now keeps HP's deletions as well as HP's fills",
   "00c merge", "done", "runs clean on instalment 7; all hard gates green",
   "00b panel", "done", "class exclusion, deferral-extension flag, masking gates",
@@ -462,8 +490,9 @@ add(md_table(ledger), "",
     "2. **A run driver and a regression suite for the updater and the merge.** One script that runs `00a -> 00c -> 00b -> 01-05 -> 00d` and refuses the model scripts unless every hard gate is green, plus small fixture workbooks for the cases met so far (a cell HP cleared, a text-typed date, a numeric ID that lost its zero, a duplicate dyad row), so that no future change can touch a filled HP cell unnoticed.",
     "3. **Ready-made alternates for the two decisions pending with HP.** The main table (`02`) re-estimated with the deferral extension on, and with participating-only and individual activation pooled as the reference (the participating-only reference rests on 3 instruments and 12 events), so each decision can be read off a table.",
     "",
-    if (hold_on) sprintf("The R10 pilot is not on this list: it is on hold since %s, when HP reported the portal compromised (`%s`). Once HP lifts the hold it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", hold_since, HOLD_FILE)
-    else "The R10 pilot itself is not on this list: the parser is written, but it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", "")
+    if (hold_on) sprintf("The R10 pilot is not on this list: it is on hold (`%s`, pages refused from %s). Copies captured before that day can be used now; pages from the live site only after HP lifts the hold.", HOLD_FILE, hold_since)
+    else if (pilot_ran) "R10 is not on this list: the pilot has run (section 11), and the full scrape waits for HP's go-ahead."
+    else "The R10 pilot itself is not on this list: it needs pages, and those need either HP's saved copies or the portal host allowed for this environment.", "")
 
 # --- 9. Departures -----------------------------------------------------------------------
 add("## 9. Departures from the addendum as written", "")
@@ -479,28 +508,78 @@ add("")
 # --- 10. Since the first report ------------------------------------------------------------
 wt <- rd_csv("output/review/waiting_on_portal.csv")
 if ((!is.null(replies) && nrow(replies)) || hold_on || !is.null(wt)) {
-  add("## 10. Since the first report: HP's replies, the portal hold, what waits on the portal", "")
+  add("## 10. Since the first report: HP's replies, the portal, what waits on it", "")
   if (!is.null(replies) && nrow(replies))
-    add("**HP's replies on file** (`data/hp_inputs/hp_replies.csv`; a reply changes no value by itself):", "",
+    add("**HP's replies on file** (`data/hp_inputs/hp_replies.csv`, in date order; a reply changes no value by itself):", "",
         md_table(replies %>% transmute(date, about = ifelse(is.na(instrument_id), item, paste0(item, " (", instrument_id, ")")),
                                        `HP's words` = reply, effect)), "")
   if (hold_on)
-    add(sprintf("**Portal hold, in force since %s** (`%s`). While it stands, `r10_portal_pilot.R` makes no request to the portal and reads a saved page only if `data/portal/raw/_provenance.csv` gives it a capture date before the hold. Only HP lifts it. The report of a compromise was not checked from the build environment, which could never reach the host.",
-                hold_since, HOLD_FILE), "")
+    add(sprintf("**Portal hold in force** (`%s`; pages refused from %s). While it stands, `r10_portal_pilot.R` makes no request to the portal and reads a saved page only if its capture date on record (the script's own fetch log, or `data/portal/raw/_provenance.csv` for a hand-saved page) is before that day. Only HP lifts it. HP's report of a compromise was not checked from the build environment.",
+                HOLD_FILE, hold_since), "")
+  else if (!is.null(suspect) && nrow(suspect))
+    add(sprintf("**No portal hold is in force.** The period%s during which the portal was reported compromised stay%s on file (`data/portal/suspect_windows.csv`): %s. A page captured inside such a period is never read, and while one is on file a page without a capture date is not read either. Neither HP's report of the compromise nor HP's report that the portal works again was checked from the build environment.",
+                if (nrow(suspect) > 1) "s" else "", if (nrow(suspect) > 1) "" else "s",
+                paste(sprintf("%s to %s (hold lifted %s)", suspect$refuse_from, coalesce(suspect$refuse_until, "open"),
+                              coalesce(suspect$lifted_on, suspect$refuse_until, "?")), collapse = "; ")), "")
   if (!is.null(wt) && nrow(wt)) {
-    add("**What waits on the portal** (`output/review/waiting_on_portal.csv`, built by the merge):", "",
-        md_table(wt %>% group_by(group) %>%
-                   summarise(rows = n(), `portal is the only source` = sum(portal_needed %in% c("yes", "yes (the record and its scan)", "yes (the title on the listing row)")),
-                             `CIL or the text also serves` = sum(grepl("CIL|only where|no for HP", portal_needed)), .groups = "drop")), "")
+    if (!"who" %in% names(wt)) wt$who <- NA_character_
+    # every row falls in exactly one of the three columns
+    src <- ifelse(grepl("^no\\b", wt$portal_needed), "no portal needed",
+           ifelse(grepl("^only where|, or |CIL|no for HP", wt$portal_needed), "the portal or another source",
+                  "the portal is the only source"))
+    add("**What waits on the portal** (`output/review/waiting_on_portal.csv`, built by the merge). The rows are not additive: one portal page can settle several of them.", "",
+        md_table(wt %>% mutate(src = src) %>% group_by(group) %>%
+                   summarise(rows = n(), `the portal is the only source` = sum(src == "the portal is the only source"),
+                             `the portal or another source` = sum(src == "the portal or another source"),
+                             `no portal needed` = sum(src == "no portal needed"), .groups = "drop")), "",
+        "Whose task each row is:", "",
+        md_table(wt %>% count(group, who) %>% rename(rows = n)), "")
     wa <- wt %>% filter(grepl("^A\\.|^E\\.", group)) %>%
       transmute(group = sub("^([A-Z])\\..*$", "\\1", group),
                 item = ifelse(!is.na(instrument_id), paste0(instrument_id, ifelse(is.na(member), "", paste0("/", member))),
                               sprintf("%s item(s)", n)),
-                `what waits` = ifelse(nchar(what) > 150, paste0(substr(what, 1, 147), "..."), what),
+                who,
+                `what waits` = cut_text(what, 260),
                 `portal needed` = portal_needed,
-                meanwhile = ifelse(nchar(meanwhile) > 90, paste0(substr(meanwhile, 1, 87), "..."), meanwhile))
-    add("HP's own reads (group A) and the two open items the portal cannot settle (group E):", "", md_table(wa), "")
+                meanwhile = cut_text(meanwhile, 200))
+    add(sprintf("The single records wanted from the portal (group A, %d rows) and the open items the portal cannot settle (group E, %d rows):",
+                sum(wa$group == "A"), sum(wa$group == "E")), "", md_table(wa, max_rows = 60), "")
   }
+}
+
+# --- 11. The R10 pilot ------------------------------------------------------------------------
+# Read from the pilot's own files; nothing of it enters the data
+pc <- rd_csv("output/review/r10_pilot_checks.csv")
+if (pilot_ran && !is.null(pc)) {
+  add("## 11. The R10 pilot", "")
+  fl <- rd_csv("data/portal/raw/_fetch_log.csv")
+  pi <- rd_csv("data/portal/pilot_instruments.csv"); pdp <- rd_csv("data/portal/pilot_deposits.csv")
+  inv <- rd_csv("data/portal/pilot_listing_inventory.csv")
+  if (!is.null(fl)) {
+    site <- fl[!grepl("refused by this environment's proxy", fl$outcome), , drop = FALSE]
+    add(sprintf("**What was asked of the portal:** %d request(s) reached the site, between %s and %s (UTC); %d page(s) are cached under `data/portal/raw/` (%d listing pages, %d detail pages, the explanatory notes). Every request is in `data/portal/raw/_fetch_log.csv`. robots.txt: %s.",
+                nrow(site), min(site$fetch_time_utc), max(site$fetch_time_utc),
+                sum(site$outcome %in% "saved"), sum(site$outcome %in% "saved" & grepl("^listing_", site$file)),
+                sum(site$outcome %in% "saved" & grepl("^detail_", site$file)),
+                if (any(grepl("no robots.txt", site$outcome))) "the site has none (HTTP 404), so no rule applies" else "read and honoured"), "")
+  }
+  add(paste0("**The run, in the pilot's own words** (`output/review/r10_pilot_status.txt`): ", pilot_note), "")
+  if (!is.null(pi) && !is.null(pdp) && !is.null(inv))
+    add(sprintf("Read: %d pilot instruments (%d with a listing row, %d with a usable detail page), %d deposit records, and the whole listing as it stood (%d rows: %d numbered instruments and %d sub-instruments; `data/portal/pilot_listing_inventory.csv`).",
+                nrow(pi), sum(pi$listing_row %in% "TRUE"), sum(pi$detail_usable %in% "TRUE"), nrow(pdp),
+                nrow(inv), sum(!grepl(".", inv$portal_id_today, fixed = TRUE) & !is.na(inv$portal_id_today)),
+                sum(grepl(".", inv$portal_id_today, fixed = TRUE))), "")
+  tt <- pc %>% count(test, result) %>% pivot_wider(names_from = result, values_from = n, values_fill = 0)
+  for (cc in c("same", "DIFFERS", "not tested", "listed")) if (!cc %in% names(tt)) tt[[cc]] <- 0L
+  add("**Every comparison made** (`output/review/r10_pilot_checks.csv`; \"listed\" = shown for information, neither an agreement nor a difference):", "",
+      md_table(tt %>% transmute(test, agree = same, differ = DIFFERS, `not tested` = `not tested`, listed)), "")
+  open <- pc %>% filter(result %in% c("DIFFERS", "not tested") | grepl("^backlog hold|^joint instrument", test)) %>%
+    transmute(test = sub(" \\(informational\\)$", "", test),
+              item = ifelse(is.na(member), instrument_id, paste0(instrument_id, "/", member)),
+              `on file` = expected, `on the portal` = scraped, result, note = cut_text(note, 220))
+  add(sprintf("**What does not simply agree** (%d line(s): the differences, what could not be compared, the backlog's holds and the joint instrument):", nrow(open)), "",
+      md_table(open, max_rows = 60), "",
+      "Nothing from the pilot was written into final values or into the template. Each line above is for HP to read; the full scrape waits for HP's go-ahead.", "")
 }
 
 writeLines(out, "output/instalment_report.md")

@@ -770,6 +770,16 @@ if (file.exists(fin_path)) {
               months_adopt_to_deposit = round(mon(d_last, d_adopt), 1),
               n_deposits, n_post_eif_deposits = n_post_eif, external_pivots, anomaly_ww,
               within_window = as.integer(d_last <= CUT & d_eif <= CUT))
+  # A pool member with no deposit on record, on an instrument in force under
+  # unanimity: the last depositor on file is then not the closer. The row is
+  # kept and says so (the review list asks for the missing record)
+  cl1_missing <- est %>% filter(rat_type == 1, !is.na(d_eif), !dep) %>%
+    group_by(instrument_id) %>% summarise(pool_not_on_file = paste(member, collapse = "/"), .groups = "drop")
+  cl1 <- cl1 %>% left_join(cl1_missing, by = "instrument_id") %>%
+    mutate(note = ifelse(is.na(pool_not_on_file), NA_character_,
+                         sprintf("closing deposit not on file: %s has no deposit on record, so the member shown is the last of the deposits on file and may not be the closer",
+                                 pool_not_on_file))) %>%
+    select(-pool_not_on_file)
   # subset rule: the kth depositor, and everyone after activation
   cl2_base <- est %>%
     filter(rat_type == 2, !is.na(k_required), dep) %>%
@@ -838,6 +848,10 @@ if (file.exists(fin_path)) {
     sprintf("F5. Closers -> output/tables/closers.csv (%d rows), closers_summary.csv", nrow(closers)),
     sprintf("    Unanimity, in force: %d instruments (%d with an ASEAN-internal pool; %d with external pivots shown but not tallied; %d closed by a same-day tie; %d with the closing deposit or EIF after the cutoff).",
             nrow(cl1), nrow(c1_int), sum(cl1$external_pivots == 1), sum(cl1$n_tied > 1), sum(cl1$within_window == 0)),
+    sprintf("    On %d of them a pool member has no deposit on record, so the member shown may not be the closer: %s. The as-recorded tally counts them; the in-window tally leaves out those whose EIF is after the cutoff.",
+            sum(!is.na(cl1$note)),
+            if (any(!is.na(cl1$note))) paste(sprintf("%s (shown: %s; no record: %s)", cl1$instrument_id[!is.na(cl1$note)], cl1$member[!is.na(cl1$note)],
+                                                       sub("^closing deposit not on file: (.*?) has no deposit.*$", "\\1", cl1$note[!is.na(cl1$note)])), collapse = "; ") else "none"),
     sprintf("    Subset rule: %d instruments with an activating (kth) depositor; %d post-activation deposits.",
             nrow(cl2_act), nrow(cl2_post)),
     "    By member (ties counted for each tied member):",

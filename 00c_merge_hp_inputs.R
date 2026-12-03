@@ -592,17 +592,38 @@ if (nrow(frac_no) > 0)
 # in conversation. A reply changes no value by itself: it is read where the
 # code needs to know that HP has confirmed something or parked it.
 REPLIES_PATH <- "data/hp_inputs/hp_replies.csv"
-hp_replies <- if (file.exists(REPLIES_PATH))
-  read.csv(REPLIES_PATH, colClasses = "character", na.strings = "", encoding = "UTF-8",
-           stringsAsFactors = FALSE) %>% as_tibble() else
-  tibble(date = character(0), item = character(0), instrument_id = character(0),
-         member = character(0), reply = character(0), effect = character(0))
+REPLY_COLS <- c("date", "item", "instrument_id", "member", "reply", "effect")
+hp_replies <- as_tibble(setNames(replicate(length(REPLY_COLS), character(0), simplify = FALSE), REPLY_COLS))
+if (file.exists(REPLIES_PATH) && file.size(REPLIES_PATH) > 0) {          # an empty file is an absent file
+  rr <- tryCatch(read.csv(REPLIES_PATH, colClasses = "character", na.strings = "", encoding = "UTF-8",
+                          stringsAsFactors = FALSE), error = function(e) NULL)
+  if (!is.null(rr) && nrow(rr)) {
+    for (cc in REPLY_COLS) if (!cc %in% names(rr)) rr[[cc]] <- NA_character_
+    hp_replies <- as_tibble(rr[REPLY_COLS])
+  }
+}
+# Of several replies on one item the LATEST counts: by its date (YYYY-MM-DD; a
+# reply without a readable date counts as the earliest), then by its place in
+# the file. Items are sample_<id>, lineage_note_<id> or portal_state; a row
+# with another item is reported, since nothing would read it
+hp_replies <- hp_replies %>%
+  mutate(reply_day = as.Date(date, format = "%Y-%m-%d"), reply_row = row_number()) %>%
+  arrange(!is.na(reply_day), reply_day, reply_row)
+reply_undated <- hp_replies$item[is.na(hp_replies$reply_day)]
+hp_replies <- hp_replies %>% select(-reply_day, -reply_row)
+reply_unknown <- hp_replies$item[!grepl("^(sample|lineage_note)_[0-9]+(\\.[0-9]+)?$|^portal_state$", coalesce(hp_replies$item, ""))]
+reply_noid <- hp_replies$item[grepl("^lineage_note_", coalesce(hp_replies$item, "")) & is.na(hp_replies$instrument_id)]
+reply_multi <- names(which(table(hp_replies$item) > 1))
 hp_reply <- function(it) {
-  r <- hp_replies %>% filter(item == it)
+  r <- hp_replies %>% filter(item %in% it)
   if (nrow(r)) r[nrow(r), ] else NULL
 }
-logit(sprintf("HP replies on file (%s): %d%s.", REPLIES_PATH, nrow(hp_replies),
-              if (nrow(hp_replies)) paste0(" -- ", paste(sprintf("%s (%s)", hp_replies$item, hp_replies$date), collapse = "; ")) else ""))
+logit(sprintf("HP replies on file (%s): %d%s.%s%s%s%s", REPLIES_PATH, nrow(hp_replies),
+              if (nrow(hp_replies)) paste0(" -- ", paste(sprintf("%s (%s)", hp_replies$item, hp_replies$date), collapse = "; ")) else "",
+              if (length(reply_multi)) sprintf(" More than one reply on %s: the latest by date is the one used.", paste(reply_multi, collapse = ", ")) else "",
+              if (length(reply_unknown)) sprintf(" NOT READ, item not recognised: %s (items are sample_<id>, lineage_note_<id>, portal_state).", paste(unique(reply_unknown), collapse = ", ")) else "",
+              if (length(reply_undated)) sprintf(" Without a date written YYYY-MM-DD (counted as the earliest): %s.", paste(unique(reply_undated), collapse = ", ")) else "",
+              if (length(reply_noid)) sprintf(" A lineage reply without an instrument_id is not attached to any row: %s.", paste(unique(reply_noid), collapse = ", ")) else ""))
 
 # --- R9 addendum 16B: class and sample composition ---------------------------
 # eif_class is read from the eif_class_master sheet ONLY (a class word HP
@@ -1989,14 +2010,23 @@ seed <- if (file.exists(SEED_PATH))
          short_title = character(0), basis = character(0))
 # the detail-page id (the n in /agreement/detail/<n>.html) comes from the seed
 # and, where HP recorded a status source as a portal address, from that cell
-DETAIL_RX <- "agreement\\.asean\\.org/agreement/detail/([0-9]+)\\.html?"
+# (read without regard to letter case). A cell that cites more than one
+# detail page gives no id: which page is the instrument's is HP's to say
+DETAIL_RX <- "agreement\\.asean\\.org/agreement/detail/[0-9]+"
+detail_ids_in <- function(x) lapply(as.character(x), function(v) {
+  if (is.na(v)) return(character(0))
+  unique(sub("^.*/", "", regmatches(v, gregexpr(DETAIL_RX, v, ignore.case = TRUE))[[1]]))
+})
+one_detail_id <- function(x) vapply(detail_ids_in(x), function(v) if (length(v) == 1) v else NA_character_, character(1))
+xw_detail_multi <- inst %>%
+  transmute(instrument_id, pages = vapply(detail_ids_in(inst_status_source), paste, character(1), collapse = ", "),
+            n_pages = lengths(detail_ids_in(inst_status_source))) %>%
+  filter(n_pages > 1)
 xw <- seed %>%
   transmute(instrument_id, portal_id_seed = portal_id, detail_id_seed = portal_detail_id,
             d_adopt_seed = d_adopt, short_title, seed_basis = basis) %>%
   full_join(inst %>% transmute(instrument_id, portal_id_hp = portal_id,
-                               detail_id_hp = if_else(grepl(DETAIL_RX, inst_status_source),
-                                                      sub(paste0("^.*", DETAIL_RX, ".*$"), "\\1", inst_status_source),
-                                                      NA_character_),
+                               detail_id_hp = one_detail_id(inst_status_source),
                                in_dyad_file = TRUE, d_adopt_corpus = as.character(d_adopt)),
             by = "instrument_id") %>%
   mutate(in_dyad_file = coalesce(in_dyad_file, FALSE),
@@ -2030,6 +2060,15 @@ xw_disagree <- xw %>% filter(agreement == "DISAGREE")
 xw_tz <- xw %>% filter(trailing_zero_lost)
 xw_adopt <- xw %>% filter(!adopt_date_agrees)
 xw_detail_dis <- xw %>% filter(grepl("DISAGREES", detail_id_source))
+# one detail page belongs to one instrument: an id on file for two is sent to review
+xw_detail_shared <- xw %>% filter(!is.na(portal_detail_id)) %>% group_by(portal_detail_id) %>% filter(n() > 1) %>%
+  summarise(instruments = paste(instrument_id, collapse = ", "), .groups = "drop")
+if (nrow(xw_detail_multi) + nrow(xw_detail_shared) > 0)
+  logit(sprintf("Detail-page ids to review: %d status-source cell(s) cite more than one detail page (no id taken%s); %d id(s) are on file for more than one instrument%s.",
+                nrow(xw_detail_multi),
+                if (nrow(xw_detail_multi)) paste0(": ", paste(sprintf("%s (%s)", xw_detail_multi$instrument_id, xw_detail_multi$pages), collapse = "; ")) else "",
+                nrow(xw_detail_shared),
+                if (nrow(xw_detail_shared)) paste0(": ", paste(sprintf("detail %s = %s", xw_detail_shared$portal_detail_id, xw_detail_shared$instruments), collapse = "; ")) else ""))
 logit(sprintf("Detail-page ids (portal_detail_id): %d on file -- %d from the seed (%d of them also in HP's inst_status_source cell, all agreeing: %s), %d from HP's inst_status_source cell alone (%s); %d instrument(s) with a portal number have none (%s).",
               sum(!is.na(xw$portal_detail_id)), sum(!is.na(xw$detail_id_seed)),
               sum(xw$detail_id_source %in% "seed and HP status source"),
@@ -2436,7 +2475,8 @@ lineage_proposed <- bind_rows(
          hp_confirmed, source_text)
 # a reply HP gave about a note (item "lineage_note_<id>") is shown beside the
 # proposal read from that note; it confirms nothing and promotes nothing
-lin_replies <- hp_replies %>% filter(grepl("^lineage_note_", item), !is.na(instrument_id))
+lin_replies <- hp_replies %>% filter(grepl("^lineage_note_", item), !is.na(instrument_id)) %>%
+  group_by(item) %>% slice_tail(n = 1) %>% ungroup()          # one row per note: the latest reply
 lineage_proposed$hp_reply <- NA_character_
 for (i in seq_len(nrow(lin_replies))) {
   hit <- lineage_proposed$instrument_id %in% lin_replies$instrument_id[i] &
@@ -2460,19 +2500,46 @@ logit(sprintf("Addendum 16E lineage: %d link(s) parsed from HP's notes. Against 
               else "neither title is among the titled corpus instruments (not in the corpus as it stands; the note names them without an ID)"))
 
 # --- a closing deposit implied by an examined EIF but not on file --------------------
-# Unanimity, EIF examined by HP, and a pool member (not an acceding one) with
-# no deposit on file and no verified absence: the instrument could not have
-# entered into force without that deposit, so a record exists somewhere.
-implied_close <- d %>%
+# The rule holds only where HP's own entries leave no other reading: the
+# master class is deposit_unanimous, HP has examined the EIF date, and every
+# pool deposit on file lies on or before that EIF (7 days of grace). A pool
+# member (not an acceding one) without a deposit on file then deposited
+# before the EIF, and the record is wanted. A deposit is counted as 01 counts
+# it (a date that belongs to another legal act is not one). Where pool
+# deposits lie after the EIF the class or the EIF is in doubt and nothing is
+# implied (those instruments are listed by the EIF checks). NOT covered: a
+# threshold instrument whose k equals its pool, and a pool defined by
+# signature that is wider than the members at adoption.
+ordinal <- function(n) paste0(n, ifelse(n %% 100 %in% 11:13, "th", c("th", "st", "nd", "rd", rep("th", 6))[n %% 10 + 1]))
+implied_all <- d %>%
+  mutate(dep = !is.na(d_rat) & flag_other_act == 0) %>%
   group_by(instrument_id) %>%
-  mutate(pool_n = sum(accession == 0), pool_dated = sum(accession == 0 & !is.na(d_rat)),
-         last_dated = suppressWarnings(max(d_rat[accession == 0], na.rm = TRUE)),
-         last_member = paste(member[accession == 0 & !is.na(d_rat) & d_rat == last_dated], collapse = "/")) %>%
+  mutate(pool_n = sum(accession == 0), pool_dated = sum(accession == 0 & dep), pool_missing = pool_n - pool_dated,
+         last_dated = suppressWarnings(max(d_rat[accession == 0 & dep], na.rm = TRUE)),
+         last_member = paste(member[accession == 0 & dep & d_rat == last_dated], collapse = "/"),
+         pool_before_eif = all(d_rat[accession == 0 & dep] <= d_eif + 7)) %>%
   ungroup() %>%
-  filter(in_estimation_sample == 1, rat_type == 1, eif_verify_flag %in% 1, !is.na(d_eif),
-         accession == 0, is.na(d_rat), !verified_absent %in% TRUE) %>%
-  select(instrument_id, instrument_name, member, d_eif, d_cutoff, pool_n, pool_dated, last_dated, last_member)
-logit(sprintf("Closing deposits implied by an examined EIF but not on file (unanimity; a pool member without a deposit): %d%s.",
+  filter(in_estimation_sample == 1, rat_type == 1, eif_class %in% "deposit_unanimous", eif_verify_flag %in% 1,
+         !is.na(d_eif), pool_before_eif %in% TRUE, accession == 0, !dep) %>%
+  select(instrument_id, instrument_name, member, d_eif, d_cutoff, eif_lag_clause, pool_n, pool_dated, pool_missing,
+         last_dated, last_member, verified_absent)
+implied_close <- implied_all %>% filter(!verified_absent %in% TRUE)
+# a pool member HP has verified absent, under unanimity and an EIF HP has
+# examined: two of HP's own entries that cannot both stand
+implied_contra <- implied_all %>% filter(verified_absent %in% TRUE)
+# what a missing closing deposit means for the models and the tables
+implied_when <- function(ic) ifelse(
+  ic$pool_missing == 1 & ic$d_eif - coalesce(ic$eif_lag_clause, 0) > ic$d_cutoff,
+  sprintf("One pool deposit is missing and the EIF less the clause's lag is after the cutoff, so that deposit lies after the cutoff: no model changes before the cutoff refresh; the last-depositor tables name the %s depositor of %d meanwhile.",
+          ordinal(ic$pool_dated), ic$pool_n),
+  ifelse(ic$d_eif > ic$d_cutoff,
+         sprintf("The EIF is after the cutoff, but with %d pool deposits missing (or a lag in the clause) a missing deposit may lie inside the window; the last-depositor tables name the %s depositor of %d meanwhile.",
+                 ic$pool_missing, ordinal(ic$pool_dated), ic$pool_n),
+         "The EIF is inside the window: the last-depositor tables name the wrong closer until the deposit is entered."))
+if (nrow(implied_contra))
+  logit(sprintf("CONTRADICTION between two of HP's entries (unanimity, EIF examined, and a pool member verified absent): %s.",
+                paste(sprintf("%s/%s (EIF %s)", implied_contra$instrument_id, implied_contra$member, implied_contra$d_eif), collapse = "; ")))
+logit(sprintf("Closing deposits implied by an examined EIF but not on file (class deposit_unanimous, every pool deposit on file on or before the EIF; a pool member without a deposit): %d%s.",
               nrow(implied_close),
               if (nrow(implied_close)) paste0(" -- ", paste(sprintf("%s/%s (EIF %s; %d of %d pool deposits on file, the last %s %s)",
                                                                      implied_close$instrument_id, implied_close$member, implied_close$d_eif,
@@ -2890,6 +2957,16 @@ review <- bind_rows(
            instrument_id = xw_disagree$instrument_id, member = NA_character_,
            detail = sprintf("cell %s vs seed %s (%s)", xw_disagree$portal_id_hp,
                             xw_disagree$portal_id_seed, xw_disagree$short_title)),
+  if (nrow(xw_detail_multi) > 0)
+    tibble(item = "addendum 16A: inst_status_source cites more than one detail page",
+           instrument_id = xw_detail_multi$instrument_id, member = NA_character_,
+           detail = sprintf("the cell cites detail pages %s; no id is taken from it. Which page is this instrument's?",
+                            xw_detail_multi$pages)),
+  if (nrow(xw_detail_shared) > 0)
+    tibble(item = "addendum 16A: one detail-page id is on file for more than one instrument",
+           instrument_id = sub(",.*$", "", xw_detail_shared$instruments), member = NA_character_,
+           detail = sprintf("detail %s is on file for %s; a detail page belongs to one instrument (a status source may cite another instrument's page)",
+                            xw_detail_shared$portal_detail_id, xw_detail_shared$instruments)),
   if (nrow(xw_detail_dis) > 0)
     tibble(item = "addendum 16A: detail-page id in inst_status_source disagrees with the crosswalk seed",
            instrument_id = xw_detail_dis$instrument_id, member = NA_character_,
@@ -2898,13 +2975,16 @@ review <- bind_rows(
   if (nrow(implied_close) > 0)
     tibble(item = "closing deposit implied by an examined EIF is not on file",
            instrument_id = implied_close$instrument_id, member = implied_close$member,
-           detail = sprintf("unanimity, EIF %s examined by HP; %d of %d pool deposits on file (the last: %s %s) and none for %s. A deposit must exist: its date and document type are wanted (portal or CIL). %s",
+           detail = sprintf("class deposit_unanimous, EIF %s examined by HP; %d of %d pool deposits on file, all on or before the EIF (the last: %s %s), and none for %s. On these entries %s deposited before the EIF: the date and document type of that record are wanted (portal or CIL); if no such record exists, the class or the EIF date needs another look. %s",
                             implied_close$d_eif, implied_close$pool_dated, implied_close$pool_n,
-                            implied_close$last_member, implied_close$last_dated, implied_close$member,
-                            ifelse(implied_close$d_eif > implied_close$d_cutoff,
-                                   "The EIF is after the cutoff, so no model changes before the cutoff refresh; the last-depositor tables name the ninth depositor meanwhile.",
-                                   "The EIF is inside the window: the last-depositor tables name the wrong closer until it is entered.")),
+                            implied_close$last_member, implied_close$last_dated, implied_close$member, implied_close$member,
+                            implied_when(implied_close)),
            needs = "R10"),
+  if (nrow(implied_contra) > 0)
+    tibble(item = "verified absence contradicts an examined EIF under unanimity",
+           instrument_id = implied_contra$instrument_id, member = implied_contra$member,
+           detail = sprintf("class deposit_unanimous, EIF %s examined by HP, and %s (a pool member) is verified absent: the instrument could not have entered into force without that deposit. One of the three entries needs another look.",
+                            implied_contra$d_eif, implied_contra$member)),
   if (nrow(xw_tz) > 0)
     tibble(item = "addendum 16A: portal_id cell is a number -- trailing zero lost",
            instrument_id = xw_tz$instrument_id, member = NA_character_,
@@ -3113,39 +3193,52 @@ logit(sprintf("WHAT IS LEFT FOR HP (addendum 16K-3): required cells outstanding 
               if (is.null(te)) 0L else sum(is.na(te$eif_class)), if (is.null(te)) 0L else nrow(te)))
 
 # --- what waits on the portal ----------------------------------------------------------
-# One table of everything in the data that needs the Secretariat's portal:
-# HP's own reads, the R10 pilot, the full scrape. Built from the objects above
-# (holds, registry, dyad sheet, crosswalk, outstanding cells), so it moves with
-# the data. `portal_needed` says whether the portal is the only source.
-HOLD_PATH <- "data/portal/HOLD.txt"
+# One table of what the merge can derive from the data that needs the
+# Secretariat's portal: single records wanted from it, the R10 pilot, the full
+# scrape. Built from the objects above (holds, registry, dyad sheet,
+# crosswalk, outstanding cells), so it moves with the data. `who` says whose
+# task a row is (the same word as `needs` on the review list where a row is
+# on both); `portal_needed` says whether the portal is the only source. THE
+# ROWS ARE NOT ADDITIVE: one portal page can settle several of them.
+HOLD_PATH <- "data/portal/HOLD.txt"; WINDOWS_PATH <- "data/portal/suspect_windows.csv"
 portal_hold <- file.exists(HOLD_PATH)
 hold_since <- if (portal_hold) {
   hl <- readLines(HOLD_PATH, warn = FALSE, encoding = "UTF-8")
-  trimws(sub("^[^:]*:", "", grep("^\\s*since\\s*:", hl, value = TRUE, ignore.case = TRUE)[1]))
+  hv <- grep("^\\s*(refuse_pages_from|since)\\s*:", hl, value = TRUE, ignore.case = TRUE)
+  if (length(hv)) trimws(sub("^[^:]*:", "", hv[1])) else NA_character_
 } else NA_character_
+suspect <- if (file.exists(WINDOWS_PATH))
+  tryCatch(read.csv(WINDOWS_PATH, colClasses = "character", na.strings = ""), error = function(e) NULL) else NULL
 wp <- list()
-wp_add <- function(group, what, portal_needed, meanwhile, where, instrument_id = NA, member = NA,
+wp_add <- function(group, what, who, portal_needed, meanwhile, where, instrument_id = NA, member = NA,
                    n = 1L, ids = NA, other_source = NA) {
   if (!length(what)) return(invisible())
-  wp[[length(wp) + 1]] <<- tibble(group = group, what = what,
+  wp[[length(wp) + 1]] <<- tibble(group = group, what = what, who = who,
     instrument_id = as.character(instrument_id), member = as.character(member), n = as.integer(n),
     ids = as.character(ids), portal_needed = portal_needed, other_source = as.character(other_source),
     meanwhile = meanwhile, where = where)
 }
-GA <- "A. HP's reads on the portal"; GB <- "B. R10 pilot"
+GA <- "A. Single records wanted from the portal"; GB <- "B. R10 pilot"
 GC <- "C. R10 full scrape (after the pilot and HP's go-ahead)"
 GD <- "D. HP's passes that use the portal only in part"
 GE <- "E. Open, but not for want of the portal"
+WH <- "HP"; WS <- "the R10 scrape"; WE <- "the R10 scrape (HP may read it sooner)"
+INVENTORY <- "today's listing as the pilot read it: data/portal/pilot_listing_inventory.csv"
 idlist <- function(x) paste(x[order(suppressWarnings(as.numeric(sub("/.*$", "", x))))], collapse = "; ")
+# rows of the review list that wait for the scrape, by dyad
+r10_keys <- paste(review$instrument_id, review$member)[review$needs %in% "R10"]
 # A1 backlog records on hold
+reg_open <- reg %>% filter(resolution %in% "unresolved")
+table_reread <- reg_open$instrument_id[reg_open$type == "duplicate_deposit_block"]
 if (nrow(bk_holds))
-  wp_add(GA, sprintf("second look at the deposit record: HP's first read gives %s, the legacy file %s",
+  wp_add(GA, sprintf("second look at the deposit record: HP's first read gives %s, the legacy file %s%s",
                      ifelse(bk_holds$bk_absent %in% 1, "no record", as.character(bk_holds$bk_d_rat)),
-                     ifelse(is.na(bk_holds$d_rat_legacy), "no date", as.character(bk_holds$d_rat_legacy))),
-         "yes", "the legacy value stays in force (the backlog record is on hold, not applied)",
+                     ifelse(is.na(bk_holds$d_rat_legacy), "no date", as.character(bk_holds$d_rat_legacy)),
+                     ifelse(bk_holds$instrument_id %in% table_reread,
+                            " (the same page as the re-read of this instrument's whole table, listed in this group)", "")),
+         WH, "yes", "the legacy value stays in force (the backlog record is on hold, not applied)",
          "output/review/backlog_resolution.csv", bk_holds$instrument_id, bk_holds$member)
 # A2-A3 unresolved registry entries
-reg_open <- reg %>% filter(resolution %in% "unresolved")
 if (nrow(reg_open)) {
   r5 <- paste(reg_open$instrument_id, reg_open$member) %in%
     paste(d$instrument_id, d$member)[d$flag_r5 %in% 1]
@@ -3154,6 +3247,7 @@ if (nrow(reg_open)) {
          ifelse(reg_open$type == "duplicate_deposit_block",
                 paste0("re-read of the whole deposit table (every legacy date on it is unverified): ", reg_open$note),
                 paste0(gsub("_", " ", reg_open$type), ": ", reg_open$note)),
+         WH,
          case_when(no_doc ~ "no: HP's read is on file and found no document there; what is open is the Secretariat's practice",
                    reg_open$type %in% c("consent_before_parent", "pre_adoption_deposit") ~ "yes, or CIL",
                    reg_open$type == "duplicate_deposit_block" ~ "yes",
@@ -3171,14 +3265,16 @@ sd_open <- sign_day %>% filter(resolution == "default_suspected",
 if (nrow(sd_open))
   wp_add(GA, sprintf("deposit dated the signing day (%s, %s source): read the record and its scan before calling it a default",
                      sd_open$d_rat, sd_open$d_rat_source),
-         "yes (the record and its scan)", "the date stands, marked default_suspected",
+         WH, "yes (the record and its scan)", "the date stands, marked default_suspected",
          "output/hp_review_list.csv (signing-day deposit date)", sd_open$instrument_id, sd_open$member)
 # A5 the coverage gap between portal 59 and 62
 gap_rows <- review %>% filter(grepl("portal coverage gap", item), needs %in% "HP")
 if (nrow(gap_rows))
-  wp_add(GA, "one look at the portal numbers between 59 and 62: which of 57, 58 and 59 has no portal entry (that one is marked CIL-or-manual before the scrape)",
-         "yes", "none of the three is in the dyad file; nothing in the data depends on it before the full scrape",
-         "output/hp_review_list.csv (portal coverage gap)", n = nrow(gap_rows), ids = idlist(gap_rows$instrument_id))
+  wp_add(GA, sprintf("one look at the listing: portal numbers 60 and 61 lie between portal 59 (corpus 56) and portal 62 (corpus 60), and the master sheet has %d rows there (master rows %s, none of them in the dyad file). Which of them has no portal entry? That one is marked CIL-or-manual before the scrape",
+                     nrow(gap_rows), paste(gap_rows$instrument_id[order(id_num(gap_rows$instrument_id))], collapse = ", ")),
+         WH, "yes", "none of the three is in the dyad file; nothing in the data depends on it before the full scrape",
+         paste0("output/hp_review_list.csv (portal coverage gap); ", INVENTORY),
+         n = nrow(gap_rows), ids = idlist(gap_rows$instrument_id))
 # A6 rows of the dyad sheet not yet examined (the registry rows above are not repeated)
 dy_wait <- d %>% filter(on_sheet) %>%
   inner_join(dy_state %>% filter(state == "not yet examined"), by = c("instrument_id", "member")) %>%
@@ -3187,111 +3283,166 @@ dy_wait <- d %>% filter(on_sheet) %>%
                           !is.na(d_rat_orig) & d_rat_orig == d_cutoff ~ "cutoff",
                           TRUE ~ "other"),
          key = paste0(instrument_id, "/", member))
-if (any(dy_wait$kind == "undated"))
-  wp_add(GA, "the depositary's record (date and document type) for dyads the legacy file marks ratified without a date",
-         "yes, or CIL", "censored at the cutoff (interim rule); most are later members' accessions",
-         "anomalous_dyads sheet (rows not yet examined); output/hp_review_list.csv rows that need R10",
-         n = sum(dy_wait$kind == "undated"), ids = idlist(dy_wait$key[dy_wait$kind == "undated"]), other_source = "CIL")
+du <- dy_wait %>% filter(kind == "undated")
+if (nrow(du)) {
+  on_r10 <- paste(du$instrument_id, du$member) %in% r10_keys
+  no_num <- sort(unique(du$instrument_id[!du$instrument_id %in% xw$instrument_id[!is.na(xw$portal_id)]]))
+  wp_add(GA, sprintf("the depositary's record (date and document type) for dyads the legacy file marks ratified without a date. %d of the %d are on the review list as waiting for R10%s",
+                     sum(on_r10), nrow(du),
+                     if (length(no_num)) sprintf("; %d of the %d sit on instruments with no portal number on file (%s), which the scrape reaches only once the crosswalk has them",
+                                                 sum(du$instrument_id %in% no_num), nrow(du), paste(no_num[order(id_num(no_num))], collapse = ", ")) else ""),
+         WE, "yes, or CIL", "censored at the cutoff (interim rule); most are later members' accessions",
+         "anomalous_dyads sheet (rows not yet examined); output/hp_review_list.csv (needs = R10)",
+         n = nrow(du), ids = idlist(du$key), other_source = "CIL")
+}
 dw <- dy_wait %>% filter(kind == "cutoff")
 if (nrow(dw))
   wp_add(GA, sprintf("the real record: the legacy deposit date %s is the censoring cutoff itself", dw$d_rat_orig),
-         "yes, or CIL", ifelse(dw$in_estimation_sample == 1, "the dyad is censored at the cutoff",
-                               "class-excluded instrument: the date matters only with the deferral extension on"),
+         WH, "yes, or CIL",
+         ifelse(dw$in_estimation_sample == 1, "counted as an event dated the cutoff day",
+                "kept as an event on the cutoff day: it enters the deposit-batch table and the deferral-extension counts (class-excluded instrument: no main model uses it)"),
          "anomalous_dyads sheet (rows not yet examined)", dw$instrument_id, dw$member, other_source = "CIL")
 dw <- dy_wait %>% filter(kind == "other")
 if (nrow(dw))
   wp_add(GA, "the record for this dyad: the sheet row is open (see its issue and dyad_note cells)",
-         "yes, or CIL", "the legacy value stands", "anomalous_dyads sheet (rows not yet examined)",
-         dw$instrument_id, dw$member, other_source = "CIL")
+         WH, "yes, or CIL",
+         ifelse(is.na(dw$d_rat), sprintf("%s stays without a deposit (censored; listed as a holdout) until the record is entered", dw$member),
+                "the legacy date stands"),
+         "anomalous_dyads sheet (rows not yet examined)", dw$instrument_id, dw$member, other_source = "CIL")
 # A7 closing deposits implied by an examined EIF
 if (nrow(implied_close))
-  wp_add(GA, sprintf("the closing deposit: unanimity, EIF %s examined by HP, %d of %d pool deposits on file and none for this member",
-                     implied_close$d_eif, implied_close$pool_dated, implied_close$pool_n),
-         "yes, or CIL",
-         ifelse(implied_close$d_eif > implied_close$d_cutoff,
-                "after the cutoff: no model changes before the cutoff refresh; the last-depositor tables name the ninth depositor",
-                "inside the window: the last-depositor tables name the wrong closer"),
+  wp_add(GA, sprintf("the closing deposit: class deposit_unanimous, EIF %s examined by HP, %d of %d pool deposits on file and none for this member%s",
+                     implied_close$d_eif, implied_close$pool_dated, implied_close$pool_n,
+                     ifelse(implied_close$instrument_id %in% xw$instrument_id[!is.na(xw$portal_id) | !is.na(xw$portal_detail_id)], "",
+                            " (the instrument has no portal number on file: the scrape reaches it only once the crosswalk has it)")),
+         ifelse(paste(implied_close$instrument_id, implied_close$member) %in% r10_keys, WE, WH),
+         "yes, or CIL", implied_when(implied_close),
          "output/hp_review_list.csv (closing deposit implied by an examined EIF)",
          implied_close$instrument_id, implied_close$member, other_source = "CIL")
-# A8 notes HP has parked until the portal is back
+# A8 notes on which HP has replied
 if (nrow(lin_replies))
   wp_add(GA, sprintf("HP's check of which instrument the master note belongs to. HP, %s: \"%s\"",
                      lin_replies$date, lin_replies$reply),
-         "HP's call: the titles, dates and portal_id cells on file already identify the instruments",
+         WH, "no: the titles, dates and portal_id cells on file already identify the instruments; the listing lets HP confirm",
          "the note stays where HP typed it; no lineage link is promoted",
-         "output/review/lineage_proposed.csv (hp_reply); data/hp_inputs/hp_replies.csv",
+         paste0("output/review/lineage_proposed.csv (hp_reply); data/hp_inputs/hp_replies.csv; ", INVENTORY),
          lin_replies$instrument_id)
 # A9 seed pairs that are inferences
 seed_inf <- seed %>% filter(grepl("inferred|confirm", paste(short_title, basis), ignore.case = TRUE))
 if (nrow(seed_inf))
   wp_add(GA, sprintf("confirm the crosswalk pair corpus %s = portal %s on the listing: %s (basis: %s)",
                      seed_inf$instrument_id, seed_inf$portal_id, seed_inf$short_title, seed_inf$basis),
-         "yes (the title on the listing row)", "the seed pair is used as it stands",
-         "data/crosswalk/portal_seed.csv", seed_inf$instrument_id)
+         WH, "yes (the title on the listing row)", "the seed pair is used as it stands",
+         paste0("data/crosswalk/portal_seed.csv; ", INVENTORY), seed_inf$instrument_id)
+# A10 a termination or expiry that is a code prefill and has not been confirmed
+term_open <- inst %>%
+  filter(inst_status %in% c("terminated", "expired"), grepl("prefill", inst_status_source, ignore.case = TRUE),
+         !suppressWarnings(as.integer(term_verify_flag)) %in% 1)
+if (nrow(term_open)) {
+  n_dy <- vapply(term_open$instrument_id, function(i) sum(d$instrument_id == i), integer(1))
+  wp_add(GA, sprintf("the %s status and its date rest on a code prefill that term_verify_flag does not yet confirm (status source: \"%s\")",
+                     term_open$inst_status, term_open$inst_status_source),
+         WH, "yes, or CIL", sprintf("the prefilled status and date are in use (%d dyads of this instrument)", n_dy),
+         "template, instruments sheet (inst_status_source, term_verify_flag)", term_open$instrument_id, other_source = "CIL")
+}
 # B the pilot
 pilot_ids <- union(xw$instrument_id[floor(id_num(xw$instrument_id)) %in% 61], bk$instrument_id)
-wp_add(GB, sprintf("the four acceptance tests of the pilot (backlog rows read from pasted tables reproduced exactly; rows from notes compared; status and EIF date against HP's entries; clause text captured). Detail-page id on file for %d of the %d pilot instruments",
+wp_add(GB, sprintf("the four acceptance tests of the pilot (backlog rows read from pasted tables reproduced exactly; rows from notes compared; status and EIF date against HP's entries; clause text captured). Detail-page id on file for %d of the %d pilot instruments; the state of the pilot is in the status file",
                    sum(!is.na(xw$portal_detail_id[xw$instrument_id %in% pilot_ids])), length(pilot_ids)),
+       "the pilot script (run by hand); HP reads its mismatch list",
        "yes", "nothing: the pilot tests the scraper and writes nothing into final values or the template",
-       "output/review/r10_pilot_status.txt; data/portal/pilot_scope.csv", n = length(pilot_ids), ids = idlist(pilot_ids))
+       "output/review/r10_pilot_status.txt; output/review/r10_pilot_mismatch.csv; data/portal/pilot_scope.csv",
+       n = length(pilot_ids), ids = idlist(pilot_ids))
 # C the full scrape
 dated <- !is.na(d$d_rat)
-wp_add(GC, "deposit dates that rest on the legacy file alone (no template entry, no backlog read)",
-       "yes", "the legacy date is used",
-       "output/dyads_resolved.csv (source = legacy)", n = sum(dated & d$d_rat_source == "legacy"),
-       ids = sprintf("%d instruments", n_distinct(d$instrument_id[dated & d$d_rat_source == "legacy"])))
-wp_add(GC, "act type (the portal's Document Type) for dated deposits that have none on file",
-       "yes", "the accession flag rests on membership dates alone for these dyads",
+leg <- dated & d$d_rat_source == "legacy"
+ga_now <- bind_rows(wp) %>% filter(group == GA)
+ga_dyads <- paste(ga_now$instrument_id, ga_now$member)[!is.na(ga_now$member)]
+n_leg_in_a <- sum(leg & (paste(d$instrument_id, d$member) %in% ga_dyads | d$instrument_id %in% table_reread))
+wp_add(GC, sprintf("deposit dates that rest on the legacy file alone (no template entry and no applied backlog record; %d of them are also in group A, singly or through a whole-table re-read)",
+                   n_leg_in_a),
+       WS, "yes", "the legacy date is used",
+       "output/dyads_resolved.csv (source = legacy)", n = sum(leg),
+       ids = sprintf("%d instruments", n_distinct(d$instrument_id[leg])))
+wp_add(GC, "act type (the portal's Document Type) for dated deposits that have none on file (these deposits are among the dates above)",
+       WS, "yes", "the accession flag rests on membership dates alone for these dyads",
        "output/dyads_resolved.csv (act_type blank)", n = sum(dated & is.na(d$act_type)),
        ids = sprintf("%d instruments", n_distinct(d$instrument_id[dated & is.na(d$act_type)])))
 ot <- function(col, f) out_tab[[f]][out_tab$column == col][1]
-wp_add(GC, "instrument status (inst_status blank on the template)", "yes",
-       "no termination or not-yet-in-force rule applies to a blank status (expiry is still derived where sunset_years is filled); HP may fill a cell where the status is known",
+wp_add(GC, "instrument status (inst_status blank on the template)", "the R10 scrape, or HP where the status is known",
+       "yes, or HP where the status is known",
+       "no termination or not-yet-in-force rule applies to a blank status (expiry is still derived where sunset_years is filled)",
        "output/review/hp_outstanding.csv (inst_status)", n = ot("inst_status", "outstanding"),
        ids = ot("inst_status", "outstanding_ids"))
-wp_add(GC, "portal number (portal_id blank: no crosswalk pair, so nothing can be harvested for the instrument)", "yes",
-       "the instrument is outside the crosswalk", "output/review/hp_outstanding.csv (portal_id)",
-       n = ot("portal_id", "outstanding"), ids = ot("portal_id", "outstanding_ids"))
+# instruments without a portal number: with and without a detail-page id on file
+no_num_all <- inst$instrument_id[is.na(inst$portal_id)]
+has_det <- no_num_all[no_num_all %in% xw$instrument_id[!is.na(xw$portal_detail_id)]]
+wp_add(GC, c("portal number (portal_id blank) for instruments with no detail-page id on file either: nothing can be harvested for them until the crosswalk has them",
+             "portal number (portal_id blank) for instruments whose detail-page id IS on file: their detail page can be asked for by its address"),
+       WS, "yes", c("the instrument is outside the crosswalk", "the detail-page id stands in for the missing number"),
+       c("output/review/hp_outstanding.csv (portal_id)", "data/crosswalk/portal_crosswalk.csv (portal_detail_id)"),
+       n = c(length(setdiff(no_num_all, has_det)), length(has_det)),
+       ids = c(idlist(setdiff(no_num_all, has_det)), idlist(has_det)))
 no_det <- xw %>% filter(!is.na(portal_id), is.na(portal_detail_id))
-wp_add(GC, "detail-page id for instruments that have a portal number but no id on file (seed or HP's status-source cell)",
-       "yes", "the detail page cannot be requested by address; its id is read off the listing",
+wp_add(GC, "detail-page id for instruments that have a portal number but no id on file (seed or HP's status-source cell); several of these are among the pilot's instruments",
+       WS, "yes", "the detail page cannot be requested by address; its id is read off the listing",
        "data/crosswalk/portal_crosswalk.csv", n = nrow(no_det), ids = idlist(no_det$instrument_id))
 if (!is.null(te)) {
   te_blank <- te %>% filter(is.na(eif_class))
   wp_add(GC, "clause text for the master rows without a class, so that eif_class can be proposed by pattern for HP to confirm",
-         "yes for the proposals; no for HP's own reading of a clause from the treaty text",
+         "the R10 scrape proposes; HP confirms", "yes for the proposals; no for HP's own reading of a clause from the treaty text",
          "the rows are outside the dyad file; no model uses them", "output/review/hp_outstanding.csv (eif_class)",
          n = nrow(te_blank), ids = idlist(te_blank$instrument_id), other_source = "treaty text")
+  # master rows that have no rows in the dyad data, counted from the master sheet
+  te_only <- te %>% filter(!instrument_id %in% in_sample_ids)
+  te_only_num <- te_only$instrument_id[te_only$instrument_id %in% xw$instrument_id[!is.na(xw$portal_id)]]
+  wp_add(GC, sprintf("deposit records, status and termination date of master rows that have no rows in the dyad data: %d rows, %d of them with a portal number on file (%s), %d with a deposit_* class. The addendum's two expected cases, %s: %s",
+                     nrow(te_only), length(te_only_num), idlist(te_only_num), nrow(master_without_dyads),
+                     paste(A16_REVERSE_KNOWN, collapse = " and "),
+                     paste(sprintf("%s is %s", A16_REVERSE_KNOWN,
+                                   ifelse(A16_REVERSE_KNOWN %in% te_only$instrument_id,
+                                          paste0("among them, class ", coalesce(te$eif_class[match(A16_REVERSE_KNOWN, te$instrument_id)], "blank")),
+                                          "not among them")), collapse = "; ")),
+         WS, "yes", "not in any risk set", "eif_class_master sheet; output/hp_merge_log.txt (Addendum 16B reverse check)",
+         n = nrow(te_only), ids = sprintf("%d master rows", nrow(te_only)))
 }
-wp_add(GC, "deposit records, status and termination date of master rows that have no rows in the dyad data",
-       "yes", "not in any risk set", "output/hp_merge_log.txt (addendum 16B reverse check)",
-       n = length(A16_REVERSE_KNOWN), ids = idlist(A16_REVERSE_KNOWN))
 wp_add(GC, sprintf("the cutoff refresh: the analysis cutoff (%s) moves once, after R10 coverage is complete", d$d_cutoff[1]),
-       "yes", sprintf("%d deposit(s) dated after the cutoff are censored and %d instrument(s) with a later EIF count as not yet in force",
-                      n_beyond, nrow(eif_masked)),
-       "output/hp_merge_log.txt (cutoff discipline)", n = NA)
+       WS, "yes", sprintf("%d deposit(s) dated after the cutoff are censored and %d instrument(s) with a later EIF count as not yet in force",
+                          n_beyond, nrow(eif_masked)),
+       "output/hp_merge_log.txt (CUTOFF MASKING (addendum 16J))", n = NA)
+n_joint <- if (file.exists("data/hp_inputs/joint_instruments.csv"))
+  nrow(read.csv("data/hp_inputs/joint_instruments.csv", colClasses = "character")) else 0L
 wp_add(GC, c("Timor-Leste's accession records (2025-11-24), for a descriptive footnote; no Timor-Leste dyad enters a risk set",
-             "further joint instruments (one PDF under two instruments) and the upload stamps that bound the date of receipt"),
-       "yes", c("not in the data", "one joint instrument is on file by hand (data/hp_inputs/joint_instruments.csv)"),
-       "docs/R9_addendum16_dyad_layer_lineage_r10_pilot.md (Parts J, C and L)", n = NA)
+             "further joint instruments (one PDF under two instruments) and the upload stamps that bound the date of receipt",
+             "the list of instruments that are on the portal but not in the corpus, and of corpus instruments that are not on the portal"),
+       WS, "yes", c("not in the data",
+                    sprintf("%d joint instrument(s) on file by hand (data/hp_inputs/joint_instruments.csv)", n_joint),
+                    "no such list is on file; the listing as the pilot read it is a first view of it, not checked row by row"),
+       c(rep("docs/R9_addendum16_dyad_layer_lineage_r10_pilot.md (Parts J, C and L)", 2),
+         paste0("docs/R9_addendum16_dyad_layer_lineage_r10_pilot.md (Part L, after the pilot); ", INVENTORY)), n = NA)
 # D HP's passes
 clause_cols <- c("deadline_type", "eif_lag_clause_days", "external_pivots", "consent_act", "eif_trigger", "accession_open")
 wp_add(GD, "EIF verification pass: estimation-sample instruments whose EIF date HP has not examined",
-       "only where HP reads the EIF date on the portal", "the legacy EIF date is used",
+       WH, "only where HP reads the EIF date on the portal", "the legacy EIF date is used",
        "output/review/hp_outstanding.csv (eif_verify_flag)", n = ot("eif_verify_flag", "outstanding"),
        ids = ot("eif_verify_flag", "outstanding_ids"), other_source = "CIL")
 wp_add(GD, sprintf("clause pass: required cells still blank (%s)",
                    paste(sprintf("%s %s", clause_cols, vapply(clause_cols, ot, numeric(1), f = "outstanding")), collapse = ", ")),
-       "only where HP reads the clause on the portal", "blank cells keep the instrument on its code defaults",
+       WH, "only where HP reads the clause on the portal", "blank cells keep the instrument on its code defaults",
        "output/review/hp_outstanding.csv", n = sum(vapply(clause_cols, ot, numeric(1), f = "outstanding")),
        other_source = "treaty text, CIL")
 waiting <- bind_rows(wp) %>% arrange(group)
 write.csv(waiting, "output/review/waiting_on_portal.csv", row.names = FALSE, na = "")
 wsum <- waiting %>% group_by(group) %>% summarise(rows = n(), .groups = "drop")
-logit(sprintf("WHAT WAITS ON THE PORTAL (output/review/waiting_on_portal.csv): %s. Portal hold: %s.",
+logit(sprintf("WHAT WAITS ON THE PORTAL (output/review/waiting_on_portal.csv): %s. By whose task: %s. The rows are not additive (one portal page can settle several). Portal hold: %s.%s",
               paste(sprintf("%s -- %d row(s)", wsum$group, wsum$rows), collapse = "; "),
-              if (portal_hold) sprintf("IN FORCE since %s (%s): no request to the portal and no page saved from it since then is read, until HP lifts it", hold_since, HOLD_PATH)
-              else "none on file"))
+              paste(sprintf("%s %d", names(table(waiting$who)), as.integer(table(waiting$who))), collapse = "; "),
+              if (portal_hold) sprintf("IN FORCE, pages refused from %s (%s): no request to the portal, and no page saved from it since then is read, until HP lifts it", hold_since, HOLD_PATH)
+              else "none in force",
+              if (!is.null(suspect) && nrow(suspect))
+                sprintf(" Period(s) during which the portal was reported compromised, kept on file (%s): %s; pages captured inside are never read.",
+                        WINDOWS_PATH, paste(sprintf("%s to %s", suspect$refuse_from, coalesce(suspect$refuse_until, "(open)")), collapse = "; "))
+              else ""))
 
 # --- save -------------------------------------------------------------------
 gates <- do.call(rbind, gate_log)

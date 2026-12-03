@@ -15,8 +15,8 @@ All analysis in R. Run scripts in order from the repository root:
 | `03_discretion.R` | H3 delms models on the delegation-coded subsample | `output/tables/tab_cox_discretion.*` |
 | `04_robustness.R` | R6/accession sensitivity, time-varying divergence, deadline subset (final rule: `deadline_type == "hard"` only per the R9 addenda, with a presumptive-instruments footnote table; legacy `no_dl` proxy until HP inputs arrive), MI vs listwise, discrete-time cross-check; k-share and signature-anchored variants activate once HP supplies them; addendum 16G columns (anomaly exclusion, family-clustered SEs, family random effect alongside the member frailty, one dyad per deposit batch, deferral extension on, `avzcomplex` control) | `output/tables/tab_robustness*.txt`, `tab_robustness_a16.*`, `output/robustness_notes.txt` |
 | `05_exploratory.R` | Deadline-as-pivotality-patch test (R9 addendum 2): within rat_type 1, hard-deadline vs no-deadline hazards; exploratory only; activates after 00c merges `deadline_type` | `output/tables/tab_exploratory_deadline_rt1.txt`, `output/figures/fig_km_deadline_rt1.pdf` |
-| `r10_portal_pilot.R` | R10 pilot (addendum 16L): parse the pilot pages and run the four acceptance tests against HP's hand reads. The default parses pages saved under `data/portal/raw/` and never touches the network; `--online` (reachability check, then a polite cached fetch) is the only mode that makes a request. **On hold since 2026-11-29** (`data/portal/HOLD.txt`: HP reports the portal compromised): while that file exists the script makes no request and reads only pages captured before the hold. The pilot has not run (see `output/review/r10_pilot_status.txt`, `data/portal/raw/README.md`). `tests/test_r10_pilot.R` checks the script on made-up pages, with no network request | `data/portal/pilot_scope.csv`; once pages exist: `data/portal/pilot_instruments.csv`, `pilot_deposits.csv`, `output/review/r10_pilot_checks.csv`, `r10_pilot_mismatch.csv` |
-| `00d_instalment_report.R` | Run last. Assembles the nine-item instalment report of addendum 16K from the outputs above and from the previous instalment's committed outputs (read from git history) | `output/instalment_report.md`, `output/tables/composition_by_instalment.csv` |
+| `r10_portal_pilot.R` | R10 pilot (addendum 16L): read the portal pages of 36 instruments and run the four acceptance tests against HP's hand reads. The default parses the pages cached under `data/portal/raw/` and never touches the network; `--online` is the only mode that makes a request (robots.txt first, at most one request every two seconds, each page once, every request logged). **Ran on the portal on 2026-12-03**, after HP said it was functional again and allowed the host; the pages are cached, so a re-run asks nothing of the site. Results: `output/review/r10_pilot_status.txt`, `r10_pilot_mismatch.csv`, section 11 of the instalment report. Nothing from the pilot is written into final values or the template; the full scrape waits for HP's go-ahead. The period during which the portal was reported compromised (2026-11-29 to 2026-12-03) stays in `data/portal/suspect_windows.csv`: a page captured inside it is never read. `tests/test_r10_pilot.R` checks the script on made-up pages, with no network request. See `data/portal/raw/README.md` | `data/portal/pilot_scope.csv`, `pilot_instruments.csv`, `pilot_deposits.csv`, `pilot_listing_inventory.csv` (the whole listing as read); `output/review/r10_pilot_checks.csv`, `r10_pilot_mismatch.csv`, `r10_pilot_status.txt`, `r10_pilot_log.txt` |
+| `00d_instalment_report.R` | Run last. Assembles the instalment report: the nine items of addendum 16K, a section on HP's replies, the portal and what waits on it, and a section on the R10 pilot. Reads the outputs above, the previous instalment's committed outputs (from git history), `data/hp_inputs/hp_replies.csv`, `data/portal/suspect_windows.csv` and the pilot's result files | `output/instalment_report.md`, `output/tables/composition_by_instalment.csv` |
 
 `docs/case_illustrations.md` is the case-illustrations log (R9 addendum 8):
 manuscript-side vignettes surfaced during the clause pass and repairs, kept
@@ -68,9 +68,11 @@ and the sample loaders. `_template_io.R` holds the template readers shared by
   column; `output/review/hp_outstanding.csv` gives filled / applicable /
   outstanding per column; `output/review/note_pointers.csv` and
   `lineage_proposed.csv` wait for confirmation;
-  `output/review/waiting_on_portal.csv` lists everything that needs the
-  Secretariat's portal (HP's own reads, the pilot, the full scrape) and says
-  where CIL or the treaty text serves as well.
+  `output/review/waiting_on_portal.csv` lists what the merge can derive
+  from the data that needs the Secretariat's portal (single records wanted
+  from it, the pilot, the full scrape, HP's passes that use it in part),
+  says whose task each row is (`who`) and where CIL or the treaty text
+  serves as well. Its rows are not additive.
 
 **Blocked on HP inputs** (see the BLOCKED section of `output/repair_log.txt`):
 fill and return `data/hp_time_inputs_template.xlsx` — instrument names
@@ -107,7 +109,7 @@ the lifecycle layer (addendum 14, `docs/R9_addendum14_lifecycle.md`:
 `sunset_years` with derived `expired` status closing windows at
 EIF + validity — TAGP candidate 47 seeds it, Art VIII.4 reading pending;
 `not_yet_in_force` precedence forcing `d_eif_final = NA` — e-ASEAN
-candidate 49 seeded, Flight Crew Licensing MRA ID wanted; presumptive ×
+candidate 49 seeded, Flight Crew Licensing MRA identified as 52.12; presumptive ×
 rat_type 4 legitimized — Tourism MRA candidate 52.10 seeded, Art 9.2
 pending; optional `deadline_modality` and `parent_club_auth` tags),
 the crosswalk-and-verification layer (addendum 15,

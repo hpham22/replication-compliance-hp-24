@@ -166,6 +166,7 @@ F4. Deadline outcomes: 21 instrument(s) with a hard or presumptive deadline (15 
 
 F5. Closers -> output/tables/closers.csv (230 rows), closers_summary.csv
     Unanimity, in force: 56 instruments (54 with an ASEAN-internal pool; 2 with external pivots shown but not tallied; 0 closed by a same-day tie; 3 with the closing deposit or EIF after the cutoff).
+    On 2 of them a pool member has no deposit on record, so the member shown may not be the closer: 33.8 (shown: LAO; no record: KHM); 7 (shown: SGP; no record: MYS). The as-recorded tally counts them; the in-window tally leaves out those whose EIF is after the cutoff.
     Subset rule: 30 instruments with an activating (kth) depositor; 144 post-activation deposits.
     By member (ties counted for each tied member):
      member last_on_unanimity last_on_unanimity_in_window activating_on_subset
