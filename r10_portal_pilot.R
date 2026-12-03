@@ -25,18 +25,30 @@
 # dates the latest counts. Only HP lifts the hold (by saying so; the file is
 # then removed).
 #
-# Conduct (addendum 16L): robots.txt is honoured (wildcards, end anchors and
-# Crawl-delay included; an answer that is not a robots file stops the run); at
-# most one request every two seconds, counted from the previous answer; raw
-# HTML is cached under data/portal/raw/ with its fetch time; no address is
-# requested twice in a run and a cached page is never fetched again. If the
-# site cannot be reached the script stops, says so, and does NOT try another
-# route. Any answer other than "found", "not found" or a redirect inside the
-# host ends the requests of that run, and so do one unusable listing page, two
-# unusable pages in a row, or the same body under two names. After a run that
-# ended on a refusal, no new online run starts for an hour. A page that does
-# not look like the page asked for is not cached under the expected name (it
-# is set aside under raw/_rejected/).
+# Conduct (addendum 16L): robots.txt is honoured (wildcards, end anchors,
+# Crawl-delay and Request-rate included; an answer that is not a robots file,
+# or one that sets visiting hours, stops the run); at most one request every
+# two seconds, counted from the previous answer (across runs: from the end of
+# the second the fetch log gives); raw HTML is cached under data/portal/raw/
+# with its fetch time; no address is requested twice in a run (a fragment
+# does not make another address) and a cached page is never fetched again.
+# If the site cannot be reached the script stops, says so, and does NOT try
+# another route. Any answer other than "found", "not found" or a redirect
+# inside the host ends the requests of that run, and so do one unusable
+# listing page, two unusable pages in a row, or the same body under two
+# names. After a run whose requests ended early, for whatever reason, no new
+# online run starts for an hour; only a refusal by this environment's own
+# proxy (403 or 407 on its CONNECT: the site was never contacted) starts no
+# wait. A page is cached under a name only if it SAYS it is that page: a
+# listing page through its pager, a detail page through the feed link in its
+# source, the notes through their title; anything else is set aside under
+# raw/_rejected/. The record files (suspect_windows.csv, _provenance.csv) are
+# read before the first request. Every request is a line of
+# data/portal/raw/_fetch_log.csv, with the User-Agent it carried.
+# NOTHING IS TO BE FETCHED BY CALLING THIS SCRIPT'S FUNCTIONS DIRECTLY: only
+# `--online` sends requests, behind its checks (hold, wait, robots.txt, gap).
+# On 2026-12-03 three pages were fetched by direct calls of fetch_page()
+# while the layout was being learned; data/portal/raw/README.md says which.
 #
 # Nothing here is written into final values or into the template. Outputs:
 #   data/portal/pilot_scope.csv             which pages the pilot needs
@@ -56,10 +68,11 @@
 #
 # Exit status: 0 the pilot ran (or --scope); 1 an R error (a fault in this
 # script: the status line says so); 2 bad arguments; 3 hold in force; 4 the
-# site could not be reached, refused, or the last refusal is under an hour
-# old; 5 robots.txt forbids the run or cannot be read; 6 no page to read
-# (nothing saved; or the site answered but served no usable page);
-# 7 data/portal/raw/_provenance.csv or suspect_windows.csv cannot be read.
+# site could not be reached, refused, or a run ended early under an hour ago;
+# 5 robots.txt forbids the run or cannot be read; 6 no page to read (nothing
+# saved; or the site answered but served no usable page);
+# 7 data/portal/raw/_provenance.csv or suspect_windows.csv cannot be read
+# (the online mode then stops before any request).
 #
 # What the online mode asks of the site. (1) robots.txt. (2) The listing:
 # /search/ajax_list_data/1.html, then pages 2 to the last page its pager
@@ -69,45 +82,62 @@
 # id is on file (the crosswalk takes ids from the seed and from HP's
 # inst_status_source cells). (4) Once, the detail pages of the pilot
 # instruments without an id on file, found through the listing row that
-# carries their title. (5) The portal's explanatory notes (linked from every
-# page's header), kept for the record. With 18 listing pages that is about 55
-# requests; the cap is 80.
+# carries their title and signature date. (5) The portal's explanatory notes
+# (linked from every page's header), kept for the record. With 18 listing
+# pages that is about 55 requests; the cap is 80.
 #
 # THE PAGES, as first seen on 2026-12-03 (the parser was written before from
-# the addendum's description and adapted to these):
+# the addendum's description and adapted to these). They are UTF-8 and
+# declare no character set; the encoding is therefore stated when they are
+# read.
 #   A LISTING PAGE is a table headed No. | Name of Instrument (two columns
 #   wide) | Signature | Ratification/Acceptance/ Notification | Status. A row
 #   across the table names the pillar. An instrument's row holds its number
 #   ("20."), its title linked to the text PDF, the place (a link) and date of
 #   signature, the entry-into-force clause (the column headed "Ratification/
-#   Acceptance/ Notification"), and a status cell: the status ("In Force
-#   (IF)", "Not In Force (NIF)") linked to the detail page, followed by the
-#   EIF date. A sub-instrument's row has one cell more: an empty first cell,
-#   then its number ("20.10.") in the first of the title's two columns. A
-#   terminated instrument's status is plain text ("Terminated"): no link to a
-#   detail page and no date. The row's deposits stand inside an HTML comment
-#   in the status cell.
+#   Acceptance/ Notification"; many entries say only "Not Required"), and a
+#   status cell: the status ("In Force (IF)", "Not In Force (NIF)") linked to
+#   the detail page, followed by the EIF date. A sub-instrument's row has one
+#   cell more: an empty first cell, then its number ("20.10.") in the first
+#   of the title's two columns. A terminated instrument's status is plain
+#   text ("Terminated") without a link; a date beside it (2 of 44 such rows)
+#   may be the termination date and is kept apart (status_date), not taken
+#   for the EIF date. The row's deposits stand inside an HTML comment in the
+#   status cell, and every row carries a commented-out "Detail" cell whose
+#   link names its detail page, also where the status is not linked: that id
+#   is kept in a column of its own (detail_id_commented).
 #   THE NUMBER A ROW PRINTS IS ITS PLACE IN TODAY'S LISTING, not a key: it
 #   moves when the Secretariat adds an instrument. Rows are therefore matched
-#   on the detail-page id, else on the title; the number is compared and
-#   reported, and never matches a row by itself.
+#   on the detail-page id, else on the title together with the signature
+#   date; the number is compared and reported, and never matches a row by
+#   itself.
 #   A DETAIL PAGE shows "Instruments of Ratification" and a table No. |
-#   Member State | Date | Document Type (the type linked to the instrument's
-#   PDF, named by its upload time). Its <title> is the same on every page
-#   ("Document Detail"); the instrument's own title, signature, clause, status
-#   and EIF date stand in a commented-out block of the page source.
-#   What stands inside comments is read as a second witness only: it can
-#   confirm whose page a page is, and it is compared with the visible cells
+#   Member State | Date | Document Type. The type is linked to the
+#   instrument's PDF (named by its upload time) where one was uploaded; it
+#   can also be plain text, or empty. The page's <title> is the same on every
+#   page ("Document Detail"); the instrument's own title, signature date,
+#   clause, status and EIF date stand in a commented-out block of the page
+#   source, with a feed link that carries the page's own id.
+#   What stands inside comments is read as a second witness only: it
+#   confirms whose page a page is, and it is compared with the visible cells
 #   (the "portal:" lines of the checks file); the acceptance tests read the
 #   visible deposit table and the visible cells of the listing row.
-# tests/test_r10_pilot.R exercises the parser on made-up pages in this layout
-# (and in a plainer one); the pilot's run on the real pages is its test.
+#   NOT SEEN on the pilot's 36 pages, so not tested by it: a detail page
+#   whose deposit table is empty, and a party that is not one of the eleven
+#   states (the listing shows such parties under three rows).
+# tests/test_r10_pilot.R exercises the script on made-up pages in this layout
+# (and in a plainer one); the pilot's run on the real pages is the parser's
+# test, and an independent second reading of the cached pages agreed with it.
 # Dates on the pages are read day first (07/05/2025 is 7 May). Where the
 # parser cannot be sure what it read, the check is reported as "not tested",
-# never as agreeing: a "no record" row of the backlog agrees only on a page
-# whose deposit table was found under its heading, was read in full, and
-# whose title (on the page, in its source, or on the listing row that links
-# to it) fits this instrument better than any other on file. A table with no
+# never as agreeing. A page carries a test only if something confirms whose
+# page it is (the title and signature date in its source, or the listing row
+# that links to it) and its deposit table was found under its heading and
+# read in full; a listing row carries tests 3 and 4 only if its title and
+# signature date confirm it. A title is this instrument's only if it names
+# the same kind of instrument (a supplementary or amending instrument is not
+# its parent; "Protocol 2" is not "Protocol 1") and the signature date is the
+# one on file; without a date the words must be the same. A table with no
 # record agrees with "no record" only where its header row was recognised.
 # =============================================================================
 
@@ -124,7 +154,7 @@ env_or <- function(k, default) { v <- Sys.getenv(k, ""); if (nzchar(v)) v else d
 BASE <- "https://agreement.asean.org"
 HOST <- "agreement.asean.org"
 UA_TOKEN <- "asean-ratification-research-pilot"
-UA <- paste0(UA_TOKEN, "/0.4 (academic research; at most one request every 2 s)")
+UA <- paste0(UA_TOKEN, "/0.5 (academic research; at most one request every 2 s)")
 MIN_GAP <- 2            # seconds between two requests, counted from the previous answer
 MAX_REQUESTS <- 80      # hard cap for one run, redirect hops included
 TIMEOUT <- 40           # seconds
@@ -143,9 +173,18 @@ RAW <- file.path(PORTAL_DIR, "raw")
 REJECTED <- file.path(RAW, "_rejected")
 HOLD_FILE <- file.path(PORTAL_DIR, "HOLD.txt")
 # the repository's own hold: it binds the network whatever R10_PORTAL_DIR says
-REPO_HOLD <- file.path("data", "portal", "HOLD.txt")
+# (the repository is where this script lies, not where it is started from)
+script_dir <- function() {
+  a <- commandArgs(FALSE)
+  f <- sub("^--file=", "", a[grepl("^--file=", a)])
+  if (length(f) && basename(f[1]) == "r10_portal_pilot.R") dirname(normalizePath(f[1], mustWork = FALSE)) else getwd()
+}
+REPO_DIR <- script_dir()
+REPO_HOLD <- file.path(REPO_DIR, "data", "portal", "HOLD.txt")
 # the periods during which the portal was reported compromised (kept after a hold is lifted)
 WINDOWS_FILE <- file.path(PORTAL_DIR, "suspect_windows.csv")
+# the repository's own record of such periods: it counts whatever R10_PORTAL_DIR says
+REPO_WINDOWS <- file.path(REPO_DIR, "data", "portal", "suspect_windows.csv")
 PROV_FILE <- file.path(RAW, "_provenance.csv")
 FETCH_LOG <- file.path(RAW, "_fetch_log.csv")
 STATUS_FILE <- file.path(REVIEW_DIR, "r10_pilot_status.txt")
@@ -277,21 +316,26 @@ network_hold <- function() any(file.exists(unique(c(HOLD_FILE, REPO_HOLD))))
 input_problem <- function(file, why) stop(structure(class = c("r10_input", "error", "condition"),
                                                     list(message = why, call = NULL, file = file)))
 as_instant <- function(x) suppressWarnings(as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
-read_windows <- function() {
-  if (!file.exists(WINDOWS_FILE)) return(NULL)
-  w <- tryCatch(read_chr(WINDOWS_FILE), error = function(e) NULL)
+read_windows1 <- function(path) {
+  if (!file.exists(path)) return(NULL)
+  w <- tryCatch(read_chr(path), error = function(e) NULL)
   if (is.null(w) || !all(c("refuse_from", "refuse_until") %in% names(w)))
-    input_problem(WINDOWS_FILE, "it must be a CSV file with the columns refuse_from and refuse_until")
+    input_problem(path, "it must be a CSV file with the columns refuse_from and refuse_until")
   if (!nrow(w)) return(NULL)
   from <- strict_date(w$refuse_from)
-  if (any(is.na(from))) input_problem(WINDOWS_FILE, "a refuse_from date is missing or is not YYYY-MM-DD")
+  if (any(is.na(from))) input_problem(path, "a refuse_from date is missing or is not YYYY-MM-DD")
   until <- strict_date(w$refuse_until)
-  if (any(is.na(until) & !is.na(w$refuse_until))) input_problem(WINDOWS_FILE, "a refuse_until date is not YYYY-MM-DD")
+  if (any(is.na(until) & !is.na(w$refuse_until))) input_problem(path, "a refuse_until date is not YYYY-MM-DD")
   lifted <- as_instant(if ("lifted_at_utc" %in% names(w)) w$lifted_at_utc else rep(NA_character_, nrow(w)))
   # no moment on record: the script's own fetches count from the end of the first accepted day
   gap <- is.na(lifted) & !is.na(until)
   if (any(gap)) lifted[gap] <- as.POSIXct(paste(as.character(until[gap] + 1), "00:00:00"), tz = "UTC")
   data.frame(from = from, until = until, lifted_at = lifted, stringsAsFactors = FALSE)
+}
+read_windows <- function() {
+  # the periods on file in the working folder and in the repository itself
+  w <- do.call(rbind, lapply(unique(c(WINDOWS_FILE, REPO_WINDOWS)), read_windows1))
+  if (is.null(w) || !nrow(w)) NULL else unique(w)
 }
 window_reason <- function(date_txt, instant_txt, problem, windows) {
   # NA = the page may be read; otherwise why it is refused
@@ -302,11 +346,15 @@ window_reason <- function(date_txt, instant_txt, problem, windows) {
   inst <- as_instant(instant_txt)
   for (i in seq_len(nrow(windows))) {
     w <- windows[i, ]
+    # a page the script fetched is judged by its moment; a hand-saved page has
+    # only a day, and the day the hold was lifted is refused with the rest
+    # (nothing says at what hour of that day the page was saved)
     inside <- if (!is.na(inst)) d >= w$from && (is.na(w$lifted_at) || inst < w$lifted_at)
-              else d >= w$from && (is.na(w$until) || d < w$until)
-    if (inside) return(sprintf("captured %s, inside the period from %s to %s when the portal was reported compromised",
+              else d >= w$from && (is.na(w$until) || d <= w$until)
+    if (inside) return(sprintf("captured %s, inside the period from %s to %s when the portal was reported compromised%s",
                                if (!is.na(inst)) instant_txt else date_txt, as.character(w$from),
-                               if (is.na(w$until)) "(not yet closed)" else as.character(w$until)))
+                               if (is.na(w$until)) "(not yet closed)" else as.character(w$until),
+                               if (is.na(inst) && !is.na(w$until) && d == w$until) " (the day the hold was lifted: no time of day is on record for a hand-saved page)" else ""))
   }
   NA_character_
 }
@@ -347,7 +395,7 @@ read_prov <- function() {
   p[p == ""] <- NA_character_
   p
 }
-FETCH_COLS <- c("url", "file", "fetch_time_utc", "http_status", "outcome", "ended_run", "content_type", "bytes", "md5")
+FETCH_COLS <- c("url", "file", "fetch_time_utc", "http_status", "outcome", "ended_run", "content_type", "bytes", "md5", "user_agent")
 read_fetch_log <- function() {
   if (!file.exists(FETCH_LOG)) return(empty_df(FETCH_COLS))
   fl <- tryCatch(read_chr(FETCH_LOG), error = function(e) NULL)
@@ -385,8 +433,9 @@ capture_info <- function(files) {
     k <- if (is.na(why)) which.max(d) else NA_integer_
     data.frame(file = f, capture_time = if (is.na(why)) txt[k] else NA_character_,
                capture_date = if (is.na(why)) as.character(max(d)) else NA_character_,
-               # the moment of capture, where the script fetched the page itself
-               capture_instant = if (is.na(why) && is_fetch[k]) txt[k] else NA_character_,
+               # the moment of capture, where the script fetched the page itself:
+               # the latest fetch of this very file, whatever a provenance row adds
+               capture_instant = if (is.na(why) && any(is_fetch)) txt[is_fetch][which.max(t)] else NA_character_,
                capture_problem = why, stringsAsFactors = FALSE)
   })
   do.call(rbind, rows)
@@ -411,7 +460,8 @@ parse_robots <- function(raw_or_text, ua_token = UA_TOKEN) {
   lines <- trimws(sub("#.*$", "", lines))
   lines <- lines[nzchar(lines)]
   KEYS <- c(useragent = "user-agent", disallow = "disallow", disalow = "disallow", dissallow = "disallow",
-            dissalow = "disallow", allow = "allow", crawldelay = "crawl-delay", sitemap = "sitemap", host = "host")
+            dissalow = "disallow", allow = "allow", crawldelay = "crawl-delay", sitemap = "sitemap", host = "host",
+            requestrate = "request-rate", visittime = "visit-time")
   # rules before any User-agent line go to a group of their own, read as "*"
   groups <- list(list(agents = "*", disallow = character(0), crawl_delay = NA_real_))
   last_was_ua <- FALSE; n_directives <- 0L
@@ -429,10 +479,20 @@ parse_robots <- function(raw_or_text, ua_token = UA_TOKEN) {
           list(agents = character(0), disallow = character(0), crawl_delay = NA_real_)
       groups[[length(groups)]]$agents <- c(groups[[length(groups)]]$agents, tolower(val))
       last_was_ua <- TRUE
-    } else if (key %in% c("disallow", "allow", "crawl-delay")) {
+    } else if (key %in% c("disallow", "allow", "crawl-delay", "request-rate", "visit-time")) {
       last_was_ua <- FALSE
       g <- length(groups)
       if (key == "disallow") groups[[g]]$disallow <- c(groups[[g]]$disallow, val)
+      # not part of the standard, but a site that writes them means them:
+      # "Request-rate: 1/30" (one request in 30 seconds) is honoured as a
+      # delay; visiting hours are not interpreted, so they stop the run
+      if (key == "request-rate") {
+        m <- regmatches(val, regexec("^([0-9]+)\\s*/\\s*([0-9]+)\\s*([smhd]?)", tolower(val)))[[1]]
+        if (length(m) != 4 || as.numeric(m[2]) == 0) problem <- sprintf("its Request-rate line cannot be read ('%s')", val)
+        else groups[[g]]$crawl_delay <- max(c(groups[[g]]$crawl_delay,
+                                              as.numeric(m[3]) * c(s = 1, m = 60, h = 3600, d = 86400)[if (nzchar(m[4])) m[4] else "s"] / as.numeric(m[2])), na.rm = TRUE)
+      }
+      if (key == "visit-time") problem <- sprintf("it sets visiting hours ('%s'), which this script does not interpret", val)
       if (key == "crawl-delay") {
         num <- regmatches(val, regexpr("^[0-9]+(\\.[0-9]+)?", val))
         if (!length(num)) problem <- sprintf("its Crawl-delay line cannot be read ('%s')", val)
@@ -485,12 +545,14 @@ same_host <- function(url) {
 }
 canonical <- function(url) {                    # only for an address same_host() accepts
   p <- parse_target(url)
-  paste0("https://", HOST, if (!nzchar(p$rest)) "/" else if (startsWith(p$rest, "/")) p$rest else paste0("/", p$rest))
+  rest <- sub("#.*$", "", p$rest)               # a fragment is not part of what a server is asked for
+  paste0("https://", HOST, if (!nzchar(rest)) "/" else if (startsWith(rest, "/")) rest else paste0("/", rest))
 }
 url_path <- function(url) { p <- sub("^[A-Za-z]+://[^/?#]*", "", url); if (nzchar(p)) p else "/" }
 resolve_url <- function(loc, from) {
-  if (is.null(loc) || is.na(loc) || !nzchar(trimws(loc))) return(NA_character_)
-  tryCatch(xml2::url_absolute(trimws(loc), from), error = function(e) NA_character_)
+  tryCatch({
+    if (is.null(loc) || is.na(loc) || !nzchar(trimws(loc))) NA_character_ else xml2::url_absolute(trimws(loc), from)
+  }, error = function(e) NA_character_)
 }
 detail_id_in <- function(url) {
   m <- regmatches(url, regexec("/agreement/detail/([0-9]+)(\\.html?)?/?([?#].*)?$", url))[[1]]
@@ -536,13 +598,16 @@ http_get <- function(url, getter = NULL) {
        location = if (is.null(h[["location"]])) NA_character_ else h[["location"]],
        body = httr::content(r, "raw"))
 }
-log_fetch <- function(url, file, status, outcome, content_type = NA, bytes = NA, md5 = NA, ended_run = FALSE) {
+log_fetch <- function(url, file, status, outcome, content_type = NA, bytes = NA, md5 = NA, ended_run = FALSE, sent = TRUE) {
+  # one line per request (and per address that robots.txt kept from being
+  # requested: sent = FALSE). user_agent is what the request carried
   fl <- read_fetch_log()
   fl <- rbind(fl, data.frame(url = url, file = file, fetch_time_utc = now_utc(),
                              http_status = as.character(status), outcome = outcome,
                              ended_run = if (ended_run) "yes" else NA_character_,
                              content_type = as.character(content_type), bytes = as.character(bytes),
-                             md5 = as.character(md5), stringsAsFactors = FALSE))
+                             md5 = as.character(md5), user_agent = if (sent) UA else NA_character_,
+                             stringsAsFactors = FALSE))
   dir.create(RAW, showWarnings = FALSE, recursive = TRUE)
   write.csv(fl, FETCH_LOG, row.names = FALSE, na = "")
 }
@@ -565,8 +630,16 @@ polite_get <- function(url) {
 REDIRECTS <- c(301, 302, 303, 307, 308)
 html_doc <- function(x) {
   # a parsed document, or NULL when there is nothing to parse (an empty or
-  # blank file gives a document without a root, on which every query fails)
-  doc <- tryCatch(read_html(x), error = function(e) NULL)
+  # blank file gives a document without a root, on which every query fails).
+  # The portal's pages are UTF-8 and declare no character set, so the
+  # encoding is stated here: left to itself the HTML reader takes such a page
+  # for Latin-1 and turns one apostrophe (U+2019) into three wrong
+  # characters. Bytes that are not valid UTF-8 (a hand-saved page in another
+  # encoding) are left to the reader's own detection.
+  bytes <- tryCatch(if (is.raw(x)) x else if (is.character(x) && length(x) == 1 && file.exists(x)) readBin(x, "raw", file.size(x)) else NULL,
+                    error = function(e) NULL)
+  enc <- if (!is.null(bytes) && length(bytes) && !validUTF8(rawToChar(bytes[bytes != as.raw(0)]))) "" else "UTF-8"
+  doc <- tryCatch(read_html(x, encoding = enc), error = function(e) NULL)
   if (is.null(doc)) return(NULL)
   ok <- tryCatch(length(xml_find_all(doc, "//*")) > 0, error = function(e) FALSE)
   if (isTRUE(ok)) doc else NULL
@@ -591,30 +664,41 @@ pager_of <- function(doc) {
   list(active = if (length(act) == 1) act else NA_integer_, last = if (length(nums)) max(nums) else NA_integer_)
 }
 looks_like <- function(kind, body, content_type, expect_id = NA_character_) {
-  # is the answer the page that was asked for? A block, an error or a
-  # substitute page served with HTTP 200 must not be cached under its name.
-  # NA = it looks right; otherwise the reason it does not. For a listing page
-  # expect_id is its page number, for a detail page the id in its address.
+  # Is the answer the page that was asked for? A block, an error or another
+  # page served with HTTP 200 must not be cached under the expected name.
+  # NA = it is; otherwise the reason it is not. Each kind of page must SAY
+  # which page it is, in the way the portal's pages do:
+  #   a listing page  through its pager: exactly one page marked, and it is
+  #                   the page asked for (expect_id = the page number);
+  #   a detail page   through the feed link in its source, which carries the
+  #                   page's own id (expect_id = the id in the address);
+  #   the notes       through its title.
   if (!is.na(content_type) && !grepl("html", content_type, ignore.case = TRUE))
     return(sprintf("content type is %s, not HTML", content_type))
   if (length(body) < 200) return("the body is shorter than 200 bytes")
   doc <- html_doc(body)
   if (is.null(doc)) return("the body does not parse as HTML")
   hrefs <- html_attr(html_elements(doc, xpath = "//*[@href]"), "href")
+  titles <- txt(html_elements(doc, xpath = "//title"))
   if (kind == "listing") {
     if (!any(grepl("/agreement/detail/[0-9]+", hrefs))) return("no link to a detail page: not a listing page")
-    # the pager says which page this is: page 3 must not be saved as page 2
     shown <- pager_of(doc)$active
-    if (!is.na(expect_id) && !is.na(shown) && !identical(as.integer(expect_id), shown))
+    if (is.na(shown)) return("no pager, or a pager that marks more than one page: the page does not say which page of the listing it is")
+    if (!is.na(expect_id) && !identical(as.integer(expect_id), shown))
       return(sprintf("its pager marks page %d, not the page asked for (%s)", shown, expect_id))
   }
   if (kind == "detail") {
-    # something only a detail page has: the deposit heading, a link to a
-    # deposited instrument, or a link to its own address
-    own <- !is.na(expect_id) && any(grepl(sprintf("/agreement/detail/%s([^0-9]|$)", expect_id), hrefs))
-    if (length(html_elements(doc, xpath = HEADING_XPATH)) == 0 && !any(grepl("/media/download/", hrefs)) && !own)
-      return("neither the 'Instruments of Ratification' heading, nor a link to a deposited instrument, nor a link to its own address: not a detail page")
+    if (length(html_elements(doc, xpath = HEADING_XPATH)) == 0 && !any(grepl("^document detail", titles, ignore.case = TRUE)))
+      return("neither the 'Instruments of Ratification' heading nor the title of a detail page: not a detail page")
+    hidden <- unlist(lapply(commented_markup(doc), function(d) html_attr(html_elements(d, xpath = "//*[@href]"), "href")))
+    feed <- c(hrefs, hidden); feed <- feed[!is.na(feed) & grepl("/feed/detail/[0-9]+", feed)]
+    own <- unique(sub("^.*/feed/detail/([0-9]+).*$", "\\1", feed))
+    if (!length(own)) return("the page does not carry its own id (a detail page's source holds a feed link with it)")
+    if (!is.na(expect_id) && !expect_id %in% own)
+      return(sprintf("its own feed link names detail %s, not the page asked for (%s)", paste(own, collapse = ", "), expect_id))
   }
+  if (kind == "notes" && !any(grepl("explanatory", titles, ignore.case = TRUE)))
+    return("its title is not that of the explanatory notes")
   NA_character_
 }
 cached_file <- function(file) {
@@ -629,7 +713,20 @@ known_gone <- function(url) {
   fl <- read_fetch_log()
   any(fl$url %in% url & fl$http_status %in% c("404", "410"))
 }
+end_run_mark <- function() {
+  # the request on which the requests of a run ended is marked on the log: a
+  # new online run waits an hour after such a line, whatever ended the run
+  # (a refusal, a failure, or answers that were not the pages asked for)
+  fl <- read_fetch_log()
+  if (nrow(fl)) { fl$ended_run[nrow(fl)] <- "yes"; write.csv(fl, FETCH_LOG, row.names = FALSE, na = "") }
+}
 fetch_page <- function(url, file, kind, hops = 0L, asked = url) {
+  before <- net$halt
+  out <- fetch_page1(url, file, kind, hops, asked)
+  if (is.na(before) && !is.na(net$halt) && !identical(net$halt, "a hold is in force")) end_run_mark()
+  out
+}
+fetch_page1 <- function(url, file, kind, hops = 0L, asked = url) {
   # returns the outcome in words; a cached page is never fetched twice
   if (length(cached_file(file))) return("cached")
   if (!is.na(net$halt)) return(paste("not requested:", net$halt))
@@ -637,7 +734,7 @@ fetch_page <- function(url, file, kind, hops = 0L, asked = url) {
   url <- canonical(url)
   if (known_gone(url)) return("not requested: the log records this address as not found")
   if (!robots_allows(url_path(url), net$rules)) {
-    log_fetch(url, "", NA, "skipped: robots.txt disallows this address")
+    log_fetch(url, "", NA, "skipped: robots.txt disallows this address", sent = FALSE)
     return("skipped: robots.txt disallows this address")
   }
   r <- polite_get(url)
@@ -849,16 +946,31 @@ INSTRUMENT_WORDS <- "agreement|protocol|treaty|memorandum|arrangement|declaratio
 # ref: data frame (instrument_id, title, d_sign) of every instrument with a
 # title on file; build_scope() adds the titles' word lists once (`tokens`)
 ref_tokens <- function(ref) if (!is.null(ref[["tokens"]])) ref[["tokens"]] else lapply(ref$title, title_tokens)
+letters_only <- function(x) gsub("[^a-z0-9]", "", tolower(x))
 title_fit <- function(heading, ref, rt = ref_tokens(ref)) {
   # how a heading fits each title on file: s1, the share of the instrument's
   # title words that the heading carries; s2, the share of the heading's words
-  # that the instrument's title carries
+  # that the instrument's title carries. A title that is the heading letter
+  # for letter, spacing and punctuation apart, fits fully both ways ("Short
+  # Listing" on file, "Shortlisting" on the portal; "PrioritySectors")
   ct <- title_tokens(heading)
   if (length(ct) < 2) return(NULL)
-  list(heading = heading, n_words = length(ct),
-       s1 = vapply(rt, function(t) if (length(t)) mean(t %in% ct) else 0, numeric(1)),
-       s2 = vapply(rt, function(t) if (length(t)) mean(ct %in% t) else 0, numeric(1)))
+  s1 <- vapply(rt, function(t) if (length(t)) mean(t %in% ct) else 0, numeric(1))
+  s2 <- vapply(rt, function(t) if (length(t)) mean(ct %in% t) else 0, numeric(1))
+  hk <- kind_of(ct)
+  same_kind <- vapply(rt, function(t) identical(kind_of(t), hk), logical(1))
+  same <- nchar(letters_only(heading)) >= 12 & letters_only(ref$title) == letters_only(heading)
+  s1[same] <- 1; s2[same] <- 1; same_kind[same] <- TRUE
+  list(heading = heading, n_words = length(ct), s1 = s1, s2 = s2, same_kind = same_kind)
 }
+# Words that say WHICH instrument of a series a title names: a protocol to an
+# agreement, a supplementary or amending instrument, the second of two, the
+# protocol numbered 3. A heading and a title on file name the same instrument
+# only if they carry the same such words (a number counts as one).
+KIND_WORDS <- c("protocol", "supplementary", "amend", "amending", "amendment", "amended", "revised", "additional",
+                "memorandum", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
+                "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth")
+kind_of <- function(tokens) sort(unique(tokens[tokens %in% KIND_WORDS | grepl("^[0-9]+$", tokens)]))
 date_relation <- function(d, ref) {
   # the signature date read beside a heading against each instrument's
   # signing date on file: "same", "differs", or "unknown" where either is missing
@@ -868,28 +980,37 @@ date_relation <- function(d, ref) {
 }
 owners_of <- function(f, rel, ref) {
   # The instrument(s) on file that a heading and its signature date name.
-  # An instrument fits when the heading carries at least 80% of its title's
-  # words AND its signing date is not another day. Where the date is the same
-  # the title on file may be a short form of the heading; where no date can be
-  # compared the fit must hold both ways (at least half of the heading's words
-  # are the title's), or a short title would claim every longer title that
-  # contains it ("ASEAN Framework Agreement on Services" sits inside the title
-  # of each of its protocols). Among several, those with the same date come
-  # first, then the closest title. More than one id = they cannot be told apart.
-  fits <- f$s1 >= 0.8 & rel != "differs" & (rel == "same" | f$s2 >= 0.5)
+  # An instrument fits when (1) the heading carries at least 80% of its
+  # title's words, (2) heading and title name the same kind of instrument
+  # (see KIND_WORDS: "Supplementary Agreement to the Basic Agreement ..." is
+  # not the Basic Agreement, "Protocol 2 ..." is not "Protocol 1 ..."), and
+  # (3) its signing date is not another day. Where the date is the same the
+  # title on file may be a short form of the heading. Where no date can be
+  # compared the two must be the same words, neither more nor fewer: without
+  # a date a short title would claim every longer title that contains it
+  # ("ASEAN Framework Agreement on Services" sits inside the title of each of
+  # its protocols), and a general protocol's title would pass for the
+  # sectoral protocol whose title contains it. Among several, those with the
+  # same date come first, then the closest title. More than one id = they
+  # cannot be told apart.
+  fits <- f$s1 >= 0.8 & f$same_kind & rel != "differs" & (rel == "same" | (f$s1 == 1 & f$s2 == 1))
   if (!any(fits)) return(character(0))
   k <- which(fits)
   if (any(rel[k] == "same")) k <- k[rel[k] == "same"]
   k <- k[f$s1[k] == max(f$s1[k])]; k <- k[f$s2[k] == max(f$s2[k])]
   ref$instrument_id[k]
 }
-title_owner <- function(heading, ref, rt = ref_tokens(ref), d = NA) {
-  # the one instrument on file that this heading (with this signature date) names, or NA
-  if (is.null(heading) || length(heading) != 1 || is.na(heading) || !nzchar(heading)) return(NA_character_)
+title_owner <- function(heading, ref, rt = ref_tokens(ref), d = NA, closeness = FALSE) {
+  # the one instrument on file that this heading (with this signature date)
+  # names, or NA. closeness = TRUE: list(owner, s2), s2 being the share of the
+  # heading's words that the owner's title carries
+  none <- if (closeness) list(owner = NA_character_, s2 = NA_real_) else NA_character_
+  if (is.null(heading) || length(heading) != 1 || is.na(heading) || !nzchar(heading)) return(none)
   f <- title_fit(heading, ref, rt)
-  if (is.null(f)) return(NA_character_)
+  if (is.null(f)) return(none)
   o <- owners_of(f, date_relation(d, ref), ref)
-  if (length(o) == 1) o else NA_character_
+  if (length(o) != 1) return(none)
+  if (closeness) list(owner = o, s2 = f$s2[match(o, ref$instrument_id)]) else o
 }
 identify_title <- function(candidates, id, ref, dates = NULL) {
   # Is a page (or a row) this instrument's? candidates: the headings read;
@@ -915,7 +1036,7 @@ identify_title <- function(candidates, id, ref, dates = NULL) {
     if (is.null(f)) next
     rel <- date_relation(dates[j], ref)
     res[[length(res) + 1]] <- list(heading = cn, date = dates[j], own = owners_of(f, rel, ref), me_s1 = f$s1[me],
-                                   me_s2 = f$s2[me], me_rel = rel[me],
+                                   me_s2 = f$s2[me], me_rel = rel[me], me_kind = f$same_kind[me],
                                    inst_like = grepl(INSTRUMENT_WORDS, cn, ignore.case = TRUE) && f$n_words >= 3)
   }
   if (!length(res)) return(list(verdict = "unclear", note = "no heading long enough to compare", heading = NA_character_))
@@ -935,7 +1056,7 @@ identify_title <- function(candidates, id, ref, dates = NULL) {
   for (x in res) if (length(x$own) > 1)
     return(list(verdict = "unclear", note = sprintf("'%s' fits %s equally", x$heading, paste(x$own, collapse = " / ")),
                 heading = x$heading))
-  for (x in res) if (x$me_s1 >= 0.8 && x$me_rel == "differs")
+  for (x in res) if (x$me_s1 >= 0.8 && x$me_kind && x$me_rel == "differs")
     return(list(verdict = "unclear", heading = x$heading,
                 note = sprintf("'%s' reads like this instrument's title, but it is signed %s and the signing date on file is %s",
                                x$heading, x$date, ref$d_sign[me])))
@@ -961,7 +1082,7 @@ commented_markup <- function(node) {
   for (i in seq_along(cm)) {
     s <- xml_text(cm[[i]])
     if (is.na(s) || !grepl("<[A-Za-z]", s)) next
-    d <- tryCatch(read_html(paste0("<html><body>", s, "</body></html>")), error = function(e) NULL)
+    d <- tryCatch(read_html(paste0("<html><body>", enc2utf8(s), "</body></html>"), encoding = "UTF-8"), error = function(e) NULL)
     if (!is.null(d)) out[[length(out) + 1]] <- d
   }
   out
@@ -999,9 +1120,9 @@ listed_deposits <- function(node, row_key, file) {
   if (length(rows)) do.call(rbind, rows) else NULL
 }
 
-LISTING_COLS <- c("portal_id_page", "detail_id_page", "title", "text_pdf_url", "signature_cell",
+LISTING_COLS <- c("portal_id_page", "detail_id_page", "detail_id_commented", "title", "text_pdf_url", "signature_cell",
                   "d_signature", "eif_clause_text", "clause_like", "status_text", "eif_cell_text",
-                  "eif_cell_found", "eif_read_from", "d_eif", "row_parse", "n_cells", "n_fields",
+                  "eif_cell_found", "eif_read_from", "d_eif", "status_date", "row_parse", "n_cells", "n_fields",
                   "pillar", "n_listed_deposits", "row_key", "source_file", "capture_time")
 DEPOSIT_COLS <- c("page_detail_id", "member", "d_rat", "date_basis", "dates_in_row", "document_type",
                   "act_type", "act_two_named", "pdf_url", "upload_ts", "table_found_by", "source_file", "capture_time")
@@ -1024,22 +1145,46 @@ grid_of <- function(cells) {
   list(start = end - span + 1L, end = end, width = if (length(end)) end[length(end)] else 0L)
 }
 listing_row_df <- function(num, did, title, pdf_url, sig_cell, clause, status_txt, eif_txt, eif_found, eif_from,
-                           how, n_cells, pillar, n_dep, key, file) {
+                           how, n_cells, pillar, n_dep, key, file, did_commented = NA_character_) {
   d_eif <- if (is.na(eif_txt)) as.Date(NA) else first_date(eif_txt)
+  # The date that stands beside the status. Beside "In Force" it is the EIF
+  # date. Beside "Terminated" the portal mostly shows none, and where it
+  # shows one (2 of 44 rows on 2026-12-03) it may be the termination date:
+  # it is kept as status_date and NOT taken for the EIF date
+  status_date <- d_eif
+  if (eif_from %in% "status cell" && status_of(status_txt) %in% c("terminated", "expired")) {
+    d_eif <- as.Date(NA)
+    if (!is.na(status_date)) eif_from <- "status cell (terminated: the date beside the status is kept apart, as status_date)"
+  }
   d_sig <- if (!is.na(sig_cell)) first_date(sig_cell) else as.Date(NA)
   if (!is.na(clause) && !nzchar(clause)) clause <- NA_character_
   fields <- c(num, title, sig_cell, clause, eif_txt)
   data.frame(
     portal_id_page = if (is.na(num)) NA_character_ else sub("\\.$", "", clean_txt(num)),
     detail_id_page = if (!is.na(did) && grepl("^[0-9]+$", did)) did else NA_character_,
+    detail_id_commented = did_commented,
     title = title, text_pdf_url = pdf_url, signature_cell = sig_cell, d_signature = as.character(d_sig),
     eif_clause_text = clause,
     clause_like = as.character(!is.na(clause) && grepl(CLAUSE_WORDS, clause, ignore.case = TRUE)),
     status_text = status_txt, eif_cell_text = eif_txt, eif_cell_found = as.character(eif_found),
-    eif_read_from = eif_from, d_eif = as.character(d_eif), row_parse = how,
+    eif_read_from = eif_from, d_eif = as.character(d_eif), status_date = as.character(status_date), row_parse = how,
     n_cells = as.character(n_cells), n_fields = as.character(sum(!is.na(fields) & nzchar(fields))),
     pillar = pillar, n_listed_deposits = as.character(n_dep), row_key = key,
     source_file = basename(file), capture_time = NA_character_, stringsAsFactors = FALSE)
+}
+commented_detail_id <- function(tr) {
+  # Every listing row carries a commented-out cell with a "Detail" link to its
+  # detail page, also the rows whose status is not linked (terminated
+  # instruments). The id is read from it as a second source, kept in a
+  # column of its own; NA unless the comments of the row name exactly one id
+  ids <- character(0)
+  for (d in commented_markup(tr)) {
+    h <- html_attr(html_elements(d, xpath = "//a[contains(@href, '/agreement/detail/')]"), "href")
+    h <- h[grepl("/agreement/detail/[0-9]+", h)]
+    ids <- c(ids, sub("^.*/agreement/detail/([0-9]+).*$", "\\1", h))
+  }
+  ids <- unique(ids)
+  if (length(ids) == 1) ids else NA_character_
 }
 detail_id_of_link <- function(a) {
   did <- sub("^.*/agreement/detail/([0-9]+)(\\.html?)?.*$", "\\1", html_attr(a, "href"))
@@ -1230,7 +1375,8 @@ parse_listing <- function(file) {
       if (!is.null(ld)) deps[[length(deps) + 1]] <- ld
       out[[length(out) + 1]] <- listing_row_df(num, if (has_a) detail_id_of_link(a) else NA_character_, title, pdf_url,
                                                sig_cell, clause, status_txt, eif_txt, eif_found, eif_from, "header row",
-                                               length(ct), pillar, if (is.null(ld)) 0L else nrow(ld), k, file)
+                                               length(ct), pillar, if (is.null(ld)) 0L else nrow(ld), k, file,
+                                               did_commented = tryCatch(commented_detail_id(pr$tr), error = function(e) NA_character_))
     }
   }
   # links to detail pages outside a table with a usable header: the row rules
@@ -1506,15 +1652,23 @@ run_online <- function(sc) {
     ended <- fl[fl$ended_run %in% "yes", , drop = FALSE]
     if (nrow(ended)) {
       t_end <- as_time(ended$fetch_time_utc[nrow(ended)])
-      if (!is.na(t_end) && as.numeric(difftime(Sys.time(), t_end, units = "secs")) < COOL_OFF) {
-        set_status(paste0("WAIT ", today, ": the last online run ended at ", ended$fetch_time_utc[nrow(ended)], " on '",
+      if (is.na(t_end)) {
+        # the time of the last early stop cannot be read: the wait cannot be worked out, so no run starts
+        set_status(paste0("WAIT ", today, ": the fetch log marks a run that ended early, but the time on that line cannot be read ('",
+                          ended$fetch_time_utc[nrow(ended)], "'; it must be YYYY-MM-DDThh:mm:ssZ). No online run starts until ", FETCH_LOG,
+                          " is put right. Nothing was requested."))
+        finish(4)
+      }
+      if (as.numeric(difftime(Sys.time(), t_end, units = "secs")) < COOL_OFF) {
+        set_status(paste0("WAIT ", today, ": the last online run ended early at ", ended$fetch_time_utc[nrow(ended)], " on '",
                           ended$outcome[nrow(ended)], "'. No new online run before ",
                           format(t_end + COOL_OFF, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), ". Nothing was requested."))
         finish(4)
       }
     }
+    # the log keeps whole seconds: the last answer may be up to a second later than its line says
     t_last <- as_time(fl$fetch_time_utc[nrow(fl)])
-    if (!is.na(t_last)) net$last <- max(net$last, t_last)
+    if (!is.na(t_last)) net$last <- max(net$last, t_last + 1)
   }
   robots_url <- paste0(BASE, "/robots.txt")
   # reachability: one request for robots.txt, which the run needs anyway
@@ -1542,8 +1696,13 @@ run_online <- function(sc) {
     # a refusal by this environment's own proxy never reached the site: it is
     # logged, but it does not start the one-hour wait that a refusal by the
     # site does
-    by_proxy <- grepl("proxy|CONNECT tunnel", r$error, ignore.case = TRUE)
-    log_fetch(cur, "", NA, paste0("failed: ", r$error, if (by_proxy) " (refused by this environment's proxy; the site was not contacted)" else ""),
+    # only a 403 or 407 on the proxy's CONNECT is the environment refusing the
+    # host (the site was then never contacted, and no wait is started). Any
+    # other failure, a proxy's 502/503/504 included, may have reached the
+    # site: it counts as a failed request and starts the wait
+    by_proxy <- grepl("CONNECT tunnel failed, response 40[37]|code 40[37] from proxy", r$error, ignore.case = TRUE)
+    log_fetch(cur, "", NA, paste0("failed: ", r$error, if (by_proxy) " (refused by this environment's proxy; the site was not contacted)"
+                                  else if (grepl("proxy|CONNECT", r$error, ignore.case = TRUE)) " (an error at the proxy; whether the site was contacted is not known)" else ""),
               ended_run = !by_proxy)
     set_status(paste0("BLOCKED ", today, ": ", HOST, " cannot be reached from this environment (", r$error,
                       if (by_proxy) "; the environment's own proxy refuses the host, so the site was not contacted" else "",
@@ -1552,7 +1711,11 @@ run_online <- function(sc) {
   }
   st <- r$status
   if (st %in% c(404, 410)) {
-    log_fetch(cur, "", st, "no robots.txt on the site: no rules", r$content_type, length(r$body))
+    # the answer itself is kept, so that "the site has no robots.txt" can be checked later
+    dir.create(REJECTED, showWarnings = FALSE, recursive = TRUE)
+    writeBin(r$body, file.path(REJECTED, "robots_not_found.html"))
+    log_fetch(cur, "_rejected/robots_not_found.html", st, "no robots.txt on the site: no rules", r$content_type, length(r$body),
+              unname(tools::md5sum(file.path(REJECTED, "robots_not_found.html"))))
     net$rules <- list(disallow = character(0), crawl_delay = NA_real_)
   } else if (st != 200) {
     log_fetch(cur, "", st, "robots.txt not obtained", r$content_type, length(r$body), ended_run = TRUE)
@@ -1598,7 +1761,13 @@ run_online <- function(sc) {
   res <- c("listing 1" = fetch_page(listing_url(1), listing_file(1), "listing"))
   n_pages <- 1L
   cf <- cached_file(listing_file(1))
-  if (length(cf)) {
+  if (length(cf) && !length(readable_now(file.path(RAW, cf[1])))) {
+    # a first page saved while the portal was reported compromised, or without
+    # a capture date: what it says decides nothing, the listing is not fetched
+    net$halt <- sprintf("the saved first listing page (%s) may not be read (captured while the portal was reported compromised, or without a capture date on record), so the listing was not fetched; set the file aside to have it fetched afresh",
+                        cf[1])
+    net$halt_kind <- "content"
+  } else if (length(cf)) {
     d1 <- html_doc(file.path(RAW, cf[1]))
     last <- if (is.null(d1)) NA_integer_ else pager_of(d1)$last
     if (!is.na(last)) n_pages <- last
@@ -1633,7 +1802,7 @@ run_online <- function(sc) {
     }
   }
   # 4. the portal's own explanatory notes (what its columns and dates mean), once
-  res["explanatory notes"] <- fetch_page(paste0(BASE, NOTES_PATH), NOTES_FILE, "other")
+  res["explanatory notes"] <- fetch_page(paste0(BASE, NOTES_PATH), NOTES_FILE, "notes")
   tb <- table(sub(":.*$", "", res))
   cat(sprintf("Requests made: %d. Outcomes: %s.%s\n", net$n,
               paste(sprintf("%s %d", names(tb), as.integer(tb)), collapse = "; "),
@@ -1678,16 +1847,20 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                       earlier_record()))
     finish(3)
   }
+  # the record files (the periods of reported compromise, the capture dates of
+  # hand-saved pages) are read BEFORE any request: a run that cannot read
+  # them stops here, having asked nothing of the site
+  bad_input <- function(e) {
+    set_status(paste0("STOPPED ", today, ": ", if (is.null(e$file)) PROV_FILE else e$file, " cannot be read: ", conditionMessage(e),
+                      ". No page was read", if (ONLINE) " and no request was made" else "", ".", drop_results()))
+    finish(7)
+  }
+  windows <- tryCatch(read_windows(), r10_input = bad_input)
+  tryCatch(read_prov(), r10_input = bad_input)
   if (ONLINE) run_online(sc)
 
   all_files <- list.files(RAW, pattern = "^(listing.*|detail_[0-9]+)\\.html?$", full.names = TRUE,
                           ignore.case = TRUE)
-  bad_input <- function(e) {
-    set_status(paste0("STOPPED ", today, ": ", if (is.null(e$file)) PROV_FILE else e$file, " cannot be read: ", conditionMessage(e),
-                      ". No page was read.", drop_results()))
-    finish(7)
-  }
-  windows <- tryCatch(read_windows(), r10_input = bad_input)
   ci <- tryCatch(capture_info(all_files), r10_input = bad_input)
   # which saved pages may be read: under a hold, only pages captured before
   # it; and never a page captured inside a period of reported compromise
@@ -1794,8 +1967,19 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   owner_of <- function(did) sc$ids_on_file$instrument_id[sc$ids_on_file$detail_id %in% did]
   rt <- ref_tokens(ref)
   # the instrument on file that each row's title and signature date name, if they name one
-  listing$title_owner <- vapply(seq_len(nrow(listing)), function(k) title_owner(listing$title[k], ref, rt, listing$d_signature[k]),
-                                character(1))
+  tf <- lapply(seq_len(nrow(listing)), function(k) title_owner(listing$title[k], ref, rt, listing$d_signature[k], closeness = TRUE))
+  listing$title_owner <- vapply(tf, function(x) x$owner, character(1))
+  # One instrument, one row. A supplementary agreement signed the same day
+  # carries its parent's title inside its own, so two rows can name one
+  # instrument: the row whose title is the closer one keeps it, and the other
+  # is marked as containing that title
+  listing$title_contains <- rep(NA_character_, nrow(listing))
+  s2_row <- vapply(tf, function(x) x$s2, numeric(1))
+  for (o in unique(listing$title_owner[!is.na(listing$title_owner) & duplicated(listing$title_owner)])) {
+    k <- which(listing$title_owner %in% o)
+    best <- k[s2_row[k] == max(s2_row[k])]
+    if (length(best) == 1) { listing$title_contains[setdiff(k, best)] <- o; listing$title_owner[setdiff(k, best)] <- NA_character_ }
+  }
   inst <- scope %>% select(instrument_id, portal_id, detail_id_on_file = portal_detail_id,
                            detail_id_source, short_title)
   ix <- rep(NA_integer_, nrow(inst)); how <- rep(NA_character_, nrow(inst)); row_title <- rep(NA_character_, nrow(inst))
@@ -1852,6 +2036,10 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
         pick <- NA_integer_; via_how <- NA_character_
       }
     }
+    if (!is.na(pick) && !row_title[i] %in% "confirmed")
+      add_check(TX, id, NA, ref$title[match(id, ref$instrument_id)], listing$title[pick], "not tested",
+                sprintf("the listing row matched by its %s could not be confirmed as this instrument's by its title and signature date (%s); it is kept for the record and carries no test",
+                        via_how, tv$note))
     if (!is.na(pick)) {
       pg <- listing$portal_id_page[pick]; on_file <- inst$portal_id[i]
       add_check(TX, id, NA, coalesce(on_file, "none on file"), pg,
@@ -1864,12 +2052,17 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                 if (is.na(d_row) || is.na(d_file)) "not tested" else if (identical(d_row, d_file)) "same" else "DIFFERS",
                 "signing date on file vs the signature date on this instrument's listing row")
       others <- setdiff(by_num, pick)
-      if (length(by_id) >= 1 && length(others))
+      if (length(by_id) >= 1 && length(others)) {
+        # whose row prints the number that is on file for this instrument?
+        o_id <- vapply(others, function(k) { o <- unique(c(owner_of(listing$detail_id_page[k]), listing$title_owner[k])); o <- o[!is.na(o)]
+                                             if (length(o)) paste0("corpus ", paste(o, collapse = "/")) else "an instrument not on file" }, character(1))
+        whose <- paste(sprintf("%s ('%s')", o_id, substr(coalesce(listing$title[others], "no title"), 1, 70)), collapse = "; ")
         add_check(TX, id, NA, sprintf("detail %s", inst$detail_id_on_file[i]),
                   paste("detail", paste(unique(coalesce(listing$detail_id_page[others], "no link")), collapse = ", ")),
                   if (identical(pg, on_file)) "DIFFERS" else "listed",
-                  if (identical(pg, on_file)) sprintf("another listing row prints portal number %s but links to a different detail page", on_file)
-                  else sprintf("portal number %s, on file for this instrument, now stands on another row (the listing has moved)", on_file))
+                  if (identical(pg, on_file)) sprintf("another listing row prints portal number %s but links to a different detail page: the row of %s", on_file, whose)
+                  else sprintf("portal number %s, on file for this instrument, is printed today on the row of %s", on_file, whose))
+      }
     }
     ix[i] <- pick; how[i] <- via_how
   }
@@ -1929,20 +2122,25 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                     # a page whose own headings name two instruments is not vouched for by a listing row
                     ifelse(row_confirms & !grepl("^the headings disagree", coalesce(pages$title_note, "")),
                            "confirmed by the listing row that links to the page", "not confirmed"))))
-  # a page can carry a test only if its deposit table was found under its
-  # heading and read in full, and its title is not another instrument's. The
-  # table must show at least one member row, or else be EMPTY in a way that
-  # can be told from "not read": its header row was recognised (it names the
-  # member and the date column) and no other row follows
+  pages$identity <- as.character(pages$identity); pages$title_note <- as.character(pages$title_note)
+  confirmed_pg <- grepl("^confirmed", ifelse(is.na(pages$identity), "", pages$identity))
+  # A page can carry a test only if (1) something confirms whose page it is:
+  # the title and signature date in its own source, or the listing row that
+  # links to it (on the portal every detail page carries both, so a page that
+  # nothing identifies is not a page to compare records with); (2) its
+  # deposit table was found under its heading and read in full. The table
+  # must show at least one member row, or else be EMPTY in a way that can be
+  # told from "not read": its header row was recognised (it names the member
+  # and the date column) and no other row follows
   hdr_cols <- coalesce(pages$header_cols, "")
   pages$table_empty <- pages$table_found_by %in% "heading" & num_id(pages$n_member_rows) == 0 &
     num_id(pages$n_unread_rows) == 0 & grepl("member", hdr_cols) & grepl("date", hdr_cols)
   pages$usable <- !is.na(pages$instrument_id) & pages$table_found_by %in% "heading" &
-    (num_id(pages$n_member_rows) >= 1 | pages$table_empty) & num_id(pages$n_unread_rows) == 0 &
-    !pages$identity %in% "contradicted"
+    (num_id(pages$n_member_rows) >= 1 | pages$table_empty) & num_id(pages$n_unread_rows) == 0 & confirmed_pg
   pages$why_not <- case_when(
     is.na(pages$instrument_id) ~ "the page is not linked to a pilot instrument",
     pages$identity %in% "contradicted" ~ paste0("the page carries another instrument's title (", pages$title_note, ")"),
+    !confirmed_pg ~ paste0("nothing confirms that this is the instrument's page: neither the title and signature date in its source nor a listing row that links to it name this instrument (", ifelse(is.na(pages$title_note), "no title read", pages$title_note), ")"),
     !pages$table_found_by %in% "heading" ~ paste0("deposit table not read under its heading (", pages$table_found_by, ")"),
     num_id(pages$n_unread_rows) > 0 ~ paste0(pages$n_unread_rows, " row(s) of the deposit table could not be read: ", coalesce(pages$unread_rows, "")),
     num_id(pages$n_member_rows) < 1 & !pages$table_empty ~ "the deposit table on the page has no member row, and no header row from which an empty table could be told",
@@ -1987,9 +2185,9 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                           detail_block_d_eif = block_d_eif, detail_block_d_signature = block_d_signature),
               by = "instrument_id") %>%
     select(instrument_id, portal_id, portal_id_page, portal_detail_id, detail_id_on_file, detail_id_source,
-           detail_id_page, listing_row, matched_by, short_title, title, title_vs_file, pillar, text_pdf_url,
+           detail_id_page, detail_id_commented, listing_row, matched_by, short_title, title, title_vs_file, pillar, text_pdf_url,
            signature_cell, d_signature, eif_clause_text, clause_like, status_text, status_norm,
-           eif_cell_text, eif_cell_found, eif_read_from, d_eif, n_listed_deposits, row_parse, row_key, source_file, capture_time,
+           eif_cell_text, eif_cell_found, eif_read_from, d_eif, status_date, n_listed_deposits, row_parse, row_key, source_file, capture_time,
            detail_file, detail_table_found_by, detail_member_rows, detail_unread_rows, detail_table_empty, detail_identity,
            detail_title_note, detail_usable, detail_capture_time, detail_block_title, detail_block_status,
            detail_block_d_eif, detail_block_d_signature)
@@ -2008,11 +2206,14 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   inv_out <- data.frame(
     listing_file = inv$source_file, pillar = inv$pillar,
     portal_label_today = ifelse(is.na(inv$portal_id_page), NA_character_, paste("portal", inv$portal_id_page)),
-    portal_id_today = inv$portal_id_page, detail_id = inv$detail_id_page, title = inv$title,
+    portal_id_today = inv$portal_id_page, detail_id = inv$detail_id_page,
+    detail_id_commented = inv$detail_id_commented, title = inv$title,
     d_signature = inv$d_signature, status_text = inv$status_text, status_norm = status_of(inv$status_text),
-    d_eif = inv$d_eif, clause_chars = ifelse(is.na(inv$eif_clause_text), 0L, nchar(inv$eif_clause_text)),
+    d_eif = inv$d_eif, status_date = inv$status_date,
+    clause_chars = ifelse(is.na(inv$eif_clause_text), 0L, nchar(inv$eif_clause_text)),
     n_listed_deposits = inv$n_listed_deposits,
     instrument_by_detail_id = inv_id, instrument_by_title = inv$title_owner,
+    title_contains_title_of = inv$title_contains,
     portal_id_on_file = unname(xw_num[coalesce(inv_id, inv$title_owner)]),
     in_pilot = coalesce(inv_id, inv$title_owner) %in% scope$instrument_id,
     capture_time = inv$capture_time, stringsAsFactors = FALSE)
@@ -2028,7 +2229,11 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in seq_len(nrow(inst_out))) {
     id <- inst_out$instrument_id[i]
     p <- pg1[pg1$instrument_id %in% id, , drop = FALSE]
-    if (!inst_out$listing_row[i] || !nrow(p) || p$identity %in% "contradicted") next
+    if (!inst_out$listing_row[i] || !inst_out$title_vs_file[i] %in% "confirmed" || !nrow(p) || p$identity %in% "contradicted") next
+    add_check(TI, id, NA, coalesce(inst_out$detail_id_page[i], "no link"), coalesce(inst_out$detail_id_commented[i], "none"),
+              if (identical(inst_out$detail_id_page[i], inst_out$detail_id_commented[i])) "same"
+              else if (is.na(inst_out$detail_id_page[i]) || is.na(inst_out$detail_id_commented[i])) "listed" else "DIFFERS",
+              "detail-page id: the row's visible link (expected) against the row's commented-out Detail cell (scraped)")
     if (!all(is.na(c(p$block_title, p$block_status_text, p$block_eif_text, p$block_clause, p$block_d_signature)))) {
       two <- function(what, a, b) add_check(TI, id, NA, coalesce(a, "none"), coalesce(b, "none"),
                                            if (identical(coalesce(a, "none"), coalesce(b, "none"))) "same" else "DIFFERS",
@@ -2100,8 +2305,8 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                                                   "not tested", "the document's label names two acts, so the act type could not be compared")
       else if (is.na(r1$act_type)) add_check(tst, b$instrument_id, b$member, b$act_type,
                                         ifelse(is.na(r1$document_type), "empty", paste0("'", r1$document_type, "'")),
-                                        "not tested",
-                                        if (is.na(r1$document_type)) "the Document Type cell of the portal's row is empty (no document is listed), so the act type could not be compared"
+                                        if (is.na(r1$document_type)) "listed" else "not tested",
+                                        if (is.na(r1$document_type)) "the Document Type cell of the portal's row is empty (the portal lists no document for this deposit), so there is no act type to compare"
                                         else "the Document Type on the row names no act, so the act type could not be compared")
       else add_check(tst, b$instrument_id, b$member, b$act_type, r1$act_type,
                      if (identical(b$act_type, r1$act_type)) "same" else "DIFFERS", "act type (Document Type)")
@@ -2149,9 +2354,13 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                 "the member has no row in the table, but nothing confirms that this is the instrument's page"); next
     }
     with <- c(if (identical(shown, hp)) "HP's read", if (!is.na(leg) && identical(shown, leg)) "the legacy file")
+    # does the legacy file's date stand under this member on another page read here? (a block of dates copied from a sibling)
+    elsewhere <- if (is.na(leg) || identical(shown, leg)) character(0) else
+      unique(good$instrument_id[good$member %in% b$member & good$d_rat %in% leg & !good$instrument_id %in% b$instrument_id])
     add_check(TB, b$instrument_id, b$member, both, shown, "listed",
-              if (length(with)) paste0("backlog hold: the portal agrees with ", paste(with, collapse = " and "))
-              else "backlog hold: the portal agrees with neither HP's read nor the legacy file")
+              paste0(if (length(with)) paste0("backlog hold: the portal agrees with ", paste(with, collapse = " and "))
+                     else "backlog hold: the portal agrees with neither HP's read nor the legacy file",
+                     if (length(elsewhere)) sprintf("; the legacy file's date %s is this member's record on the portal page of %s", leg, paste(elsewhere, collapse = ", ")) else ""))
   }
 
   # ---- acceptance test 3: status and EIF date against HP's entries ----
@@ -2174,11 +2383,17 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     for (i in seq_len(nrow(cmp))) {
       id <- cmp$instrument_id[i]
       if (!cmp$listing_row[i]) { add_check(T3, id, NA, NA, NA, "not tested", "listing row not available or not identified"); next }
+      if (!cmp$title_vs_file[i] %in% "confirmed") {
+        add_check(T3, id, NA, NA, NA, "not tested", "the listing row is not confirmed as this instrument's by its title and signature date (see the crosswalk lines)"); next
+      }
+      on_hp_file <- id %in% fi$instrument_id        # an instrument outside the dyad file has no entry of HP's at all
       # status, both directions
       if (is.na(cmp$status_norm[i]))
         add_check(T3, id, NA, cmp$hp_status[i], paste0("'", cmp$status_text[i], "'"), "not tested", "status wording on the row not recognised")
       else if (is.na(cmp$hp_status[i]))
-        add_check(T3, id, NA, "blank", cmp$status_norm[i], "listed", "status: HP's cell is blank; the portal's value is shown for information")
+        add_check(T3, id, NA, if (on_hp_file) "blank" else "not in the dyad file", cmp$status_norm[i], "listed",
+                  if (on_hp_file) "status: HP's cell is blank; the portal's value is shown for information"
+                  else "status: the instrument is not in the dyad file, so HP has no entry; the portal's value is shown for information")
       else add_check(T3, id, NA, cmp$hp_status[i], cmp$status_norm[i],
                      if (identical(cmp$hp_status[i], cmp$status_norm[i])) "same" else "DIFFERS",
                      sprintf("status (the portal's wording: '%s')", cmp$status_text[i]))
@@ -2191,8 +2406,18 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                else if (found && (is.na(ecell) || !grepl("[0-9]", ecell))) "none shown"
                else NA_character_
       why_unread <- if (!found) "the EIF date cell was not identified on the row" else sprintf("the EIF cell was not read ('%s')", ecell)
+      # a terminated row: the date beside the status may be the termination date
+      term_date <- cmp$status_norm[i] %in% c("terminated", "expired") && !is.na(cmp$status_date[i]) && is.na(cmp$d_eif[i])
+      if (term_date) {
+        add_check(T3, id, NA, if (cmp$hp_examined[i]) coalesce(cmp$hp_eif[i], "none") else "not examined",
+                  sprintf("terminated; the date beside the status is %s", cmp$status_date[i]), "listed",
+                  "EIF date: the portal marks the instrument terminated, and the date beside that status may be the termination date; it is not taken for the EIF date")
+        next
+      }
       if (!cmp$hp_examined[i])
-        add_check(T3, id, NA, "not examined", coalesce(shown, "not read"), "listed", "EIF date: HP has not examined this EIF; the portal's value is shown for information")
+        add_check(T3, id, NA, if (on_hp_file) "not examined" else "not in the dyad file", coalesce(shown, "not read"), "listed",
+                  if (on_hp_file) "EIF date: HP has not examined this EIF; the portal's value is shown for information"
+                  else "EIF date: the instrument is not in the dyad file, so HP has no entry; the portal's value is shown for information")
       else if (is.na(shown))
         add_check(T3, id, NA, coalesce(cmp$hp_eif[i], "none"), NA, "not tested", paste0("EIF date: ", why_unread))
       else add_check(T3, id, NA, coalesce(cmp$hp_eif[i], "none"), shown,
@@ -2229,6 +2454,9 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in seq_len(nrow(inst_out))) {
     id <- inst_out$instrument_id[i]
     if (!inst_out$listing_row[i]) { add_check(T4, id, NA, "clause text", NA, "not tested", "listing row not available or not identified"); next }
+    if (!inst_out$title_vs_file[i] %in% "confirmed") {
+      add_check(T4, id, NA, "clause text", NA, "not tested", "the listing row is not confirmed as this instrument's by its title and signature date (see the crosswalk lines)"); next
+    }
     cl <- inst_out$eif_clause_text[i]
     if (is.na(cl) || !nzchar(cl)) add_check(T4, id, NA, "clause text", NA, "DIFFERS", "MISSING: no clause text on the row")
     else if (grepl("^(not required|n/?a|none|-+)\\.?$", cl, ignore.case = TRUE))
@@ -2271,20 +2499,27 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
             row.names = FALSE, na = "")
   # tests 1 and 4 must hold: PASS or FAIL. Tests 2 and 3 are comparisons whose
   # differences are listed for HP: they are not passed or failed
-  verdict <- function(tst, must) {
+  verdict <- function(tst, must, of = "") {
+    # counts are COMPARISONS (a record with a date and a document type gives
+    # two); "shown for information" are lines where one side has nothing to
+    # compare (HP's cell is blank, the portal's cell is empty, a member HP's
+    # notes do not cover): they are neither agreements nor differences
     x <- chk[chk$test == tst & chk$result != "listed", , drop = FALSE]
+    nl <- sum(chk$test == tst & chk$result == "listed")
     n <- sub(" .*$", "", tst)
     if (!nrow(x)) return(sprintf("%s: NOT RUN (no check made)", n))
     nd <- sum(x$result == "DIFFERS"); nn <- sum(x$result == "not tested"); ns <- sum(x$result == "same")
-    if (must) sprintf("%s: %s (%d agree, %d differ, %d not tested)", n,
-                      if (nd > 0) "FAIL" else if (nn > 0) "INCOMPLETE" else "PASS", ns, nd, nn)
-    else sprintf("%s: %s, %d difference(s) listed (%d agree, %d not tested)", n,
-                 if (nn > 0) "INCOMPLETE" else "COMPARED", nd, ns, nn)
+    info <- if (nl) sprintf("; %d more line(s) shown for information", nl) else ""
+    if (must) sprintf("%s: %s (%d comparison(s)%s agree, %d differ, %d not tested%s)", n,
+                      if (nd > 0) "FAIL" else if (nn > 0) "INCOMPLETE" else "PASS", ns, of, nd, nn, info)
+    else sprintf("%s: %s, %d difference(s) listed (%d comparison(s)%s agree, %d not tested%s)", n,
+                 if (nn > 0) "INCOMPLETE" else "COMPARED", nd, ns, of, nn, info)
   }
   rest <- chk[!chk$test %in% c(T1, T2, T3, T4), , drop = FALSE]
   other <- rest[rest$result %in% "DIFFERS", , drop = FALSE]
   two_ways <- chk[chk$test %in% c(TI, TL), , drop = FALSE]
-  n_unconf <- sum(pages$usable & !grepl("^confirmed", pages$identity))
+  n_unconf <- sum(!is.na(pages$instrument_id) & !pages$usable & pages$identity %in% "not confirmed" & pages$table_found_by %in% "heading" &
+                    num_id(pages$n_unread_rows) == 0)
   # the portal numbers of the pilot's rows: how many still print the number on file
   nx <- chk[chk$test == TX & grepl("^portal number on file vs", chk$note), , drop = FALSE]
   set_status(paste0(
@@ -2297,9 +2532,12 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
             sum(inst_out$listing_row), nrow(inst_out),
             if (nrow(nx)) sprintf(" (%d of them print the portal number on file, %d another number)", sum(nx$result == "same"), sum(nx$result == "DIFFERS")) else "",
             sum(inst_out$detail_usable %in% TRUE),
-            if (n_unconf) sprintf(" (%d of them without a confirmed title: their 'no record' rows are not tested)", n_unconf) else "",
+            if (n_unconf) sprintf(" (%d more could be read but nothing confirms whose page they are: not used)", n_unconf) else "",
             nrow(dep)),
-    "Test ", verdict(T1, TRUE), ". Test ", verdict(T2, FALSE), ". Test ", verdict(T3, FALSE), ". Test ", verdict(T4, TRUE), ". ",
+    "Test ", verdict(T1, TRUE, sprintf(" on %d record(s)", sum(bk$basis %in% "table"))),
+    ". Test ", verdict(T2, FALSE, sprintf(" on %d record(s)", sum(!bk$basis %in% "table"))),
+    ". Test ", verdict(T3, FALSE, sprintf(" on %d instrument(s)", nrow(inst_out))),
+    ". Test ", verdict(T4, TRUE, sprintf(" on %d instrument(s)", nrow(inst_out))), ". ",
     sprintf("Other differences: %d", nrow(other)),
     if (nrow(other)) paste0(" (", paste(sprintf("%s: %d", names(table(other$test)), as.integer(table(other$test))), collapse = "; "), ")") else "",
     sprintf("; other checks not made: %d. ", sum(rest$result %in% "not tested")),

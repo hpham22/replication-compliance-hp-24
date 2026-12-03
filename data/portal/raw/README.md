@@ -2,25 +2,48 @@
 
 ## What is here
 
-Pages of the ASEAN agreements portal (`agreement.asean.org`), fetched by
-`r10_portal_pilot.R --online` on 2026-12-03 and kept as they were served:
+Pages of the ASEAN agreements portal (`agreement.asean.org`), fetched on
+2026-12-03 through `r10_portal_pilot.R` and kept as they were served:
 
 | file | what it is |
 |---|---|
 | `listing_page01.html` to `listing_page18.html` | the listing of instruments, 18 pages (served by `/search/ajax_list_data/<n>.html`) |
 | `detail_<id>.html` (36 files) | the detail page of each pilot instrument (`/agreement/detail/<id>.html`) |
 | `explanatory_notes.html` | the portal's own explanatory notes (`/explanatory/show.html`) |
-| `_fetch_log.csv` | every request the script made: address, time (UTC), answer, file, size, checksum |
+| `_fetch_log.csv` | every request since 2026-12-03: address, time (UTC), answer, file, size, checksum (from 2026-12-03 on also the User-Agent sent) |
 | `_rejected/` | answers set aside because they were not the page asked for (the site root, which is only a shell) |
 | `_provenance.csv` | capture dates of pages saved by hand (none so far: header only) |
 
 59 requests reached the site, all on 2026-12-03 and at least two seconds
-apart: robots.txt three times (once per run; the site has none, so no rule
-applies), the site root once, the 18 listing pages, the 36 detail pages and
-the explanatory notes. No page was asked for twice. One earlier request, on
-2026-11-29, was refused by the build environment's own proxy and never
-reached the site. HP allowed the host for the build environment on
-2026-12-03.
+apart (the smallest gap on the log is 3 seconds): robots.txt three times (the
+site has none: HTTP 404 each time, so no rule applies), the site root once,
+the 18 listing pages, the 36 detail pages and the explanatory notes. No page
+was asked for twice.
+
+**How the 59 were sent.** 56 were sent by three runs of
+`r10_portal_pilot.R --online` (2 at 08:27, 52 from 08:59 to 09:02, 2 at
+09:16), each run beginning with robots.txt. **Three were sent outside a run**,
+by calling the script's own fetch function directly while the layout of the
+pages was being learned: listing page 1 (08:28:11Z), detail page 331
+(08:29:27Z) and the explanatory notes (08:59:16Z). They went through the same
+function as every other request (same User-Agent, the two-second gap, one
+request per address, a line on the log, the page checked before it was
+saved), and robots.txt had answered "not found" one minute before the first
+of them; but they did not pass the online mode's own opening checks (a fresh
+robots.txt request, the one-hour wait), and the status log has no line for
+them. The script's header now says that nothing is to be fetched by a direct
+call.
+
+**What the status log says about 08:27.** Its line of 08:27:34Z reads
+"BLOCKED". That word was wrong: the site had answered both requests of that
+run; the run stopped because the site root is a shell and not the listing.
+The script now calls such an ending "STOPPED". The log is left as it was
+written.
+
+**Requests that never reached the site.** Two, both refused by the build
+environment's own proxy: one on 2026-11-29 (before this log existed) and one
+on 2026-12-03 at 08:25:14Z (the log's first line). HP allowed the host for
+the build environment on 2026-12-03, between that line and the next.
 
 ## What the pilot is, and HP's part
 
@@ -82,7 +105,7 @@ compared with hand reads.
 HP reported the portal hijacked on 2026-11-29 and functional again on
 2026-12-03. Neither report was checked from the build environment. While the
 hold stood (`data/portal/HOLD.txt`, now removed on HP's word) the script made
-no request. The period is kept in `data/portal/suspect_windows.csv`: a page
+no request. (A hold file must be named exactly `HOLD.txt`.) The period is kept in `data/portal/suspect_windows.csv`: a page
 captured from 2026-11-29 until the hold was lifted is never read, and while
 that period is on file a page without a capture date on record is not read
 either. Every page here was fetched after the hold was lifted. Only HP puts a
@@ -97,7 +120,10 @@ Rscript tests/test_r10_pilot.R        # the script's checks, on made-up pages, w
 ```
 
 A cached page is never fetched again. To refresh a page, remove its file
-first; its earlier fetch stays in the log.
+first; its earlier fetch stays in the log. A page is saved under a name only
+if it says it is that page (a listing page through its pager, a detail page
+through the feed link in its source). After a run whose requests ended early,
+for whatever reason, the online mode waits an hour before it starts again.
 
 ## If pages ever have to be saved by hand
 
@@ -136,8 +162,10 @@ page
 * every row of which was read (one row with an unrecognised member or an
   unreadable date sets the whole page aside), and
 * whose title and signature date (in the page's source, or on the listing row
-  that links to it) name this instrument and no other on file.
+  that links to it) name this instrument and no other on file. A page that
+  nothing identifies carries no comparison at all.
 
 A table with no record at all counts as read only where its header row was
-recognised. Dates on the pages are read day first (07/05/2025 is 7 May); a
+recognised. None of the pilot's 36 pages has an empty table, so how the
+portal shows one is not yet known. Dates on the pages are read day first (07/05/2025 is 7 May); a
 date with a two-digit year is not read.

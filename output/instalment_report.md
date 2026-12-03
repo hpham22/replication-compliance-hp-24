@@ -400,7 +400,7 @@ The six robustness columns of Part G (`output/tables/tab_robustness_a16.txt`):
 | R7 subset-rule k | done | k_required 30 of 30 |
 | R8 fractional IDs distinct | blocked on HP | fractional_confirm_distinct untouched (blank is read as distinct) |
 | R9 HP template and merge (addenda 1-16) | partial | instalment 7 merged; see item 3 for what is open |
-| R10 portal scrape | partial: the pilot has run; the full scrape waits for HP's go-ahead | RUN 2026-12-03 (online): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 agree, 0 differ, 0 not tested). Test 2: INCOMPLETE, 3 difference(s) listed (137 agree, 1 not tested). Test 3: COMPARED, 0 difference(s) listed (57 agree, 0 not tested). Test 4: PASS (36 agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 180 comparison(s) agree, 0 differ. Nothing was written into final values or the template. |
+| R10 portal scrape | partial: the pilot has run; the full scrape waits for HP's go-ahead | RUN 2026-12-03 (offline, saved pages): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 comparison(s) on 80 record(s) agree, 0 differ, 0 not tested). Test 2: COMPARED, 3 difference(s) listed (137 comparison(s) on 81 record(s) agree, 0 not tested; 65 more line(s) shown for information). Test 3: COMPARED, 0 difference(s) listed (57 comparison(s) on 36 instrument(s) agree, 0 not tested; 15 more line(s) shown for information). Test 4: PASS (36 comparison(s) on 36 instrument(s) agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 216 comparison(s) agree, 0 differ. Nothing was written into final values or the template. |
 | 00a repair + template update | done | in-place updater now keeps HP's deletions as well as HP's fills |
 | 00c merge | done | runs clean on instalment 7; all hard gates green |
 | 00b panel | done | class exclusion, deferral-extension flag, masking gates |
@@ -545,8 +545,9 @@ The single records wanted from the portal (group A, 24 rows) and the open items 
 ## 11. The R10 pilot
 
 **What was asked of the portal:** 59 request(s) reached the site, between 2026-12-03T08:27:31Z and 2026-12-03T09:16:31Z (UTC); 55 page(s) are cached under `data/portal/raw/` (18 listing pages, 36 detail pages, the explanatory notes). Every request is in `data/portal/raw/_fetch_log.csv`. robots.txt: the site has none (HTTP 404), so no rule applies.
+Smallest gap between two consecutive requests on the log: 3 seconds. How the requests were sent (three of them outside a run of the online mode) is set out in `data/portal/raw/README.md`.
 
-**The run, in the pilot's own words** (`output/review/r10_pilot_status.txt`): RUN 2026-12-03 (online): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 agree, 0 differ, 0 not tested). Test 2: INCOMPLETE, 3 difference(s) listed (137 agree, 1 not tested). Test 3: COMPARED, 0 difference(s) listed (57 agree, 0 not tested). Test 4: PASS (36 agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 180 comparison(s) agree, 0 differ. Nothing was written into final values or the template.
+**The run, in the pilot's own words** (`output/review/r10_pilot_status.txt`): RUN 2026-12-03 (offline, saved pages): 18 listing page(s) and 36 detail page(s) read; 264 listing row(s) read; 36 of 36 pilot instruments with a listing row (35 of them print the portal number on file, 1 another number), 36 with a usable detail page; 307 deposit record(s). Test 1: PASS (156 comparison(s) on 80 record(s) agree, 0 differ, 0 not tested). Test 2: COMPARED, 3 difference(s) listed (137 comparison(s) on 81 record(s) agree, 0 not tested; 65 more line(s) shown for information). Test 3: COMPARED, 0 difference(s) listed (57 comparison(s) on 36 instrument(s) agree, 0 not tested; 15 more line(s) shown for information). Test 4: PASS (36 comparison(s) on 36 instrument(s) agree, 0 differ, 0 not tested). Other differences: 1 (crosswalk: 1); other checks not made: 0. The portal's two renderings of a record (listing row against detail page): 216 comparison(s) agree, 0 differ. Nothing was written into final values or the template.
 
 Read: 36 pilot instruments (36 with a listing row, 36 with a usable detail page), 307 deposit records, and the whole listing as it stood (264 rows: 87 numbered instruments and 177 sub-instruments; `data/portal/pilot_listing_inventory.csv`).
 
@@ -555,7 +556,7 @@ Read: 36 pilot instruments (36 with a listing row, 36 with a usable detail page)
 | test | agree | differ | not tested | listed |
 |---|---|---|---|---|
 | 1 backlog (table) reproduced exactly | 156 | 0 | 0 | 0 |
-| 2 backlog (notes) compared | 137 | 3 | 1 | 64 |
+| 2 backlog (notes) compared | 137 | 3 | 0 | 65 |
 | 3 status and EIF date vs HP | 57 | 0 | 0 | 15 |
 | 4 eif_clause_text captured | 36 | 0 | 0 | 0 |
 | act type vs Document Type | 2 | 0 | 0 | 0 |
@@ -563,23 +564,28 @@ Read: 36 pilot instruments (36 with a listing row, 36 with a usable detail page)
 | consent_act vs record type (informational) | 19 | 0 | 0 | 10 |
 | crosswalk | 71 | 1 | 0 | 1 |
 | joint instrument | 0 | 0 | 0 | 1 |
-| portal: listing row vs detail page (informational) | 144 | 0 | 0 | 0 |
+| portal: listing row vs detail page (informational) | 180 | 0 | 0 | 0 |
 | portal: listing row's deposit list vs detail table (informational) | 36 | 0 | 0 | 0 |
 
-**What does not simply agree** (11 line(s): the differences, what could not be compared, the backlog's holds and the joint instrument):
+Test 3, the 34 EIF dates that agree, by what HP's side is: d_eif_verified 14; examined by HP: no EIF date 8; legacy date confirmed by HP's flag 12. The lines of test 3 that are only shown (15) are instruments for which HP has no status or no examined EIF date to compare.
+
+**The crosswalk against the whole listing** (not an acceptance test; rows matched by detail-page id, else by title together with the signature date): 128 of the 128 instruments on file have a row on the listing as it stood. Of the 64 with a portal number on file, 62 print that number today and 2 print another: corpus 70 (on file 71, today 70); corpus 69 (on file 70, today 71). For the 64 without a portal number on file the listing gives one, with a detail-page id (`data/portal/pilot_listing_inventory.csv`, columns `portal_id_today`, `detail_id`, `detail_id_commented`); these are proposals read off the listing, not checked by hand, and none was written into the template.
+
+Rows of the AFAS family on the listing that are not on file: portal 20.28 (detail 385, signed 2022-10-17): Protocol to Implement the Twelfth Package of Commitments on Air Transport Services under t; portal 20.29 (detail 406, signed 2026-04-09): Protocol to Implement the Ninth Package of Commitments on Financial Services under the ASE.
+
+**What does not simply agree** (10 line(s): the differences, what could not be compared, the backlog's holds and the joint instrument):
 
 | test | item | on file | on the portal | result | note |
 |---|---|---|---|---|---|
 | crosswalk | 70 | 71 | 70 | DIFFERS | portal number on file vs the number printed today on this instrument's row (matched by its detail-page id) |
 | 2 backlog (notes) compared | 53.5/IDN | 2011-11-29 | 2003-08-29 | DIFFERS | date (date column; page confirmed by the title in the page's source (a commented-out block)) |
-| 2 backlog (notes) compared | 61.2/MMR | ratification | empty | not tested | the Document Type cell of the portal's row is empty (no document is listed), so the act type could not be compared |
 | 2 backlog (notes) compared | 61.2/MYS | ratification | notification | DIFFERS | act type (Document Type) |
 | 2 backlog (notes) compared | 61.5/SGP | no record | 2002-09-25 | DIFFERS | the portal shows a record where the backlog has none |
 | backlog hold vs portal | 71/MYS | HP read: 1981-09-29; legacy file: 1981-11-29 | 1981-09-29 | listed | backlog hold: the portal agrees with HP's read |
 | backlog hold vs portal | 53.5/IDN | HP read: 2011-11-29; legacy file: 2003-08-29 | 2003-08-29 | listed | backlog hold: the portal agrees with the legacy file |
-| backlog hold vs portal | 61.5/LAO | HP read: no record; legacy file: 2010-02-01 | no record | listed | backlog hold: the portal agrees with HP's read |
-| backlog hold vs portal | 61.5/MYS | HP read: no record; legacy file: 2009-07-16 | no record | listed | backlog hold: the portal agrees with HP's read |
-| backlog hold vs portal | 61.5/SGP | HP read: no record; legacy file: 2009-04-02 | 2002-09-25 | listed | backlog hold: the portal agrees with neither HP's read nor the legacy file |
+| backlog hold vs portal | 61.5/LAO | HP read: no record; legacy file: 2010-02-01 | no record | listed | backlog hold: the portal agrees with HP's read; the legacy file's date 2010-02-01 is this member's record on the portal page of 61.14 |
+| backlog hold vs portal | 61.5/MYS | HP read: no record; legacy file: 2009-07-16 | no record | listed | backlog hold: the portal agrees with HP's read; the legacy file's date 2009-07-16 is this member's record on the portal page of 61.14 |
+| backlog hold vs portal | 61.5/SGP | HP read: no record; legacy file: 2009-04-02 | 2002-09-25 | listed | backlog hold: the portal agrees with neither HP's read nor the legacy file; the legacy file's date 2009-04-02 is this member's record on the portal page of 61.14 |
 | joint instrument | 61.19;61.21/BRN | one PDF under each instrument | 20191129103430.pdf and 20191129103713.pdf | listed | joint instrument on file (HP's read): the member's rows link to files at different addresses, uploaded 2 min 43 s apart; whether they are one document cannot be told from the addresses (the files were not fetched) |
 
 Nothing from the pilot was written into final values or into the template. Each line above is for HP to read; the full scrape waits for HP's go-ahead.

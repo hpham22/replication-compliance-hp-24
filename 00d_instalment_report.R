@@ -561,7 +561,9 @@ if (pilot_ran && !is.null(pc)) {
                 nrow(site), min(site$fetch_time_utc), max(site$fetch_time_utc),
                 sum(site$outcome %in% "saved"), sum(site$outcome %in% "saved" & grepl("^listing_", site$file)),
                 sum(site$outcome %in% "saved" & grepl("^detail_", site$file)),
-                if (any(grepl("no robots.txt", site$outcome))) "the site has none (HTTP 404), so no rule applies" else "read and honoured"), "")
+                if (any(grepl("no robots.txt", site$outcome))) "the site has none (HTTP 404), so no rule applies" else "read and honoured"),
+        sprintf("Smallest gap between two consecutive requests on the log: %s seconds. How the requests were sent (three of them outside a run of the online mode) is set out in `data/portal/raw/README.md`.",
+                {tt <- as.POSIXct(site$fetch_time_utc, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"); if (length(tt) > 1) as.character(min(as.numeric(diff(tt)))) else "n/a"}), "")
   }
   add(paste0("**The run, in the pilot's own words** (`output/review/r10_pilot_status.txt`): ", pilot_note), "")
   if (!is.null(pi) && !is.null(pdp) && !is.null(inv))
@@ -573,6 +575,31 @@ if (pilot_ran && !is.null(pc)) {
   for (cc in c("same", "DIFFERS", "not tested", "listed")) if (!cc %in% names(tt)) tt[[cc]] <- 0L
   add("**Every comparison made** (`output/review/r10_pilot_checks.csv`; \"listed\" = shown for information, neither an agreement nor a difference):", "",
       md_table(tt %>% transmute(test, agree = same, differ = DIFFERS, `not tested` = `not tested`, listed)), "")
+  # test 3: what each EIF agreement rests on
+  e3 <- pc[grepl("^3 ", pc$test) & pc$result %in% "same" & grepl("^EIF date \\(HP: ", pc$note), , drop = FALSE]
+  if (nrow(e3)) {
+    basis <- sub("^EIF date \\(HP: (.*)\\)$", "\\1", e3$note)
+    add(sprintf("Test 3, the %d EIF dates that agree, by what HP's side is: %s. The lines of test 3 that are only shown (%d) are instruments for which HP has no status or no examined EIF date to compare.",
+                nrow(e3), paste(sprintf("%s %d", names(table(basis)), as.integer(table(basis))), collapse = "; "),
+                sum(grepl("^3 ", pc$test) & pc$result %in% "listed")), "")
+  }
+  # the crosswalk against the whole listing (beyond the pilot's 36): from the inventory, by detail-page id or by title and signature date
+  if (!is.null(inv)) {
+    xwf <- rd_csv("data/crosswalk/portal_crosswalk.csv")
+    who <- coalesce(inv$instrument_by_detail_id, inv$instrument_by_title)
+    mt <- inv[!is.na(who), , drop = FALSE]; mt$who <- who[!is.na(who)]
+    num <- mt[!is.na(mt$portal_id_on_file), , drop = FALSE]
+    dif <- num[num$portal_id_on_file != num$portal_id_today, , drop = FALSE]
+    add(sprintf("**The crosswalk against the whole listing** (not an acceptance test; rows matched by detail-page id, else by title together with the signature date): %d of the %d instruments on file have a row on the listing as it stood. Of the %d with a portal number on file, %d print that number today and %d print another: %s. For the %d without a portal number on file the listing gives one, with a detail-page id (`data/portal/pilot_listing_inventory.csv`, columns `portal_id_today`, `detail_id`, `detail_id_commented`); these are proposals read off the listing, not checked by hand, and none was written into the template.",
+                length(unique(mt$who)), if (is.null(xwf)) NA else nrow(xwf), nrow(num), nrow(num) - nrow(dif), nrow(dif),
+                if (nrow(dif)) paste(sprintf("corpus %s (on file %s, today %s)", dif$who, dif$portal_id_on_file, dif$portal_id_today), collapse = "; ") else "none",
+                sum(is.na(mt$portal_id_on_file))), "")
+    newrows <- inv[is.na(who) & grepl("^20\\.", coalesce(inv$portal_id_today, "")), , drop = FALSE]
+    if (nrow(newrows))
+      add(sprintf("Rows of the AFAS family on the listing that are not on file: %s.",
+                  paste(sprintf("portal %s (detail %s, signed %s): %s", newrows$portal_id_today, coalesce(newrows$detail_id, newrows$detail_id_commented),
+                                newrows$d_signature, substr(newrows$title, 1, 90)), collapse = "; ")), "")
+  }
   open <- pc %>% filter(result %in% c("DIFFERS", "not tested") | grepl("^backlog hold|^joint instrument", test)) %>%
     transmute(test = sub(" \\(informational\\)$", "", test),
               item = ifelse(is.na(member), instrument_id, paste0(instrument_id, "/", member)),

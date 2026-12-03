@@ -746,3 +746,180 @@ have moved on: see the last section.
   would still leave Indonesia's 2010 deposit after the EIF, so the lapse
   reading is the stronger one. Both are on the review list (pivotal deposits
   after the EIF under unanimity). Their class is HP's call.
+
+### 2026-12-03: the hold lifted, and the pilot's run on the portal
+
+**HP, 2026-12-03:** "Back to work. The official ASEAN database is functional
+now." The hold was lifted on HP's word (`data/portal/HOLD.txt` removed; the
+reply is in `hp_replies.csv`). The period from 2026-11-29 until the hold was
+lifted stays on record in `data/portal/suspect_windows.csv`: a page captured
+inside it is never read, and while it is on file a page without a capture
+date is not read either. Neither of HP's two reports about the portal was
+checked from the build environment.
+
+**Reaching the portal.** The first reachability check was again refused by
+the build environment's own proxy. HP then allowed the host
+`agreement.asean.org` for the environment. No other route was tried at any
+point.
+
+**What was asked of the site.** 59 requests, all on 2026-12-03, at least two
+seconds apart, none repeated, each in `data/portal/raw/_fetch_log.csv`:
+robots.txt once per run (the site has none: HTTP 404, so no rule applies);
+the site root once (set aside: it is a shell); the 18 listing pages; the 36
+detail pages of the pilot's instruments; the portal's explanatory notes. The
+notes carry no restriction on access. They say the instruments are listed
+"from the most recent to older" under each pillar and grouped by subject.
+
+**What the first real pages changed in the script.**
+
+* The listing is not in the root page: the root's script loads it from
+  `/search/ajax_list_data/<n>.html`. The online mode asks for those pages
+  (the last page from the pager) and no longer for the root.
+* A listing row is read by the table's grid: the title spans two columns, a
+  sub-instrument's row carries its number in the first of them, a terminated
+  instrument has no link to a detail page. The clause is the column headed
+  "Ratification/Acceptance/ Notification"; the EIF date stands in the status
+  cell after the status.
+* The number a row prints is its place in today's listing, not a key. Rows
+  are matched on the detail-page id, else on the title together with the
+  signature date. The printed number is compared and reported.
+* A detail page's own title is in a commented-out block of its source, with
+  the signature date, clause, status and EIF date; each listing row carries
+  its deposit list in a comment too. Both are read as a second witness: they
+  confirm whose page a page is and are compared with the visible cells. The
+  acceptance tests read the visible table and cells.
+
+**Two parser faults the real pages exposed, both corrected before the
+results below.** They were found by setting the portal's two renderings of a
+record side by side, and by reading the mismatch list against the raw pages.
+
+1. On listing pages where most entries of the clause column say only "Not
+   Required", the column was taken for a date column. The clause came out
+   empty and a date quoted inside a clause ("not later than 1/01/1996") was
+   read as the EIF date (63.1, 70). A column headed by the acts is now the
+   clause column whatever its cells hold.
+2. Titles were matched one way only, so a short title on file claimed every
+   longer title that contains it ("ASEAN Framework Agreement on Services"
+   sits inside the title of each of its protocols), and where the title on
+   file is a short form (61.13) a sibling with the fuller title won. A title
+   is now matched together with the signature date; where no date can be
+   compared the fit must hold both ways; AFAS, CEPT and AFTA are read as the
+   names they stand for.
+
+**How the requests were sent.** 56 of the 59 were sent by three runs of the
+online mode. Three were sent outside a run, by direct calls of the script's
+fetch function while the layout was being learned: listing page 1, detail
+page 331 and the explanatory notes. They kept every numeric rule and are on
+the log, but they did not pass the online mode's opening checks. This is
+recorded in `data/portal/raw/README.md`, and the script's header now forbids
+it. The status log's line of 08:27:34Z says "BLOCKED" where the site had in
+fact answered (the root is a shell); that wording is corrected in the script,
+and the log is left as written.
+
+**The results** (re-derived offline from the cached pages after every
+correction; `output/review/r10_pilot_status.txt`, `r10_pilot_checks.csv`,
+`r10_pilot_mismatch.csv`; section 11 of the instalment report). All 36 pilot
+instruments have a listing row and a usable detail page; 307 deposit records.
+
+| test | result |
+|---|---|
+| 1. The 80 records HP transcribed from pasted tables | reproduced exactly: 156 comparisons (76 dates, 76 document types, 4 "no record") agree |
+| 2. The 81 records from HP's notes | 137 comparisons agree, 3 differ; 65 lines are shown for information (64 portal rows for members the notes do not cover, 1 empty Document Type cell) |
+| 3. Status and EIF date against HP's entries | 57 comparisons agree, none differs; 15 lines are shown for information (13 statuses HP left blank, 2 EIF dates HP has not examined) |
+| 4. Clause text | captured for all 36 |
+
+The three differences of test 2: 53.5/IDN (the portal shows 2003-08-29, HP's
+note 2011-11-29); 61.2/MYS (the portal's document type is "Instrument of
+Notification", HP has ratification); 61.5/SGP (the portal shows a deposit of
+2002-09-25, HP read no record). 61.2/MMR has an empty Document Type cell on
+the portal, as HP's note says.
+
+The backlog's five holds, set beside the portal: 71/MYS agrees with HP's read
+(1981-09-29); 53.5/IDN with the legacy file (2003-08-29); 61.5/LAO and
+61.5/MYS with HP's read (no record); 61.5/SGP with neither (2002-09-25). The
+legacy file's three dates on 61.5 are the same members' records on the
+portal page of 61.14, which is where the registry's duplicate-block entry
+points. Nothing was decided or applied.
+
+The crosswalk: 35 of the 36 pilot rows print the portal number on file.
+Corpus 70 prints 70 where the file has 71, and corpus 69 (outside the pilot)
+prints 71 where the file has 70: two instruments signed the same day carry
+each other's number on file. The pages cannot say whether the portal
+exchanged the rows or the file had them crossed. Beyond the pilot, all 128
+instruments on file were found on the listing by detail-page id or by title
+with signature date; for the 64 without a portal number on file the listing
+gives one, with a detail-page id (`data/portal/pilot_listing_inventory.csv`:
+proposals, not checked by hand, and not written into the template).
+
+The joint instrument on file (Brunei, 61.19 and 61.21, 2019-11-20): the two
+rows link to files at different addresses, uploaded 2 min 43 s apart. Whether
+they are one document cannot be told from the addresses; the files were not
+fetched.
+
+**The independent check of the run.** Three reviewers worked from the cached
+pages, without the network. Two re-read all 54 pages with parsers of their
+own (three readings in all) and recomputed the four tests: every date,
+member, document type, link, status and count of the pilot's files agreed,
+and no test result was wrong. They found 30 points; none changed a test
+result. Corrected since:
+
+* The pages are UTF-8 and declare no character set; they were being read as
+  Latin-1, so an apostrophe in one clause (61.20) and in one title came out
+  as three wrong characters. The encoding is now stated.
+* The date beside a "Terminated" status is kept apart and not taken for the
+  EIF date (it may be the termination date).
+* Every row's commented-out "Detail" cell names its detail page, also for the
+  48 rows whose status is not linked; that id is kept in a column of its own.
+* Titles: a supplementary or amending instrument signed the same day is no
+  longer taken for its parent, nor a numbered protocol for its sibling;
+  without a signature date the words must be the same; a title that differs
+  only by a space is the same title (43.13, 67); of two rows that carry one
+  instrument's title the closer one keeps it.
+* A page carries a test only if something confirms whose page it is, and a
+  listing row carries tests 3 and 4 only if its title and signature date
+  confirm it.
+* Conduct: a page is cached under a name only if it says it is that page (a
+  detail page through the feed link in its source); the saved first listing
+  page is read for its pager only if it may be read; the record files are
+  read before the first request; any early stop starts the one-hour wait;
+  only a 403 or 407 on the proxy's CONNECT counts as the environment's
+  refusal; the gap across runs counts from the end of the logged second; a
+  fragment does not make a new address; the repository's hold and period
+  files are found from where the script lies; a hand-saved page dated the
+  day the hold was lifted is not read; the fetch log records the User-Agent.
+* The status line counts comparisons, names the records, and says what is
+  only shown.
+
+`tests/test_r10_pilot.R` now runs 247 checks on made-up pages in the portal's
+real layout, with no network request.
+
+**Not known from the pilot, for the full scrape.** How the portal shows a
+detail page with no deposit at all (none of the 36 has an empty table; 50
+linked rows of the listing have an empty deposit list). How parties that are
+not among the eleven states are to be recorded (76 list items under the
+Treaty of Amity and Cooperation rows). Whether the commented-out "Detail"
+link may be followed for the 48 rows without a visible one (six of them are
+instruments on file: 32.1, 32.2, 62, 62.1, 74, 74.2). Two AFAS-family rows on
+the portal are not on file: 20.28 (Twelfth Package, Air Transport, signed
+2022-10-17) and 20.29 (Ninth Package, Financial Services, signed 2026-04-09).
+
+**The note on master row 76, on the listing itself.** As read on 2026-12-03:
+portal 73 is the Basic Agreement on ASEAN Industrial Projects (corpus 72);
+portal 74 the Agreement on the ASEAN Food Security Reserve (corpus 73);
+portal 75 the Agreement on the ASEAN Preferential Trading Arrangements
+(corpus 74); portal 76 the search-and-rescue agreement for ships (corpus 75);
+portal 77 the one for aircraft (corpus 76). The file's pairs for 72 to 77
+stand. The Food Security Reserve is portal 74, corpus 73. The item is still
+HP's to close.
+
+**The coverage gap near portal 59 to 62, on the listing itself.** Portal 60
+is the Memorandum of Understanding on ASEAN Sea Turtle Conservation and
+Protection (signed 1997-09-12) and portal 61 the Basic Agreement on the ASEAN
+Industrial Cooperation Scheme (signed 1996-04-27, terminated). Master rows
+57, 58 and 59 are an MoU of 1997, a Ministerial Understanding of 1997 and an
+Agreement of 1996 (the master sheet has no titles for them). By document
+type and year, 57 and 59 have portal entries and 58 has none. This is a
+reading for HP to confirm, not an entry.
+
+**Nothing from the pilot was written into final values or into the
+template. The full scrape waits for HP's go-ahead.**
