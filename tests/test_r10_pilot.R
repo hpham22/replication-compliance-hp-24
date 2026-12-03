@@ -80,6 +80,7 @@ did_of <- function(id) {
   ifelse(is.na(x), unname(FAKE_ID[id]), x)
 }
 title_of <- function(id) clean_txt(gsub("\\([^)]*\\)", "", REF$title[match(id, REF$instrument_id)]))   # the title on file
+sign_of <- function(id) REF$d_sign[match(id, REF$instrument_id)]                                       # the signing date on file
 pdf_href <- function(id, member, d) {
   if (member == "BRN" && id %in% c("61.19", "61.21") && identical(as.character(d), "2019-11-20"))
     return("https://agreement.asean.org/media/download/20191121093000.pdf")              # the one joint instrument on file
@@ -114,7 +115,7 @@ listing_rows <- function(ids = SC$instrument_id) lapply(ids, function(id) {
     fmt_date(coalesce(f$d_eif_verified, f$d_eif_final)) else ""
   list(num = SC$portal_id[match(id, SC$instrument_id)], title = title_of(id),
        pdf = sprintf("https://agreement.asean.org/media/download/200001011200%02d.pdf", match(id, SC$instrument_id)),
-       place = "Bangkok, Thailand", sigdate = "15 December 1995", clause = CLAUSE,
+       place = "Bangkok, Thailand", sigdate = fmt_date(sign_of(id)), clause = CLAUSE,
        status = st, did = did_of(id), eif = eif, deps = dep_rows(id), linked = TRUE)
 })
 row_of <- function(id) listing_rows(id)[[1]]
@@ -419,7 +420,7 @@ put("listing_all.html", listing_html(lr, header = FALSE))
 r <- run(); ins2 <- rd("pilot_instruments.csv", PORTAL_DIR)
 check("without a header row: the clause date is still not the EIF date, and the other columns are read",
       is.na(ins2$d_eif[ins2$instrument_id == "61.5"]) && ins2$d_eif[ins2$instrument_id == "61"] == "2021-04-05" &&
-        ins2$d_signature[ins2$instrument_id == "61"] == "1995-12-15" && all(ins2$clause_like %in% "TRUE") &&
+        ins2$d_signature[ins2$instrument_id == "61"] == sign_of("61") && all(ins2$clause_like %in% "TRUE") &&
         all(grepl("row rules", ins2$row_parse)))
 
 new_dir()
@@ -817,8 +818,8 @@ ib <- which(vapply(r19, function(x) x$member == "Brunei Darussalam", logical(1))
 r19[[ib]]$href <- "/media/download/20191122111111.pdf"; r18[[1]]$href <- "/media/download/20191122111111.pdf"
 put("detail_308.html", detail_html(title_of("61.19"), r19)); put("detail_331.html", faithful_detail("61.21")); put("detail_206.html", detail_html(title_of("61.18"), r18))
 r <- run(); chk <- rd("r10_pilot_checks.csv"); xj <- chk[chk$test == "joint instrument", ]
-check("the joint check compares the member's own two rows: different files are a difference, whatever else shares an address",
-      nrow(xj) == 1 && xj$result == "DIFFERS")
+check("the joint check compares the member's own two rows: two addresses are listed with the time between the uploads, not called two documents",
+      nrow(xj) == 1 && xj$result == "listed" && grepl("different addresses, uploaded .* apart", xj$note) && grepl("cannot be told", xj$note))
 put("detail_331.html", detail_html(title_of("61.21"), dep_rows("61.21"), heading = "Deposits"))
 r <- run(); chk <- rd("r10_pilot_checks.csv"); xj <- chk[chk$test == "joint instrument", ]
 check("... and a page that cannot carry a test cannot carry the joint check either", nrow(xj) == 1 && xj$result == "not tested")
@@ -892,7 +893,7 @@ r21 <- L$rows[L$rows$detail_id_page %in% "331", ]
 check("real layout: the status is the link's text and the EIF date is what stands after it in the status cell",
       r21$status_text == "In Force (IF)" && r21$d_eif == "2020-01-19" && r21$eif_read_from == "status cell" && r21$eif_cell_text == "19 January 2020")
 check("real layout: the column headed 'Ratification/Acceptance/ Notification' is read as the clause, the signature date from its own cell",
-      all(L$rows$clause_like == "TRUE") && all(L$rows$d_signature == "1995-12-15"))
+      all(L$rows$clause_like == "TRUE") && identical(L$rows$d_signature, unname(sign_of(SC$instrument_id))))
 d21 <- L$deposits[L$deposits$row_key %in% r21$row_key, ]
 check("real layout: the deposit list a row carries in a comment is read (member, date, type, file address)",
       nrow(L$deposits) == n_dep_all && nrow(d21) == length(dep_rows("61.21")) && !any(is.na(L$deposits$member)) && !any(is.na(L$deposits$d_rat)) &&
@@ -989,6 +990,69 @@ put("listing_all.html", sub("</tbody>", paste0(bad_row, "</tbody>"), listing_htm
 check("a row of the listing table that does not fit the header is reported, not passed over",
       any(chk$test == "page could not be read" & grepl("too few cells", chk$scraped)) &&
         grepl("36 listing row(s) read (1 row(s) of a listing table could not be read)", r$status, fixed = TRUE))
+
+cat("\n== what the first run on the real pages showed (2026-12-03) ==\n")
+# 1. on the portal most cells of the clause column say only "Not Required": the column is still the clause's
+new_dir(); lr <- listing_rows()
+for (id in setdiff(SC$instrument_id, c("61.21", "63.1", "70"))) lr <- set_row(lr, id, clause = "Not Required")
+lr <- set_row(lr, "63.1", clause = "This Protocol shall enter into force upon the deposit of instruments of ratification or acceptance by all signatory governments, which shall be done not later than 1/01/1996.")
+put("listing_all.html", listing_html(lr)); r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("a clause column whose cells mostly say 'Not Required' is still read as the clause column, and the EIF date from the status cell",
+      all(ins$eif_read_from == "status cell") && ins$eif_clause_text[ins$instrument_id == "61"] == "Not Required" &&
+        grepl("not later than", ins$eif_clause_text[ins$instrument_id == "63.1"]) && is.na(ins$d_eif[ins$instrument_id == "63.1"]) &&
+        ins$d_eif[ins$instrument_id == "61.21"] == "2020-01-19")
+x4 <- chk[startsWith(chk$test, "4 "), ]
+check("... 'Not Required' is listed as the portal's entry, neither a captured clause nor a missing one",
+      sum(x4$result == "listed") == 33 && sum(x4$result == "same") == 3 && !any(x4$result == "DIFFERS") && grepl("Test 4: PASS", r$status))
+# 2. titles: a short title must not claim a longer one; a date tells siblings apart; an acronym is spelled out
+T12 <- "Protocol to Implement the Twelfth Package of Commitments on Air Transport Services under the ASEAN Framework Agreement on Services"
+F4 <- "Protocol to Implement the Fourth Package of Commitments on Financial Services Under the ASEAN Framework Agreement on Services"
+check("a protocol not on file is not taken for the framework agreement whose name its title contains, with or without a date",
+      is.na(title_owner(T12, REF, d = "2022-10-17")) && is.na(title_owner(T12, REF)))
+check("the framework agreement's own title names it", identical(title_owner("ASEAN Framework Agreement on Services", REF, d = sign_of("61.1")), "61.1"))
+check("a title on file that is a short form of the portal's is matched through the signature date, and not given to its sibling",
+      identical(title_owner(F4, REF, d = sign_of("61.13")), "61.13") && identical(title_owner(F4, REF, d = sign_of("61.7")), "61.7") &&
+        identify_title(F4, "61.13", REF, sign_of("61.13"))$verdict == "confirmed" && identify_title(F4, "61.7", REF, sign_of("61.13"))$verdict == "contradicted")
+check("an acronym in a title on file (AFAS) is read as the name it stands for",
+      identical(title_owner("Protocol to Amend the ASEAN Framework Agreement on Services", REF, d = sign_of("61.6")), "61.6"))
+v <- identify_title(title_of("61.21"), "61.21", REF, "2001-01-01")
+check("the instrument's own title beside another signature date confirms nothing, and the note gives both dates",
+      v$verdict == "unclear" && grepl("2001-01-01", v$note) && grepl(sign_of("61.21"), v$note, fixed = TRUE))
+new_dir(); lr <- listing_rows(); lr <- set_row(lr, "61.21", sigdate = "01 January 2001")
+put("listing_all.html", listing_html(lr)); put("detail_331.html", faithful_detail("61.21")); r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+xs <- chk[chk$test == "crosswalk" & chk$instrument_id %in% "61.21" & grepl("^signing date on file", chk$note), ]
+check("a row matched by its id whose signature date is not the one on file: the row is kept, the date is reported, its title counts as unconfirmed",
+      ins$listing_row[ins$instrument_id == "61.21"] == "TRUE" && nrow(xs) == 1 && xs$result == "DIFFERS" && xs$scraped == "2001-01-01" &&
+        ins$title_vs_file[ins$instrument_id == "61.21"] == "unclear")
+xs <- chk[chk$test == "crosswalk" & grepl("^signing date on file", chk$note), ]
+check("... and the 35 other rows carry the signing date on file", sum(xs$result == "same") == 35)
+# 3. a deposit with no file: the type stands as plain text
+item <- "<td><!-- <ol><li><a href=\"x\">Malaysia</a>: 22 March 2002 <div>(Notification Letter)</div></li><li><a href=\"x\">Myanmar</a>: 15 December 1997 <div>()</div></li></ol> --></td>"
+ld <- listed_deposits(read_html(paste0("<html><body><table><tr>", item, "</tr></table></body></html>")), "k", "f.html")
+check("a deposit-list item without a file: its type is read from the brackets, and empty brackets are no type",
+      nrow(ld) == 2 && identical(ld$act_type, c("notification", NA)) && identical(ld$d_rat, c("2002-03-22", "1997-12-15")) && all(is.na(ld$pdf_url)))
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+rows <- dep_rows("61.21"); rows[[1]]$link <- NULL
+norow <- function(r) if (identical(r$member, rows[[1]]$member)) sprintf("<tr><td>%s</td><td>%s</td><td> </td></tr>", r$member, r$date) else row_html(r)
+put("detail_331.html", detail_html(title_of("61.21"), rows, row_fun = norow, info = row_of("61.21"))); r <- run(); chk <- rd("r10_pilot_checks.csv")
+xe <- res_of(chk, "1 ", "61.21", note = "Document Type cell")
+check("an empty Document Type cell is said to be the portal's, and the act type is not compared", nrow(xe) == 1 && xe$result == "not tested" && xe$scraped == "empty")
+# 4. the backlog's holds
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+for (id in unique(bk_all$instrument_id)) put(sprintf("detail_%s.html", did_of(id)), faithful_detail(id))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); xh <- chk[startsWith(chk$test, "backlog hold"), ]
+n_hold <- sum(bk_all$hold %in% "1")
+check("each hold of the backlog gets one line setting the portal beside HP's read and the legacy file",
+      n_hold > 0 && nrow(xh) == n_hold && all(xh$result == "listed") && all(grepl("agrees with HP's read", xh$note)) && all(grepl("legacy file: ", xh$expected)))
+h1 <- bk_all[bk_all$hold %in% "1" & !bk_all$absent %in% "1", ][1, ]
+legacy <- sub("^.*legacy file has ([0-9-]{10}).*$", "\\1", h1$note)
+rows <- dep_rows(h1$instrument_id); ih <- which(vapply(rows, function(x) x$member == NAMES[[h1$member]], logical(1)))
+rows[[ih]]$date <- fmt_date(legacy)
+put(sprintf("detail_%s.html", did_of(h1$instrument_id)), detail_html(title_of(h1$instrument_id), rows, info = row_of(h1$instrument_id)))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); xh <- chk[startsWith(chk$test, "backlog hold") & chk$instrument_id %in% h1$instrument_id & chk$member %in% h1$member, ]
+check("... and where the portal shows the legacy date, the line says so and test 2 lists the difference from HP's read",
+      nrow(xh) == 1 && grepl("agrees with the legacy file", xh$note) && xh$scraped == legacy &&
+        any(res_of(chk, "2 ", h1$instrument_id, h1$member)$result == "DIFFERS"))
 
 cat("\n== online: the listing pages ==\n")
 new_dir(); reset_stub(function(url) if (url_path(url) == L1) ok_html(SHELL_HTML) else good_site(url))

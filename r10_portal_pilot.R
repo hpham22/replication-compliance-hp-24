@@ -182,6 +182,14 @@ strict_date <- function(x) {
   out[!is.na(out) & (out < as.Date("2000-01-01") | out > today_utc() + 1)] <- as.Date(NA)
   out
 }
+strict_day <- function(x) {
+  # a calendar day written YYYY-MM-DD, of any year (signing dates go back to 1967); anything else is NA
+  x <- trimws(as.character(x))
+  ok <- !is.na(x) & grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x)
+  out <- rep(as.Date(NA), length(x))
+  if (any(ok)) out[ok] <- as.Date(x[ok], format = "%Y-%m-%d")
+  out
+}
 finish <- function(code) {
   if (SOURCE_ONLY) stop(structure(class = c("r10_exit", "error", "condition"),
                                   list(message = paste("exit", code), call = NULL, code = code)))
@@ -824,75 +832,113 @@ cell_text <- function(nodes) {
   }, character(1))
 }
 
-# titles: which instrument on file does a heading fit best?
+# titles: which instrument on file does a heading name?
 STOP_WORDS <- c("the", "of", "on", "to", "for", "and", "a", "an", "in", "under", "asean", "by", "with", "between", "among")
+# the acronyms the titles on file use where the portal spells the name out
+ACRONYMS <- c(afas = "asean framework agreement on services", cept = "common effective preferential tariff",
+              afta = "asean free trade area")
 title_tokens <- function(s) {
   if (is.null(s) || length(s) != 1 || is.na(s)) return(character(0))
   s <- tolower(gsub("\\([^)]*\\)", " ", s))          # drop "(title inferred ...)" and acronyms in brackets
+  for (k in names(ACRONYMS)) s <- gsub(paste0("\\b", k, "\\b"), ACRONYMS[[k]], s)
   tk <- unlist(strsplit(gsub("[^a-z0-9]+", " ", s), " "))
   tk <- setdiff(tk[nzchar(tk)], STOP_WORDS)
   unique(sub("(?<=[a-z]{3})s$", "", tk, perl = TRUE))  # services -> service, ships -> ship
 }
 INSTRUMENT_WORDS <- "agreement|protocol|treaty|memorandum|arrangement|declaration|charter|convention|framework"
-# ref: data frame (instrument_id, title) of every instrument with a title on
-# file; build_scope() adds the titles' word lists once (column `tokens`)
+# ref: data frame (instrument_id, title, d_sign) of every instrument with a
+# title on file; build_scope() adds the titles' word lists once (`tokens`)
 ref_tokens <- function(ref) if (!is.null(ref[["tokens"]])) ref[["tokens"]] else lapply(ref$title, title_tokens)
 title_fit <- function(heading, ref, rt = ref_tokens(ref)) {
-  # how a heading fits each title on file: first the share of the
-  # instrument's title words it carries (s1), then, among the best, the share
-  # of its own words that the instrument's title carries
+  # how a heading fits each title on file: s1, the share of the instrument's
+  # title words that the heading carries; s2, the share of the heading's words
+  # that the instrument's title carries
   ct <- title_tokens(heading)
   if (length(ct) < 2) return(NULL)
-  s1 <- vapply(rt, function(t) if (length(t)) mean(t %in% ct) else 0, numeric(1))
-  s2 <- vapply(rt, function(t) if (length(t)) mean(ct %in% t) else 0, numeric(1))
-  top <- which(s1 == max(s1)); top <- top[s2[top] == max(s2[top])]
-  list(heading = heading, n_words = length(ct), s1 = s1, top_ids = ref$instrument_id[top], top_s1 = max(s1))
+  list(heading = heading, n_words = length(ct),
+       s1 = vapply(rt, function(t) if (length(t)) mean(t %in% ct) else 0, numeric(1)),
+       s2 = vapply(rt, function(t) if (length(t)) mean(ct %in% t) else 0, numeric(1)))
 }
-title_owner <- function(heading, ref, rt = ref_tokens(ref)) {
-  # the one instrument on file whose title this heading is: it is the single
-  # best fit and the heading carries at least 80% of its title's words. NA
-  # where no instrument, or more than one, fits that well
+date_relation <- function(d, ref) {
+  # the signature date read beside a heading against each instrument's
+  # signing date on file: "same", "differs", or "unknown" where either is missing
+  rd <- if (is.null(ref[["d_sign"]])) rep(NA_character_, nrow(ref)) else as.character(ref$d_sign)
+  if (is.null(d) || length(d) != 1 || is.na(d)) return(rep("unknown", nrow(ref)))
+  ifelse(is.na(rd), "unknown", ifelse(rd == as.character(d), "same", "differs"))
+}
+owners_of <- function(f, rel, ref) {
+  # The instrument(s) on file that a heading and its signature date name.
+  # An instrument fits when the heading carries at least 80% of its title's
+  # words AND its signing date is not another day. Where the date is the same
+  # the title on file may be a short form of the heading; where no date can be
+  # compared the fit must hold both ways (at least half of the heading's words
+  # are the title's), or a short title would claim every longer title that
+  # contains it ("ASEAN Framework Agreement on Services" sits inside the title
+  # of each of its protocols). Among several, those with the same date come
+  # first, then the closest title. More than one id = they cannot be told apart.
+  fits <- f$s1 >= 0.8 & rel != "differs" & (rel == "same" | f$s2 >= 0.5)
+  if (!any(fits)) return(character(0))
+  k <- which(fits)
+  if (any(rel[k] == "same")) k <- k[rel[k] == "same"]
+  k <- k[f$s1[k] == max(f$s1[k])]; k <- k[f$s2[k] == max(f$s2[k])]
+  ref$instrument_id[k]
+}
+title_owner <- function(heading, ref, rt = ref_tokens(ref), d = NA) {
+  # the one instrument on file that this heading (with this signature date) names, or NA
   if (is.null(heading) || length(heading) != 1 || is.na(heading) || !nzchar(heading)) return(NA_character_)
   f <- title_fit(heading, ref, rt)
-  if (is.null(f) || f$top_s1 < 0.8 || length(f$top_ids) != 1) return(NA_character_)
-  f$top_ids
+  if (is.null(f)) return(NA_character_)
+  o <- owners_of(f, date_relation(d, ref), ref)
+  if (length(o) == 1) o else NA_character_
 }
-identify_title <- function(candidates, id, ref) {
-  # "confirmed": for some heading this instrument is the single best fit and
-  # the heading carries at least 80% of its title's words; "contradicted": no
-  # heading confirms and another instrument is the single best fit of one that
-  # well, or a heading that reads like an instrument title shares few words
-  # with this one; "unclear": anything else (no usable heading, or a tie
-  # between siblings). `heading` is the heading the verdict rests on.
-  candidates <- unique(candidates[!is.na(candidates) & nzchar(candidates)])
+identify_title <- function(candidates, id, ref, dates = NULL) {
+  # Is a page (or a row) this instrument's? candidates: the headings read;
+  # dates: the signature date read with each (NA where none).
+  # "confirmed": some heading names this instrument and no other (see
+  # owners_of). "contradicted": no heading confirms and one names another
+  # instrument, or reads like an instrument title and shares few words with
+  # this one's. "unclear": anything else (no usable heading, siblings that
+  # cannot be told apart, headings that disagree, a title that fits but is
+  # dated another day). `heading` is the heading the verdict rests on.
+  if (is.null(dates)) dates <- rep(NA_character_, length(candidates))
+  keep <- !is.na(candidates) & nzchar(candidates) & !duplicated(candidates)
+  candidates <- candidates[keep]; dates <- dates[keep]
   me <- match(id, ref$instrument_id)
   rt <- ref_tokens(ref)
   if (is.na(me) || !length(rt[[me]]))
     return(list(verdict = "unclear", note = "no title on file for this instrument", heading = NA_character_))
   if (!length(candidates)) return(list(verdict = "unclear", note = "no heading read", heading = NA_character_))
   res <- list()
-  for (cn in candidates) {
+  for (j in seq_along(candidates)) {
+    cn <- candidates[j]
     f <- title_fit(cn, ref, rt)
     if (is.null(f)) next
-    res[[length(res) + 1]] <- list(heading = cn, top_ids = f$top_ids, top_s1 = f$top_s1, me_s1 = f$s1[me],
+    rel <- date_relation(dates[j], ref)
+    res[[length(res) + 1]] <- list(heading = cn, date = dates[j], own = owners_of(f, rel, ref), me_s1 = f$s1[me],
+                                   me_s2 = f$s2[me], me_rel = rel[me],
                                    inst_like = grepl(INSTRUMENT_WORDS, cn, ignore.case = TRUE) && f$n_words >= 3)
   }
   if (!length(res)) return(list(verdict = "unclear", note = "no heading long enough to compare", heading = NA_character_))
-  strong <- Filter(function(x) x$top_s1 >= 0.8, res)
-  conf <- Filter(function(x) identical(x$top_ids, id), strong)
-  contra <- Filter(function(x) !id %in% x$top_ids, strong)
+  dated <- function(x) if (x$me_rel == "same") sprintf("'%s', signed %s as on file", x$heading, x$date) else sprintf("'%s'", x$heading)
+  conf <- Filter(function(x) identical(x$own, id), res)
+  contra <- Filter(function(x) length(x$own) >= 1 && !id %in% x$own, res)
   if (length(conf) && length(contra))        # the headings name different instruments: neither is believed
     return(list(verdict = "unclear", heading = contra[[1]]$heading,
                 note = sprintf("the headings disagree: '%s' is this instrument's title, '%s' is the title of %s",
-                               conf[[1]]$heading, contra[[1]]$heading, paste(contra[[1]]$top_ids, collapse = " / "))))
-  for (x in strong) if (identical(x$top_ids, id))
-    return(list(verdict = "confirmed", note = sprintf("'%s'", x$heading), heading = x$heading))
-  for (x in strong) if (!id %in% x$top_ids)
-    return(list(verdict = "contradicted", note = sprintf("'%s' is the title of %s", x$heading, paste(x$top_ids, collapse = " / ")),
+                               conf[[1]]$heading, contra[[1]]$heading, paste(contra[[1]]$own, collapse = " / "))))
+  if (length(conf)) return(list(verdict = "confirmed", note = dated(conf[[1]]), heading = conf[[1]]$heading))
+  if (length(contra))
+    return(list(verdict = "contradicted", heading = contra[[1]]$heading,
+                note = sprintf("'%s'%s is the title of %s", contra[[1]]$heading,
+                               if (is.na(contra[[1]]$date)) "" else paste0(" (signed ", contra[[1]]$date, ")"),
+                               paste(contra[[1]]$own, collapse = " / "))))
+  for (x in res) if (length(x$own) > 1)
+    return(list(verdict = "unclear", note = sprintf("'%s' fits %s equally", x$heading, paste(x$own, collapse = " / ")),
                 heading = x$heading))
-  for (x in strong)
-    return(list(verdict = "unclear", note = sprintf("'%s' fits %s equally", x$heading, paste(x$top_ids, collapse = " / ")),
-                heading = x$heading))
+  for (x in res) if (x$me_s1 >= 0.8 && x$me_rel == "differs")
+    return(list(verdict = "unclear", heading = x$heading,
+                note = sprintf("'%s' reads like this instrument's title, but it is signed %s and the signing date on file is %s",
+                               x$heading, x$date, ref$d_sign[me])))
   for (x in res) if (x$inst_like && x$me_s1 < 0.34)
     return(list(verdict = "contradicted", note = sprintf("'%s' shares few words with the title on file", x$heading),
                 heading = x$heading))
@@ -932,7 +978,12 @@ listed_deposits <- function(node, row_key, file) {
     as_ <- html_elements(li, xpath = ".//a")
     pdf <- html_element(li, xpath = ".//a[contains(@href, '/media/download/') or contains(translate(@href, 'PDF', 'pdf'), '.pdf')]")
     has_pdf <- !inherits(pdf, "xml_missing")
-    label <- if (has_pdf) txt(pdf) else NA_character_
+    label <- if (has_pdf) txt(pdf) else {
+      # no file was uploaded: the type stands as plain text in the brackets
+      dv <- txt(html_elements(li, xpath = "./div"))
+      dv <- clean_txt(gsub("^[(\\s]+|[)\\s]+$", "", dv, perl = TRUE)); dv <- dv[nzchar(dv)]
+      if (length(dv)) dv[1] else NA_character_
+    }
     mem_txt <- clean_txt(sub(":.*$", "", whole))
     if (length(as_) && nzchar(txt(as_[[1]])) && !is.na(member_cell(txt(as_[[1]])))) mem_txt <- txt(as_[[1]])
     rest <- sub(mem_txt, "", whole, fixed = TRUE)
@@ -1094,10 +1145,15 @@ parse_listing <- function(file) {
     for (j in fj) {
       col <- unlist(lapply(parsed, function(pr) if (pr$g$width == g$width) pr$ct[under(pr, j)] else NULL))
       col <- col[!is.na(col) & nzchar(col)]
-      shortish <- if (length(col)) mean(nchar(col) <= 40 & !grepl(CLAUSE_WORDS, col, ignore.case = TRUE)) else NA_real_
+      # a date column: at least half of its cells are short and hold a date
+      shortish <- if (length(col)) mean(nchar(col) <= 40 & vapply(col, function(x) length(find_dates(x)) > 0, logical(1))) else NA_real_
       kinds[as.character(j)] <- if (grepl("date", lx[j])) "date"
         else if (grepl("provision|clause|article|requirement|condition", lx[j])) "clause"
-        else if (is.na(shortish)) (if (grepl("ratif|accept|notif", lx[j])) "clause" else "unknown")
+        # a column headed by the acts (ratification, acceptance, notification)
+        # is the provision's column whatever its cells hold: on the portal
+        # many of them say only "Not Required"
+        else if (grepl("ratif|accept|notif", lx[j]) && !grepl("force|eif|effect", lx[j])) "clause"
+        else if (is.na(shortish)) "unknown"
         else if (shortish >= 0.5) "date" else "clause"
     }
     dj <- as.integer(names(kinds)[kinds == "date"]); cj <- as.integer(names(kinds)[kinds == "clause"])
@@ -1395,7 +1451,10 @@ build_scope <- function() {
   # every title on file, for telling one instrument's page from another's:
   # HP's title where the instrument is in the dyad file, else the seed's
   ref <- data.frame(instrument_id = xw$instrument_id, title = xw$short_title,
-                    detail_id = xw$portal_detail_id, stringsAsFactors = FALSE)
+                    detail_id = xw$portal_detail_id, d_sign = NA_character_, stringsAsFactors = FALSE)
+  # the signing date on file: the corpus date, else the seed's (a title and a
+  # signature date together tell one protocol of a series from the next)
+  for (cc in c("d_adopt_corpus", "d_adopt_seed")) if (cc %in% names(xw)) ref$d_sign <- coalesce(ref$d_sign, as.character(strict_day(xw[[cc]])))
   if (file.exists(FINAL_PATH)) {
     fin <- readRDS(FINAL_PATH)
     tcol <- intersect(c("title_any", "instrument_name"), names(fin))
@@ -1404,8 +1463,12 @@ build_scope <- function() {
       t2 <- as.character(ft[[tcol[1]]])[match(ref$instrument_id, as.character(ft$instrument_id))]
       ref$title <- ifelse(is.na(t2), ref$title, t2)
     }
+    if ("d_sign" %in% names(fin)) {
+      ft <- fin[!duplicated(fin$instrument_id), ]
+      ref$d_sign <- coalesce(ref$d_sign, as.character(as.Date(ft$d_sign))[match(ref$instrument_id, as.character(ft$instrument_id))])
+    }
   }
-  ref_t <- ref[!is.na(ref$title), c("instrument_id", "title")]
+  ref_t <- ref[!is.na(ref$title), c("instrument_id", "title", "d_sign")]
   ref_t$tokens <- lapply(ref_t$title, title_tokens)       # each title's words, worked out once
   list(scope = scope, bk = bk, afas = afas, ref = ref_t,
        ids_on_file = ref[!is.na(ref$detail_id), c("instrument_id", "detail_id")],
@@ -1560,10 +1623,10 @@ run_online <- function(sc) {
     for (id in need) {
       me <- match(id, sc$ref$instrument_id)
       if (is.na(me) || !length(rt[[me]])) next
-      mine <- vapply(ls$title, function(t) {
-        tk <- title_tokens(t)
-        length(tk) >= 2 && mean(rt[[me]] %in% tk) >= 0.8 && identical(title_owner(t, sc$ref, rt), id)
-      }, logical(1), USE.NAMES = FALSE)
+      mine <- vapply(seq_len(nrow(ls)), function(k) {
+        tk <- title_tokens(ls$title[k])
+        length(tk) >= 2 && mean(rt[[me]] %in% tk) >= 0.8 && identical(title_owner(ls$title[k], sc$ref, rt, ls$d_signature[k]), id)
+      }, logical(1))
       hit <- unique(ls$detail_id_page[mine & !is.na(ls$detail_id_page)])
       if (length(hit) == 1 && !hit %in% sc$ids_on_file$detail_id)
         res[id] <- fetch_page(sprintf("%s/agreement/detail/%s.html", BASE, hit), sprintf("detail_%s.html", hit), "detail")
@@ -1686,6 +1749,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   T3 <- "3 status and EIF date vs HP"; T4 <- "4 eif_clause_text captured"
   TX <- "crosswalk"; TA <- "act type vs Document Type"; TC <- "consent_act vs record type (informational)"
   TJ <- "joint instrument"; TU <- "upload stamp"; TP <- "page could not be read"
+  TB <- "backlog hold vs portal (informational)"
   TI <- "portal: listing row vs detail page (informational)"
   TL <- "portal: listing row's deposit list vs detail table (informational)"
 
@@ -1729,7 +1793,9 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   rownames(listing) <- NULL
   owner_of <- function(did) sc$ids_on_file$instrument_id[sc$ids_on_file$detail_id %in% did]
   rt <- ref_tokens(ref)
-  listing$title_owner <- vapply(listing$title, function(t) title_owner(t, ref, rt), character(1), USE.NAMES = FALSE)
+  # the instrument on file that each row's title and signature date name, if they name one
+  listing$title_owner <- vapply(seq_len(nrow(listing)), function(k) title_owner(listing$title[k], ref, rt, listing$d_signature[k]),
+                                character(1))
   inst <- scope %>% select(instrument_id, portal_id, detail_id_on_file = portal_detail_id,
                            detail_id_source, short_title)
   ix <- rep(NA_integer_, nrow(inst)); how <- rep(NA_character_, nrow(inst)); row_title <- rep(NA_character_, nrow(inst))
@@ -1767,7 +1833,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                     "DIFFERS", sprintf("a row prints portal number %s but its detail-page id is on file for %s; it is not used for this instrument",
                                        inst$portal_id[i], paste(unique(owner_of(listing$detail_id_page[k])), collapse = ", ")))
         } else {
-          tv <- identify_title(listing$title[k], id, ref)
+          tv <- identify_title(listing$title[k], id, ref, listing$d_signature[k])
           add_check(TX, id, NA, ref$title[match(id, ref$instrument_id)], listing$title[k],
                     if (tv$verdict == "contradicted") "DIFFERS" else "not tested",
                     sprintf("a row prints portal number %s but %s; it is not used (the printed number is a row's place in today's listing, not a key)",
@@ -1778,7 +1844,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
       }
     }
     if (!is.na(pick)) {
-      tv <- identify_title(listing$title[pick], id, ref)
+      tv <- identify_title(listing$title[pick], id, ref, listing$d_signature[pick])
       row_title[i] <- tv$verdict
       if (tv$verdict == "contradicted") {
         add_check(TX, id, NA, ref$title[match(id, ref$instrument_id)], listing$title[pick], "DIFFERS",
@@ -1793,6 +1859,10 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                 if (is.na(pg)) "portal number not read on the listing row"
                 else if (is.na(on_file)) "no portal number on file; the number printed on this instrument's row is shown"
                 else sprintf("portal number on file vs the number printed today on this instrument's row (matched by its %s)", via_how))
+      d_file <- ref$d_sign[match(id, ref$instrument_id)]; d_row <- listing$d_signature[pick]
+      add_check(TX, id, NA, coalesce(d_file, "none on file"), coalesce(d_row, "not read"),
+                if (is.na(d_row) || is.na(d_file)) "not tested" else if (identical(d_row, d_file)) "same" else "DIFFERS",
+                "signing date on file vs the signature date on this instrument's listing row")
       others <- setdiff(by_num, pick)
       if (length(by_id) >= 1 && length(others))
         add_check(TX, id, NA, sprintf("detail %s", inst$detail_id_on_file[i]),
@@ -1836,7 +1906,8 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   pt <- lapply(seq_len(nrow(pages)), function(i) {
     if (is.na(pages$instrument_id[i])) return(list(verdict = NA_character_, note = NA_character_, heading = NA_character_))
     vis <- if (is.na(pages$page_titles[i])) character(0) else strsplit(pages$page_titles[i], " | ", fixed = TRUE)[[1]]
-    identify_title(c(vis, pages$block_title[i]), pages$instrument_id[i], ref)
+    identify_title(c(vis, pages$block_title[i]), pages$instrument_id[i], ref,
+                   c(rep(NA_character_, length(vis)), pages$block_d_signature[i]))
   })
   pages$title_on_page <- vapply(pt, function(x) x$verdict, character(1))
   pages$title_note <- vapply(pt, function(x) x$note, character(1))
@@ -2028,8 +2099,10 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
       if (r1$act_two_named %in% "TRUE") add_check(tst, b$instrument_id, b$member, b$act_type, paste0("'", r1$document_type, "'"),
                                                   "not tested", "the document's label names two acts, so the act type could not be compared")
       else if (is.na(r1$act_type)) add_check(tst, b$instrument_id, b$member, b$act_type,
-                                        ifelse(is.na(r1$document_type), "not read", paste0("'", r1$document_type, "'")),
-                                        "not tested", "document type not read on the row, so the act type could not be compared")
+                                        ifelse(is.na(r1$document_type), "empty", paste0("'", r1$document_type, "'")),
+                                        "not tested",
+                                        if (is.na(r1$document_type)) "the Document Type cell of the portal's row is empty (no document is listed), so the act type could not be compared"
+                                        else "the Document Type on the row names no act, so the act type could not be compared")
       else add_check(tst, b$instrument_id, b$member, b$act_type, r1$act_type,
                      if (identical(b$act_type, r1$act_type)) "same" else "DIFFERS", "act type (Document Type)")
     }
@@ -2049,6 +2122,36 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                 else if (tb) "the portal table has a row that HP's pasted table does not"
                 else "a portal row for a member HP's notes do not cover")
     }
+  }
+
+  # ---- the backlog's holds: what the portal shows on each (informational) ----
+  # A hold is a record on which HP's read and the legacy file disagree and
+  # the portal is to decide. The portal's value is set beside both; nothing
+  # is decided here and nothing is written anywhere else
+  if ("hold" %in% names(bk)) for (i in which(bk$hold %in% "1")) {
+    b <- bk[i, ]
+    hp <- if (b$absent %in% "1") "no record" else b$d_rat
+    nt <- coalesce(b$note, "")
+    leg <- regmatches(nt, regexpr("legacy file has [0-9]{4}-[0-9]{2}-[0-9]{2}", nt))
+    leg <- if (length(leg)) sub("^legacy file has ", "", leg) else NA_character_
+    both <- sprintf("HP read: %s; legacy file: %s", hp, coalesce(leg, "not stated in the note"))
+    pg <- pg_of(b$instrument_id)
+    if (!nrow(pg) || !any(pg$usable)) {
+      add_check(TB, b$instrument_id, b$member, both, NA, "not tested", "the instrument's detail page is not available or could not be used"); next
+    }
+    pu <- pg[pg$usable, , drop = FALSE]
+    rows <- good[good$instrument_id %in% b$instrument_id & good$member %in% b$member &
+                   good$page_detail_id %in% pu$page_detail_id, , drop = FALSE]
+    shown <- if (nrow(rows)) paste(unique(rows$d_rat), collapse = "; ")
+             else if (grepl("^confirmed", pu$identity[1])) "no record" else NA_character_
+    if (is.na(shown)) {
+      add_check(TB, b$instrument_id, b$member, both, "no row for this member", "not tested",
+                "the member has no row in the table, but nothing confirms that this is the instrument's page"); next
+    }
+    with <- c(if (identical(shown, hp)) "HP's read", if (!is.na(leg) && identical(shown, leg)) "the legacy file")
+    add_check(TB, b$instrument_id, b$member, both, shown, "listed",
+              if (length(with)) paste0("backlog hold: the portal agrees with ", paste(with, collapse = " and "))
+              else "backlog hold: the portal agrees with neither HP's read nor the legacy file")
   }
 
   # ---- acceptance test 3: status and EIF date against HP's entries ----
@@ -2128,6 +2231,8 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     if (!inst_out$listing_row[i]) { add_check(T4, id, NA, "clause text", NA, "not tested", "listing row not available or not identified"); next }
     cl <- inst_out$eif_clause_text[i]
     if (is.na(cl) || !nzchar(cl)) add_check(T4, id, NA, "clause text", NA, "DIFFERS", "MISSING: no clause text on the row")
+    else if (grepl("^(not required|n/?a|none|-+)\\.?$", cl, ignore.case = TRUE))
+      add_check(T4, id, NA, "clause text", cl, "listed", "captured: the portal's entry in the clause column is this wording, not a clause")
     else if (!inst_out$clause_like[i] %in% "TRUE") add_check(T4, id, NA, "clause text", substr(cl, 1, 80), "DIFFERS", "text captured, but it does not read like an entry-into-force clause")
     else add_check(T4, id, NA, "clause text", sprintf("%d characters", nchar(cl)), "same", "captured")
   }
@@ -2144,9 +2249,18 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                   sprintf("the member's row dated %s was not read, with its PDF address, on a usable page of every instrument", jn$d_rat[i])); next
       }
       shared <- n_distinct(rr$pdf_url) == 1
+      # two addresses are two uploads, not necessarily two documents: the
+      # portal names a file by its upload time, and the pilot fetches pages,
+      # not files. The addresses and the time between the uploads are shown
+      up <- suppressWarnings(as.POSIXct(rr$upload_ts, format = "%Y-%m-%d %H:%M:%S", tz = "UTC"))
+      gap <- if (all(!is.na(up)) && length(up) >= 2) as.numeric(difftime(max(up), min(up), units = "secs")) else NA_real_
       add_check(TJ, paste(ids, collapse = ";"), jn$member[i], "one PDF under each instrument",
-                if (shared) "the same PDF address" else "different PDF addresses",
-                if (shared) "same" else "DIFFERS", "joint instrument on file (HP's read) vs the PDF addresses on the member's rows")
+                if (shared) "the same PDF address" else paste(basename(rr$pdf_url), collapse = " and "),
+                if (shared) "same" else "listed",
+                if (shared) "joint instrument on file (HP's read): the member's rows link to one file"
+                else paste0("joint instrument on file (HP's read): the member's rows link to files at different addresses",
+                            if (is.na(gap)) "" else sprintf(", uploaded %s apart", if (gap < 3600) sprintf("%d min %02d s", as.integer(gap %/% 60), as.integer(gap %% 60)) else sprintf("%.1f days", gap / 86400)),
+                            "; whether they are one document cannot be told from the addresses (the files were not fetched)"))
     }
   }
 
