@@ -114,6 +114,8 @@ REJECTED <- file.path(RAW, "_rejected")
 HOLD_FILE <- file.path(PORTAL_DIR, "HOLD.txt")
 # the repository's own hold: it binds the network whatever R10_PORTAL_DIR says
 REPO_HOLD <- file.path("data", "portal", "HOLD.txt")
+# the periods during which the portal was reported compromised (kept after a hold is lifted)
+WINDOWS_FILE <- file.path(PORTAL_DIR, "suspect_windows.csv")
 PROV_FILE <- file.path(RAW, "_provenance.csv")
 FETCH_LOG <- file.path(RAW, "_fetch_log.csv")
 STATUS_FILE <- file.path(REVIEW_DIR, "r10_pilot_status.txt")
@@ -209,17 +211,67 @@ read_hold <- function(path = HOLD_FILE) {
     h <- grep(sprintf("^\\s*%s\\s*:", k), ln, value = TRUE, ignore.case = TRUE)
     if (length(h)) trimws(sub("^[^:]*:", "", h[1])) else NA_character_
   }
-  # `since` must be YYYY-MM-DD and not in the future; otherwise it is
-  # unreadable, and an unreadable hold lets nothing through
-  list(since = strict_date(kv("since")), since_text = kv("since"),
+  # two dates, two jobs: `reported_on` is the day the problem was reported
+  # (a record); `refuse_pages_from` is the first day whose pages are refused
+  # (it may be moved back if the trouble proves older). `since` is read as
+  # the latter where an older file has only that. The date must be YYYY-MM-DD
+  # and not in the future; an unreadable date lets nothing through
+  from_txt <- kv("refuse_pages_from")
+  if (is.na(from_txt)) from_txt <- kv("since")
+  list(since = strict_date(from_txt), since_text = from_txt, reported_on = kv("reported_on"),
        reason = kv("reason"), reported_by = kv("reported_by"))
 }
-hold_words <- function(hold) sprintf("HOLD since %s (%s): %s",
+hold_words <- function(hold) sprintf("HOLD, pages refused from %s (%s): %s",
   ifelse(is.na(hold$since), sprintf("an unreadable date ('%s'; it must be YYYY-MM-DD and not in the future)", hold$since_text),
          as.character(hold$since)),
-  ifelse(is.na(hold$reported_by), "reported", paste("reported by", hold$reported_by)),
+  paste0("reported", ifelse(is.na(hold$reported_on), "", paste0(" ", hold$reported_on)),
+         ifelse(is.na(hold$reported_by), "", paste0(" by ", hold$reported_by))),
   ifelse(is.na(hold$reason), "", hold$reason))
 network_hold <- function() any(file.exists(unique(c(HOLD_FILE, REPO_HOLD))))
+
+# --- periods when the portal was reported compromised ---------------------------------------
+# data/portal/suspect_windows.csv keeps each such period once its hold is
+# lifted: refuse_from (the first day refused), refuse_until (the first day
+# accepted again) and lifted_at_utc (the moment the hold was lifted, used for
+# the script's own fetches, whose time is known to the second). A page
+# captured inside a period is never read; and while a period is on file, a
+# page without a capture date is not read either, since it may come from it.
+input_problem <- function(file, why) stop(structure(class = c("r10_input", "error", "condition"),
+                                                    list(message = why, call = NULL, file = file)))
+as_instant <- function(x) suppressWarnings(as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+read_windows <- function() {
+  if (!file.exists(WINDOWS_FILE)) return(NULL)
+  w <- tryCatch(read_chr(WINDOWS_FILE), error = function(e) NULL)
+  if (is.null(w) || !all(c("refuse_from", "refuse_until") %in% names(w)))
+    input_problem(WINDOWS_FILE, "it must be a CSV file with the columns refuse_from and refuse_until")
+  if (!nrow(w)) return(NULL)
+  from <- strict_date(w$refuse_from)
+  if (any(is.na(from))) input_problem(WINDOWS_FILE, "a refuse_from date is missing or is not YYYY-MM-DD")
+  until <- strict_date(w$refuse_until)
+  if (any(is.na(until) & !is.na(w$refuse_until))) input_problem(WINDOWS_FILE, "a refuse_until date is not YYYY-MM-DD")
+  lifted <- as_instant(if ("lifted_at_utc" %in% names(w)) w$lifted_at_utc else rep(NA_character_, nrow(w)))
+  # no moment on record: the script's own fetches count from the end of the first accepted day
+  gap <- is.na(lifted) & !is.na(until)
+  if (any(gap)) lifted[gap] <- as.POSIXct(paste(as.character(until[gap] + 1), "00:00:00"), tz = "UTC")
+  data.frame(from = from, until = until, lifted_at = lifted, stringsAsFactors = FALSE)
+}
+window_reason <- function(date_txt, instant_txt, problem, windows) {
+  # NA = the page may be read; otherwise why it is refused
+  if (is.null(windows)) return(NA_character_)
+  d <- strict_date(date_txt)
+  if (is.na(d)) return(paste0(if (is.na(problem)) "no capture date on record" else problem,
+                              "; a page without a capture date is not read while a period of reported compromise is on file"))
+  inst <- as_instant(instant_txt)
+  for (i in seq_len(nrow(windows))) {
+    w <- windows[i, ]
+    inside <- if (!is.na(inst)) d >= w$from && (is.na(w$lifted_at) || inst < w$lifted_at)
+              else d >= w$from && (is.na(w$until) || d < w$until)
+    if (inside) return(sprintf("captured %s, inside the period from %s to %s when the portal was reported compromised",
+                               if (!is.na(inst)) instant_txt else date_txt, as.character(w$from),
+                               if (is.na(w$until)) "(not yet closed)" else as.character(w$until)))
+  }
+  NA_character_
+}
 
 # --- provenance of saved pages -------------------------------------------------------------
 # A file's time stamp does not survive an upload through git, so a hand-saved
@@ -250,9 +302,7 @@ read_prov <- function() {
   if (!length(ln)) return(empty_df(PROV_COLS))
   hdr <- tolower(split_csv_line(ln[1]))
   if (!identical(hdr, PROV_COLS))
-    stop(structure(class = c("r10_input", "error", "condition"),
-                   list(message = sprintf("its first line must be exactly '%s' (found '%s')",
-                                          paste(PROV_COLS, collapse = ","), ln[1]), call = NULL)))
+    input_problem(PROV_FILE, sprintf("its first line must be exactly '%s' (found '%s')", paste(PROV_COLS, collapse = ","), ln[1]))
   if (length(ln) == 1) return(empty_df(PROV_COLS))
   p <- as.data.frame(do.call(rbind, lapply(ln[-1], split_csv_line)), stringsAsFactors = FALSE)
   names(p) <- PROV_COLS
@@ -276,7 +326,7 @@ capture_info <- function(files) {
   # that was fetched (same md5). A fetch time is turned into the latest
   # calendar day it could have been anywhere (UTC+14), so that a fetch on the
   # eve of a hold, UTC, does not pass for "before the hold" in South-East Asia.
-  out_cols <- c("file", "capture_time", "capture_date", "capture_problem")
+  out_cols <- c("file", "capture_time", "capture_date", "capture_instant", "capture_problem")
   if (!length(files)) { read_prov(); return(empty_df(out_cols)) }
   fl <- read_fetch_log(); pv <- read_prov()
   rows <- lapply(files, function(path) {
@@ -289,12 +339,16 @@ capture_info <- function(files) {
     t <- suppressWarnings(as.POSIXct(fr$fetch_time_utc, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
     d <- c(strict_date(pr$captured_on), as.Date(format(t + 14 * 3600, "%Y-%m-%d", tz = "UTC")))
     txt <- c(pr$captured_on, fr$fetch_time_utc)
+    is_fetch <- c(rep(FALSE, nrow(pr)), rep(TRUE, nrow(fr)))
     why <- if (!length(d)) (if (stale) "the fetch on record was of a different file, and no row of _provenance.csv covers this one"
                             else "no capture date on record")
            else if (any(is.na(d))) "a record of this page has no readable date (it must be YYYY-MM-DD)"
            else NA_character_
-    data.frame(file = f, capture_time = if (is.na(why)) txt[which.max(d)] else NA_character_,
+    k <- if (is.na(why)) which.max(d) else NA_integer_
+    data.frame(file = f, capture_time = if (is.na(why)) txt[k] else NA_character_,
                capture_date = if (is.na(why)) as.character(max(d)) else NA_character_,
+               # the moment of capture, where the script fetched the page itself
+               capture_instant = if (is.na(why) && is_fetch[k]) txt[k] else NA_character_,
                capture_problem = why, stringsAsFactors = FALSE)
   })
   do.call(rbind, rows)
@@ -1120,8 +1174,14 @@ run_online <- function(scope) {
     finish(3)
   }
   if (!isTRUE(r$ok)) {
-    log_fetch(cur, "", NA, paste("failed:", r$error), ended_run = TRUE)
+    # a refusal by this environment's own proxy never reached the site: it is
+    # logged, but it does not start the one-hour wait that a refusal by the
+    # site does
+    by_proxy <- grepl("proxy|CONNECT tunnel", r$error, ignore.case = TRUE)
+    log_fetch(cur, "", NA, paste0("failed: ", r$error, if (by_proxy) " (refused by this environment's proxy; the site was not contacted)" else ""),
+              ended_run = !by_proxy)
     set_status(paste0("BLOCKED ", today, ": ", HOST, " cannot be reached from this environment (", r$error,
+                      if (by_proxy) "; the environment's own proxy refuses the host, so the site was not contacted" else "",
                       "). Pilot not run; no other route tried. ", fallback_words()))
     finish(4)
   }
@@ -1237,26 +1297,34 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
 
   all_files <- list.files(RAW, pattern = "^(listing.*|detail_[0-9]+)\\.html?$", full.names = TRUE,
                           ignore.case = TRUE)
-  ci <- tryCatch(capture_info(all_files), r10_input = function(e) {
-    set_status(paste0("STOPPED ", today, ": ", PROV_FILE, " cannot be read: ", conditionMessage(e), ". No page was read.", drop_results()))
+  bad_input <- function(e) {
+    set_status(paste0("STOPPED ", today, ": ", if (is.null(e$file)) PROV_FILE else e$file, " cannot be read: ", conditionMessage(e),
+                      ". No page was read.", drop_results()))
     finish(7)
-  })
-  excluded <- character(0)
+  }
+  windows <- tryCatch(read_windows(), r10_input = bad_input)
+  ci <- tryCatch(capture_info(all_files), r10_input = bad_input)
+  # which saved pages may be read: under a hold, only pages captured before
+  # it; and never a page captured inside a period of reported compromise
+  why_not <- rep(NA_character_, nrow(ci))
   if (!is.null(hold)) {
     cd <- strict_date(ci$capture_date)
-    ok <- !is.na(cd) & !is.na(hold$since) & cd < hold$since
-    excluded <- sprintf("%s (%s)", ci$file[!ok],
-                        ifelse(is.na(cd[!ok]), coalesce(ci$capture_problem[!ok], "no capture date"),
-                               paste("captured", ci$capture_date[!ok])))
-    all_files <- all_files[ok]; ci <- ci[ok, , drop = FALSE]
-    if (!length(all_files)) {
-      set_status(paste0(hold_words(hold), " No request is made, and a saved page is read only if its capture date on record (",
-                        PROV_FILE, ", as YYYY-MM-DD) is before the hold; ",
-                        if (length(excluded)) sprintf("%d saved page(s) are present and none qualifies: %s", length(excluded),
-                                                      paste(head(excluded, 6), collapse = "; ")) else "no page is saved",
-                        ". Pilot not run.", drop_results(), earlier_record()))
-      finish(3)
-    }
+    no <- !(!is.na(cd) & !is.na(hold$since) & cd < hold$since)
+    why_not[no] <- ifelse(is.na(cd[no]), ifelse(is.na(ci$capture_problem[no]), "no capture date", ci$capture_problem[no]),
+                          paste0("captured ", ci$capture_date[no], ", not before the hold"))
+  }
+  for (i in which(is.na(why_not)))
+    why_not[i] <- window_reason(ci$capture_date[i], ci$capture_instant[i], ci$capture_problem[i], windows)
+  excluded <- sprintf("%s (%s)", ci$file[!is.na(why_not)], why_not[!is.na(why_not)])
+  all_files <- all_files[is.na(why_not)]; ci <- ci[is.na(why_not), , drop = FALSE]
+  if (!length(all_files) && !is.null(hold)) {
+    set_status(paste0(hold_words(hold), " No request is made, and a saved page is read only if its capture date on record (the script's own fetch log, or ",
+                      PROV_FILE, " for a hand-saved page, as YYYY-MM-DD) is before that day; ",
+                      if (length(excluded)) sprintf("%d saved page(s) are present and none qualifies: %s", length(excluded),
+                                                    paste(head(excluded, 6), collapse = "; "))
+                      else paste0("no saved page is present under ", RAW, "/"),
+                      ". Pilot not run.", drop_results(), earlier_record()))
+    finish(3)
   }
   if (length(all_files) == 0) {
     if (ONLINE && !is.na(net$halt)) {
@@ -1264,10 +1332,13 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                         "). Pilot not run; no other route tried.", drop_results(), " ", fallback_words()))
       finish(4)
     }
-    set_status(paste0("NOT RUN ", today, ": no saved page under ", RAW, "/ (", if (ONLINE) "nothing could be fetched" else "offline",
-                      "). Save the pages listed in ", file.path(PORTAL_DIR, "pilot_scope.csv"),
+    set_status(paste0("NOT RUN ", today, ": ",
+                      if (length(excluded)) sprintf("%d saved page(s) are present under %s/ and none may be read: %s", length(excluded), RAW,
+                                                    paste(head(excluded, 6), collapse = "; "))
+                      else paste0("no saved page is present under ", RAW, "/ (", if (ONLINE) "nothing could be fetched" else "offline", ")"),
+                      ". Save the pages listed in ", file.path(PORTAL_DIR, "pilot_scope.csv"),
                       " there (listing pages as listing_*.html, detail pages as detail_<n>.html), list them in ", PROV_FILE,
-                      ", and run `Rscript r10_portal_pilot.R`.", drop_results(), earlier_record()))
+                      " with the day each was captured, and run `Rscript r10_portal_pilot.R`.", drop_results(), earlier_record()))
     finish(6)
   }
   listing_files <- all_files[grepl("^listing", basename(all_files), ignore.case = TRUE)]
@@ -1649,7 +1720,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
             today, if (ONLINE) "online" else "offline, saved pages",
             if (is.null(hold)) "" else paste0("; hold in force, only pages captured before ", as.character(hold$since)),
             length(listing_files), length(detail_files),
-            if (length(excluded)) sprintf(" (%d more present but not read under the hold)", length(excluded)) else "",
+            if (length(excluded)) sprintf(" (%d more present but not read: %s)", length(excluded), paste(head(excluded, 3), collapse = "; ")) else "",
             sum(inst_out$listing_row), nrow(inst_out), sum(inst_out$detail_usable %in% TRUE),
             if (n_unconf) sprintf(" (%d of them without a confirmed title: their 'no record' rows are not tested)", n_unconf) else "",
             nrow(dep)),

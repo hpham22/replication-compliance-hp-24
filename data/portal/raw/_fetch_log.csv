@@ -1,0 +1,2 @@
+"url","file","fetch_time_utc","http_status","outcome","ended_run","content_type","bytes","md5"
+"https://agreement.asean.org/robots.txt","","2026-12-03T08:25:14Z",,"failed: CONNECT tunnel failed, response 403 (refused by this environment's proxy; the site was not contacted)",,,,

@@ -130,6 +130,7 @@ new_dir <- function(hold = NULL) {
   PORTAL_DIR <<- file.path(root, "portal"); REVIEW_DIR <<- file.path(root, "review")
   RAW <<- file.path(PORTAL_DIR, "raw"); REJECTED <<- file.path(RAW, "_rejected")
   HOLD_FILE <<- file.path(PORTAL_DIR, "HOLD.txt"); PROV_FILE <<- file.path(RAW, "_provenance.csv")
+  WINDOWS_FILE <<- file.path(PORTAL_DIR, "suspect_windows.csv")
   FETCH_LOG <<- file.path(RAW, "_fetch_log.csv")
   STATUS_FILE <<- file.path(REVIEW_DIR, "r10_pilot_status.txt"); LOG_FILE <<- file.path(REVIEW_DIR, "r10_pilot_log.txt")
   dir.create(RAW, recursive = TRUE); dir.create(REVIEW_DIR, recursive = TRUE)
@@ -743,6 +744,43 @@ check("a document label that names two acts: the act type is 'not tested', the d
       nrow(xt) > 0 && all(xt$result == "not tested") && all(res_of(chk, "1 ", "61.21", note = "^date")$result == "same"))
 check("numeric dates are read day first, and 'of' between day and month is read",
       identical(as.character(find_dates("07/05/2025")), "2025-05-07") && identical(as.character(find_dates("30th of September 2002")), "2002-09-30"))
+
+
+cat("\n== a lifted hold leaves its period on record ==\n")
+win <- function(from = "2026-11-29", until = "2026-12-03", lifted = "2026-12-03T08:30:00Z")
+  writeLines(c("refuse_from,refuse_until,lifted_at_utc,reported_on,lifted_on,reported_by,reason",
+               sprintf("%s,%s,%s,2026-11-29,2026-12-03,test,made-up period", from, until, lifted)), WINDOWS_FILE)
+win_reads <- function(lines) {
+  new_dir(); win(); put("detail_331.html", faithful_detail("61.21")); if (!is.null(lines)) prov(lines)
+  run()
+}
+r <- win_reads("detail_331.html,2026-11-30,browser save,test,")
+check("a page captured inside the period is refused for good, although no hold is in force",
+      r$code == 6 && grepl("^NOT RUN", r$status) && grepl("inside the period from 2026-11-29 to 2026-12-03", r$status))
+check("a page captured before the period is read", win_reads("detail_331.html,2026-10-01,browser save,test,")$code == 0)
+check("a page captured on the day the hold was lifted is read", win_reads("detail_331.html,2026-12-03,browser save,test,")$code == 0)
+r <- win_reads(NULL)
+check("while a period is on file, a page without a capture date is not read", r$code == 6 && grepl("without a capture date", r$status))
+new_dir(); win(); put("detail_331.html", faithful_detail("61.21")); md5 <- unname(tools::md5sum(file.path(RAW, "detail_331.html")))
+fetch_row("2026-12-03T08:00:00Z", md5)
+check("a page the script fetched before the moment the hold was lifted is refused", run()$code == 6)
+fetch_row("2026-12-03T09:00:00Z", md5)
+check("... and one it fetched after that moment is read", run()$code == 0)
+new_dir(); win(from = "2026-11-01", until = "2026-11-10", lifted = "2026-11-10T00:00:00Z"); reset_stub(good_site); r <- run("--online")
+check("with the hold lifted the online mode runs again, and the pages it fetches are read",
+      r$code == 0 && length(stub$calls) == 38 && grepl("Test 1: PASS", r$status))
+new_dir(); writeLines(c("refuse_from,refuse_until", "29/11/2026,2026-12-03"), WINDOWS_FILE); put("detail_331.html", faithful_detail("61.21"))
+r <- run()
+check("a period file with an unreadable date stops the run with a message (exit 7)", r$code == 7 && grepl("suspect_windows.csv", r$status))
+new_dir(); writeLines(c("reported_on: 2026-11-29", "refuse_pages_from: 2026-11-20", "reported_by: test", "reason: made-up."), HOLD_FILE)
+put("detail_331.html", faithful_detail("61.21")); prov("detail_331.html,2026-11-25,browser save,test,")
+r <- run()
+check("a hold file may refuse pages from before the day it was reported (refuse_pages_from)", r$code == 3 && grepl("pages refused from 2026-11-20", r$status) && grepl("reported 2026-11-29", r$status))
+
+new_dir(); reset_stub(function(url) list(ok = FALSE, error = "CONNECT tunnel failed, response 403"))
+r <- run("--online"); r2 <- run("--online")
+check("a refusal by the environment's own proxy is BLOCKED (exit 4) and does not start the one-hour wait",
+      r$code == 4 && grepl("^BLOCKED", r$status) && grepl("own proxy", r$status) && r2$code == 4 && grepl("^BLOCKED", r2$status) && length(stub$calls) == 2)
 
 check("the whole test run changed nothing under data/ or output/", identical(SNAP0, repo_snapshot()))
 

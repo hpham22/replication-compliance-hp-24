@@ -1,0 +1,2 @@
+refuse_from,refuse_until,lifted_at_utc,reported_on,lifted_on,reported_by,reason
+2026-11-29,2026-12-03,2026-12-03T08:25:04Z,2026-11-29,2026-12-03,HP,"HP reported ""the ASEAN official database"" hijacked on 2026-11-29 and functional again on 2026-12-03 (read here as the agreements portal, agreement.asean.org). Neither report was checked from the build environment. Pages captured from 2026-11-29 until the hold was lifted are never read. If the trouble proves to have begun earlier, move refuse_from back to that day."
