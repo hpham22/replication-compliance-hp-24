@@ -1,2 +1,6 @@
 "url","file","fetch_time_utc","http_status","outcome","ended_run","content_type","bytes","md5"
-"https://agreement.asean.org/robots.txt","","2026-12-03T08:25:14Z",,"failed: CONNECT tunnel failed, response 403 (refused by this environment's proxy; the site was not contacted)",,,,
+"https://agreement.asean.org/robots.txt",,"2026-12-03T08:25:14Z",,"failed: CONNECT tunnel failed, response 403 (refused by this environment's proxy; the site was not contacted)",,,,
+"https://agreement.asean.org/robots.txt",,"2026-12-03T08:27:31Z","404","no robots.txt on the site: no rules",,"text/html","1235",
+"https://agreement.asean.org/","_rejected/listing_home.html","2026-12-03T08:27:34Z","200","rejected: no link to a detail page: not a listing page",,"text/html","8978","512393851c41d2b1dbc0a9d821c691fc"
+"https://agreement.asean.org/search/ajax_list_data/1.html","listing_page01.html","2026-12-03T08:28:11Z","200","saved",,"text/html","52248","51595999e21afd4ba3bdfb7d5a6691fc"
+"https://agreement.asean.org/agreement/detail/331.html","detail_331.html","2026-12-03T08:29:27Z","200","saved",,"text/html","21431","4d39a9abaa567eff743b5e4bf05fb341"
