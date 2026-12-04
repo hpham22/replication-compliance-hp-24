@@ -12,9 +12,16 @@
 #                                         answers, fetch the pilot pages
 #                                         politely, then parse and test
 #   Rscript r10_portal_pilot.R --scope    only (re)write data/portal/pilot_scope.csv
+#   Rscript r10_portal_pilot.R --paths    only say where the script looks (its
+#                                         own folder, the hold files) and
+#                                         whether a hold is seen; reads no
+#                                         input and writes nothing
 #   (--offline is accepted and means the default. Any other argument stops the
 #   script before anything happens, so a mistyped flag cannot send a request.)
-#   Run it from the repository root.
+#   Run it from the repository root: started anywhere else it says so and
+#   writes nothing. The repository's own hold and period file are found from
+#   where this file lies, however it is started (Rscript or R -f, under any
+#   file name, sourced, by a path that holds a space).
 #
 # THE HOLD. If data/portal/HOLD.txt exists, no request is made, whatever flag
 # is given: the check sits where the network is touched, on every request, and
@@ -23,7 +30,8 @@
 # `since` date. Dates are accepted only as YYYY-MM-DD; a page with no date, an
 # unreadable date, or one record without a date is not read, and of several
 # dates the latest counts. Only HP lifts the hold (by saying so; the file is
-# then removed).
+# then removed). A period of reported compromise that is still open on file
+# (a row of suspect_windows.csv without an end) bars requests in the same way.
 #
 # Conduct (addendum 16L): robots.txt is honoured (wildcards, end anchors,
 # Crawl-delay and Request-rate included; an answer that is not a robots file,
@@ -35,20 +43,36 @@
 # If the site cannot be reached the script stops, says so, and does NOT try
 # another route. Any answer other than "found", "not found" or a redirect
 # inside the host ends the requests of that run, and so do one unusable
-# listing page, two unusable pages in a row, or the same body under two
-# names. After a run whose requests ended early, for whatever reason, no new
-# online run starts for an hour; only a refusal by this environment's own
-# proxy (403 or 407 on its CONNECT: the site was never contacted) starts no
-# wait. A page is cached under a name only if it SAYS it is that page: a
-# listing page through its pager, a detail page through the feed link in its
-# source, the notes through their title; anything else is set aside under
-# raw/_rejected/. The record files (suspect_windows.csv, _provenance.csv) are
-# read before the first request. Every request is a line of
-# data/portal/raw/_fetch_log.csv, with the User-Agent it carried.
-# NOTHING IS TO BE FETCHED BY CALLING THIS SCRIPT'S FUNCTIONS DIRECTLY: only
-# `--online` sends requests, behind its checks (hold, wait, robots.txt, gap).
-# On 2026-12-03 three pages were fetched by direct calls of fetch_page()
-# while the layout was being learned; data/portal/raw/README.md says which.
+# listing page, two unusable answers with no page saved between them, or one
+# body that the site serves under two addresses. One online run at a time: a
+# second one does not start while the first holds the lock
+# (data/portal/raw/_online.lock).
+# THE WAIT. After a run whose requests ended early no new online run starts
+# for an hour: a refusal or a failure, answers that were not the pages asked
+# for, the request cap, a pager that shows more pages than a run fetches, a
+# robots.txt that forbids the run, cannot be relied on or redirects in a
+# circle. The log line on which the run ended is marked with the reason. Two
+# endings start NO wait: a hold (it bars every request while it stands), and
+# a refusal by this environment's own proxy (403 or 407 on its CONNECT, at
+# any request: the site was never contacted).
+# A page is cached under a name only if it SAYS it is that page: a listing
+# page through its pager (and it must bring rows that no listing page fetched
+# before carries), a detail page through the feed link in its source (one id,
+# and the id asked for), the notes through their title and their text;
+# anything else is set aside under raw/_rejected/. The record files
+# (suspect_windows.csv, _provenance.csv, _fetch_log.csv) are read before the
+# first request; a fetch log that has lost its header line, or whose last
+# line carries a time that cannot be read or lies ahead of the clock, stops
+# the run (it is never filled in and written back). Every request is a line
+# of data/portal/raw/_fetch_log.csv, with the User-Agent it carried; text
+# that came with an answer is cleaned of bytes that are not valid UTF-8
+# before it is written, and a Location that is not valid text is not followed.
+# NOTHING IS FETCHED BY CALLING THIS SCRIPT'S FUNCTIONS DIRECTLY: only
+# `--online` sends requests, behind its opening checks (hold, open period,
+# other run, wait, robots.txt, gap), and outside such a run the request
+# function sends nothing. On 2026-12-03, before that was so, three pages were
+# fetched by direct calls of fetch_page() while the layout was being learned;
+# data/portal/raw/README.md says which.
 #
 # Nothing here is written into final values or into the template. Outputs:
 #   data/portal/pilot_scope.csv             which pages the pilot needs
@@ -66,13 +90,16 @@
 # When a run reads no page (hold, or nothing saved), the result files of an
 # earlier run are removed: they would describe pages that no longer count.
 #
-# Exit status: 0 the pilot ran (or --scope); 1 an R error (a fault in this
-# script: the status line says so); 2 bad arguments; 3 hold in force; 4 the
-# site could not be reached, refused, or a run ended early under an hour ago;
+# Exit status: 0 the pilot ran (or --scope, --paths); 1 an R error (a fault
+# in this script: the status line says so); 2 bad arguments, or not started
+# from the repository root; 3 hold in force, or a period of reported
+# compromise still open on file; 4 the site could not be reached, refused, a
+# run ended early under an hour ago, or another online run is under way;
 # 5 robots.txt forbids the run or cannot be read; 6 no page to read (nothing
-# saved; or the site answered but served no usable page);
-# 7 data/portal/raw/_provenance.csv or suspect_windows.csv cannot be read
-# (the online mode then stops before any request).
+# saved; the saved first listing page may not be read; or the site answered
+# but served no usable page); 7 a record file cannot be read or relied on
+# (_provenance.csv, suspect_windows.csv, _fetch_log.csv): the online mode
+# then stops before any request.
 #
 # What the online mode asks of the site. (1) robots.txt. (2) The listing:
 # /search/ajax_list_data/1.html, then pages 2 to the last page its pager
@@ -196,9 +223,20 @@ HOLD_FILE <- file.path(PORTAL_DIR, "HOLD.txt")
 # the repository's own hold: it binds the network whatever R10_PORTAL_DIR says
 # (the repository is where this script lies, not where it is started from)
 script_dir <- function() {
+  # where this file lies. (1) When it is being sourced (the tests do so; so
+  # does `Rscript -e 'source(...)'`): the file being sourced. (2) When it is
+  # run: the file named to Rscript (--file=) or to R (-f), under whatever
+  # name; Rscript writes a space in a path as "~+~". (3) Else the working
+  # directory.
+  for (fr in rev(sys.frames())) {
+    of <- tryCatch(get0("ofile", envir = fr, inherits = FALSE), error = function(e) NULL)
+    if (is.character(of) && length(of) == 1 && !is.na(of) && nzchar(of)) return(dirname(normalizePath(of, mustWork = FALSE)))
+  }
   a <- commandArgs(FALSE)
   f <- sub("^--file=", "", a[grepl("^--file=", a)])
-  if (length(f) && basename(f[1]) == "r10_portal_pilot.R") dirname(normalizePath(f[1], mustWork = FALSE)) else getwd()
+  if (!length(f)) { i <- which(a == "-f"); if (length(i) && length(a) > i[1]) f <- a[i[1] + 1] }
+  if (length(f)) return(dirname(normalizePath(gsub("~+~", " ", f[1], fixed = TRUE), mustWork = FALSE)))
+  getwd()
 }
 REPO_DIR <- script_dir()
 REPO_HOLD <- file.path(REPO_DIR, "data", "portal", "HOLD.txt")
@@ -208,6 +246,10 @@ WINDOWS_FILE <- file.path(PORTAL_DIR, "suspect_windows.csv")
 REPO_WINDOWS <- file.path(REPO_DIR, "data", "portal", "suspect_windows.csv")
 PROV_FILE <- file.path(RAW, "_provenance.csv")
 FETCH_LOG <- file.path(RAW, "_fetch_log.csv")
+# one online run at a time: a directory that exists while a run is under way
+# (creating a directory either succeeds or fails, so two runs cannot both take it)
+lock_dir <- function() file.path(RAW, "_online.lock")
+LOCK_MAX <- MAX_REQUESTS * (TIMEOUT + MAX_CRAWL_DELAY)   # seconds: no run can last longer, so an older lock was left behind
 STATUS_FILE <- file.path(REVIEW_DIR, "r10_pilot_status.txt")
 LOG_FILE <- file.path(REVIEW_DIR, "r10_pilot_log.txt")
 result_files <- function() c(file.path(PORTAL_DIR, c("pilot_instruments.csv", "pilot_deposits.csv", "pilot_listing_inventory.csv")),
@@ -228,6 +270,28 @@ read_chr <- function(p) read.csv(p, colClasses = "character", na.strings = "",
 clean_txt <- function(x) {
   x <- gsub(NBSP, " ", x, fixed = TRUE)
   trimws(gsub("[[:space:]]+", " ", x))
+}
+safe_text <- function(x) {
+  # text that came from the network (a header, an error message) before it is
+  # written to a log or a status line: bytes that are not valid UTF-8 are
+  # written as <xx>, control characters as a space. A log that holds invalid
+  # bytes cannot be read back.
+  if (is.null(x)) return(NA_character_)
+  x <- as.character(x)
+  ok <- !is.na(x)
+  if (any(ok)) {
+    y <- iconv(x[ok], "UTF-8", "UTF-8", sub = "byte")
+    y[is.na(y)] <- "(unreadable text)"
+    x[ok] <- gsub("[[:cntrl:]]+", " ", y)
+  }
+  x
+}
+nap <- function(seconds) Sys.sleep(seconds)   # the one place the script waits (the tests replace it to see the wait asked for)
+proxy_refusal <- function(msg) {
+  # only a 403 or 407 on the proxy's CONNECT is this environment refusing the
+  # host: the site was then never contacted. Any other failure, a proxy's
+  # 502/503/504 included, may have reached the site
+  !is.null(msg) && !is.na(msg) && grepl("CONNECT tunnel failed, response 40[37]|code 40[37] from proxy", msg, ignore.case = TRUE)
 }
 now_utc <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 today_utc <- function() as.Date(format(Sys.time(), "%Y-%m-%d", tz = "UTC"))
@@ -251,6 +315,7 @@ strict_day <- function(x) {
   out
 }
 finish <- function(code) {
+  release_lock()
   if (SOURCE_ONLY) stop(structure(class = c("r10_exit", "error", "condition"),
                                   list(message = paste("exit", code), call = NULL, code = code)))
   quit(save = "no", status = code)
@@ -265,6 +330,7 @@ log_messages <- function() {
 }
 log_line <- function(msg, stamp = now_utc()) {
   dir.create(REVIEW_DIR, showWarnings = FALSE, recursive = TRUE)
+  msg <- safe_text(msg)
   lm <- log_messages()
   if (length(lm) && identical(lm[length(lm)], msg)) return(invisible())  # same state: no new line
   cat(sprintf("%s  %s\n", stamp, msg), file = LOG_FILE, append = TRUE)
@@ -277,6 +343,7 @@ seed_log <- function() {
   }
 }
 set_status <- function(msg) {
+  msg <- safe_text(msg)
   seed_log()
   log_line(msg)
   cat(msg, "\n")
@@ -365,15 +432,22 @@ window_reason <- function(date_txt, instant_txt, problem, windows) {
   if (is.na(d)) return(paste0(if (is.na(problem)) "no capture date on record" else problem,
                               "; a page without a capture date is not read while a period of reported compromise is on file"))
   inst <- as_instant(instant_txt)
+  # A page the script fetched itself (the file is still the file that was
+  # fetched) is judged by that fetch alone, at both ends of a period: its day
+  # (the latest calendar day it could have been anywhere, UTC+14) against the
+  # period's first day, its moment against the moment the hold was lifted. A
+  # provenance row for the same file adds nothing to that.
+  d_fetch <- if (is.na(inst)) as.Date(NA) else as.Date(format(inst + 14 * 3600, "%Y-%m-%d", tz = "UTC"))
   for (i in seq_len(nrow(windows))) {
     w <- windows[i, ]
-    # a page the script fetched is judged by its moment; a hand-saved page has
-    # only a day, and the day the hold was lifted is refused with the rest
-    # (nothing says at what hour of that day the page was saved)
-    inside <- if (!is.na(inst)) d >= w$from && (is.na(w$lifted_at) || inst < w$lifted_at)
+    # a hand-saved page has only a day, and the day the hold was lifted is
+    # refused with the rest (nothing says at what hour of that day the page
+    # was saved)
+    inside <- if (!is.na(inst)) d_fetch >= w$from && (is.na(w$lifted_at) || inst < w$lifted_at)
               else d >= w$from && (is.na(w$until) || d <= w$until)
-    if (inside) return(sprintf("captured %s, inside the period from %s to %s when the portal was reported compromised%s",
-                               if (!is.na(inst)) instant_txt else date_txt, as.character(w$from),
+    if (inside) return(sprintf("%s, inside the period from %s to %s when the portal was reported compromised%s",
+                               if (!is.na(inst)) sprintf("fetched by the script at %s (a day counted as %s, the latest it could have been anywhere)", instant_txt, as.character(d_fetch))
+                               else paste("captured", date_txt), as.character(w$from),
                                if (is.na(w$until)) "(not yet closed)" else as.character(w$until),
                                if (is.na(inst) && !is.na(w$until) && d == w$until) " (the day the hold was lifted: no time of day is on record for a hand-saved page)" else ""))
   }
@@ -418,9 +492,20 @@ read_prov <- function() {
 }
 FETCH_COLS <- c("url", "file", "fetch_time_utc", "http_status", "outcome", "ended_run", "content_type", "bytes", "md5", "user_agent")
 read_fetch_log <- function() {
+  # The log is the record of every request and the source of the capture
+  # dates, of the gap across runs and of the one-hour wait. A file that
+  # cannot be read, or that has lost its header line, is NOT filled in with
+  # blanks (the next line written would then replace the whole history): the
+  # run stops and says so. Columns added by later versions (user_agent) may
+  # be missing from an older log.
   if (!file.exists(FETCH_LOG)) return(empty_df(FETCH_COLS))
+  if (file.size(FETCH_LOG) == 0) return(empty_df(FETCH_COLS))
   fl <- tryCatch(read_chr(FETCH_LOG), error = function(e) NULL)
-  if (is.null(fl)) return(empty_df(FETCH_COLS))
+  if (!is.null(fl)) names(fl) <- sub("^(\ufeff|X\\.U\\.FEFF\\.)", "", names(fl))   # a byte-order mark from a spreadsheet program
+  need <- c("url", "file", "fetch_time_utc", "http_status", "outcome")
+  if (is.null(fl) || !all(need %in% names(fl)))
+    input_problem(FETCH_LOG, sprintf("its first line must name the columns %s (the header line is missing or damaged; the file is not rewritten, restore it from the repository)",
+                                     paste(need, collapse = ", ")))
   for (cc in FETCH_COLS) if (!cc %in% names(fl)) fl[[cc]] <- rep(NA_character_, nrow(fl))
   fl[FETCH_COLS]
 }
@@ -508,10 +593,12 @@ parse_robots <- function(raw_or_text, ua_token = UA_TOKEN) {
       # "Request-rate: 1/30" (one request in 30 seconds) is honoured as a
       # delay; visiting hours are not interpreted, so they stop the run
       if (key == "request-rate") {
-        m <- regmatches(val, regexec("^([0-9]+)\\s*/\\s*([0-9]+)\\s*([smhd]?)", tolower(val)))[[1]]
-        if (length(m) != 4 || as.numeric(m[2]) == 0) problem <- sprintf("its Request-rate line cannot be read ('%s')", val)
-        else groups[[g]]$crawl_delay <- max(c(groups[[g]]$crawl_delay,
-                                              as.numeric(m[3]) * c(s = 1, m = 60, h = 3600, d = 86400)[if (nzchar(m[4])) m[4] else "s"] / as.numeric(m[2])), na.rm = TRUE)
+        lv <- tolower(val)
+        m <- regmatches(lv, regexec("^([0-9]+)\\s*/\\s*([0-9]+)\\s*([smhd]?)\\s*$", lv))[[1]]
+        delay <- if (length(m) == 4 && as.numeric(m[2]) > 0)
+          as.numeric(m[3]) * unname(c(s = 1, m = 60, h = 3600, d = 86400)[if (nzchar(m[4])) m[4] else "s"]) / as.numeric(m[2]) else NA_real_
+        if (!is.finite(delay)) problem <- sprintf("its Request-rate line cannot be read ('%s')", val)
+        else groups[[g]]$crawl_delay <- max(c(groups[[g]]$crawl_delay, delay), na.rm = TRUE)
       }
       if (key == "visit-time") problem <- sprintf("it sets visiting hours ('%s'), which this script does not interpret", val)
       if (key == "crawl-delay") {
@@ -601,8 +688,33 @@ net_reset <- function() {
   # script does not interpret) or "content" (the site answered, but with pages
   # that are not the pages asked for)
   net$halt_kind <- NA_character_
+  # Requests are sent only inside an online run: `opening` while the run asks
+  # for robots.txt, `open` once its opening checks have passed (no hold, no
+  # open period of reported compromise, no other run, the wait, robots.txt).
+  # Outside a run polite_get() sends nothing, so a direct call of
+  # fetch_page() asks nothing of the site.
+  net$opening <- FALSE; net$open <- FALSE
 }
 net_reset()
+net$lock <- FALSE
+take_lock <- function() {
+  # TRUE if this run now holds the lock. A lock older than any run can last was left behind and is taken over
+  dir.create(RAW, showWarnings = FALSE, recursive = TRUE)
+  ld <- lock_dir()
+  if (!dir.create(ld, showWarnings = FALSE)) {
+    age <- as.numeric(difftime(Sys.time(), file.mtime(ld), units = "secs"))
+    if (is.na(age) || age < LOCK_MAX) return(FALSE)
+    unlink(ld, recursive = TRUE)
+    if (!dir.create(ld, showWarnings = FALSE)) return(FALSE)
+  }
+  try(writeLines(c(paste("pid:", Sys.getpid()), paste("started:", now_utc())), file.path(ld, "owner.txt")), silent = TRUE)
+  net$lock <- TRUE
+  TRUE
+}
+release_lock <- function() {
+  if (isTRUE(net$lock)) { unlink(lock_dir(), recursive = TRUE); net$lock <- FALSE }
+  invisible()
+}
 http_get <- function(url, getter = NULL) {
   # one request, redirects NOT followed here (each hop is a request of its
   # own). The hold is checked HERE, on every request: nothing above this
@@ -612,7 +724,7 @@ http_get <- function(url, getter = NULL) {
   r <- tryCatch(getter(url, httr::user_agent(UA), httr::timeout(TIMEOUT),
                        httr::config(followlocation = 0L)),
                 error = function(e) e)
-  if (inherits(r, "error")) return(list(ok = FALSE, error = gsub("\\s+", " ", conditionMessage(r))))
+  if (inherits(r, "error")) return(list(ok = FALSE, error = gsub("\\s+", " ", safe_text(conditionMessage(r)))))
   h <- httr::headers(r)
   list(ok = TRUE, status = httr::status_code(r),
        content_type = if (is.null(h[["content-type"]])) NA_character_ else h[["content-type"]],
@@ -623,10 +735,10 @@ log_fetch <- function(url, file, status, outcome, content_type = NA, bytes = NA,
   # one line per request (and per address that robots.txt kept from being
   # requested: sent = FALSE). user_agent is what the request carried
   fl <- read_fetch_log()
-  fl <- rbind(fl, data.frame(url = url, file = file, fetch_time_utc = now_utc(),
-                             http_status = as.character(status), outcome = outcome,
+  fl <- rbind(fl, data.frame(url = safe_text(url), file = safe_text(file), fetch_time_utc = now_utc(),
+                             http_status = as.character(status), outcome = safe_text(outcome),
                              ended_run = if (ended_run) "yes" else NA_character_,
-                             content_type = as.character(content_type), bytes = as.character(bytes),
+                             content_type = safe_text(content_type), bytes = as.character(bytes),
                              md5 = as.character(md5), user_agent = if (sent) UA else NA_character_,
                              stringsAsFactors = FALSE))
   dir.create(RAW, showWarnings = FALSE, recursive = TRUE)
@@ -637,17 +749,30 @@ polite_get <- function(url) {
   # never sooner than net$gap seconds after the previous answer
   skip <- function(why) list(ok = FALSE, error = paste("not requested:", why), skipped = TRUE)
   if (file.exists(HOLD_FILE)) { net$halt <- "a hold is in force"; return(skip(net$halt)) }
+  if (!isTRUE(net$open) && !isTRUE(net$opening))
+    return(skip("no online run is open (only `Rscript r10_portal_pilot.R --online` sends requests, behind its checks: hold, wait, robots.txt, gap)"))
   if (!is.na(net$halt)) return(skip(net$halt))
   if (url %in% net$seen) return(skip("this address was already requested in this run"))
   if (net$n >= MAX_REQUESTS) { net$halt <- "the request cap of this run was reached"; net$halt_kind <- "content"; return(skip(net$halt)) }
   wait <- net$gap - as.numeric(difftime(Sys.time(), net$last, units = "secs"))
-  if (wait > 0) Sys.sleep(wait)
+  if (wait > 0) nap(wait)
   net$n <- net$n + 1L; net$seen <- c(net$seen, url)
   r <- http_get(url)
   net$last <- Sys.time()
   if (isTRUE(r$hold)) { net$n <- net$n - 1L; net$halt <- "a hold is in force"; return(skip(net$halt)) }
+  # Text that came with the answer is cleaned HERE, once, before anything is
+  # built from it (a halt, a log line, a status): bytes that are not valid
+  # UTF-8 would make the logs unreadable. A Location that is not valid text
+  # is never followed.
+  if (!is.null(r$location)) {
+    r$location_unreadable <- !is.na(r$location) && !validUTF8(r$location)
+    r$location <- safe_text(r$location)
+  }
+  if (!is.null(r$content_type)) r$content_type <- safe_text(r$content_type)
+  if (!is.null(r$error)) r$error <- safe_text(r$error)
   r
 }
+redirect_target <- function(r, from) if (isTRUE(r$location_unreadable)) NA_character_ else resolve_url(r$location, from)
 REDIRECTS <- c(301, 302, 303, 307, 308)
 html_doc <- function(x) {
   # a parsed document, or NULL when there is nothing to parse (an empty or
@@ -721,11 +846,22 @@ looks_like <- function(kind, body, content_type, expect_id = NA_character_) {
       return("neither the 'Instruments of Ratification' heading nor the title of a detail page: not a detail page")
     own <- own_feed_ids(doc)
     if (!length(own)) return("the page does not carry its own id (a detail page's source holds a feed link with it)")
-    if (!is.na(expect_id) && !expect_id %in% own)
+    if (length(own) > 1)
+      return(sprintf("its source names more than one detail id (%s): the page does not say which page it is", paste(own, collapse = ", ")))
+    if (!is.na(expect_id) && !identical(own, as.character(expect_id)))
       return(sprintf("its own feed link names detail %s, not the page asked for (%s)", paste(own, collapse = ", "), expect_id))
   }
-  if (kind == "notes" && !any(grepl("explanatory", titles, ignore.case = TRUE)))
-    return("its title is not that of the explanatory notes")
+  if (kind == "notes") {
+    if (!any(grepl("explanatory", titles, ignore.case = TRUE))) return("its title is not that of the explanatory notes")
+    # the notes explain the listing's columns; a block or an error page under
+    # their title does not, and a detail or listing page is another page
+    body_txt <- tolower(clean_txt(xml_text(xml_find_first(doc, "//body"))))
+    if (is.na(body_txt) || !grepl("legal instrument", body_txt, fixed = TRUE) || !grepl("ratification", body_txt, fixed = TRUE) ||
+        !grepl("signature", body_txt, fixed = TRUE))
+      return("its text is not that of the explanatory notes (they speak of legal instruments, signature and ratification)")
+    if (length(own_feed_ids(doc)) || length(html_elements(doc, xpath = HEADING_XPATH)) || any(grepl("/agreement/detail/[0-9]+", hrefs)))
+      return("it carries the marks of a detail or a listing page, not of the explanatory notes")
+  }
   NA_character_
 }
 cached_file <- function(file) {
@@ -740,22 +876,30 @@ known_gone <- function(url) {
   fl <- read_fetch_log()
   any(fl$url %in% url & fl$http_status %in% c("404", "410"))
 }
-end_run_mark <- function() {
-  # the request on which the requests of a run ended is marked on the log: a
-  # new online run waits an hour after such a line, whatever ended the run
-  # (a refusal, a failure, or answers that were not the pages asked for)
+end_run_mark <- function(why = NA_character_) {
+  # The last line of the log is marked when the requests of a run end early:
+  # a new online run waits an hour after such a line. The mark says why
+  # ("yes: <reason>"), since the line it stands on may itself be a page that
+  # was saved (the request cap, a pager that shows too many pages).
+  # What starts NO wait: a hold (it bars every request while it stands), and
+  # a refusal by this environment's own proxy (the site was never contacted).
   fl <- read_fetch_log()
-  if (nrow(fl)) { fl$ended_run[nrow(fl)] <- "yes"; write.csv(fl, FETCH_LOG, row.names = FALSE, na = "") }
+  if (nrow(fl)) {
+    fl$ended_run[nrow(fl)] <- if (is.na(why)) "yes" else paste0("yes: ", substr(safe_text(why), 1, 200))
+    write.csv(fl, FETCH_LOG, row.names = FALSE, na = "")
+  }
 }
 fetch_page <- function(url, file, kind, hops = 0L, asked = url) {
   before <- net$halt
   out <- fetch_page1(url, file, kind, hops, asked)
-  if (is.na(before) && !is.na(net$halt) && !identical(net$halt, "a hold is in force")) end_run_mark()
+  if (is.na(before) && !is.na(net$halt) && !identical(net$halt, "a hold is in force") && !proxy_refusal(net$halt))
+    end_run_mark(net$halt)
   out
 }
 fetch_page1 <- function(url, file, kind, hops = 0L, asked = url) {
   # returns the outcome in words; a cached page is never fetched twice
   if (length(cached_file(file))) return("cached")
+  if (!isTRUE(net$open)) return("not requested: no online run is open (only `Rscript r10_portal_pilot.R --online` sends requests)")
   if (!is.na(net$halt)) return(paste("not requested:", net$halt))
   if (!same_host(url)) return("not requested: another host")
   url <- canonical(url)
@@ -767,7 +911,9 @@ fetch_page1 <- function(url, file, kind, hops = 0L, asked = url) {
   r <- polite_get(url)
   if (isTRUE(r$skipped)) return(r$error)
   if (!r$ok) {
-    log_fetch(url, "", NA, paste("failed:", r$error), ended_run = TRUE)
+    by_proxy <- proxy_refusal(r$error)
+    log_fetch(url, "", NA, paste0("failed: ", r$error, if (by_proxy) " (refused by this environment's proxy; the site was not contacted)" else ""),
+              ended_run = !by_proxy)
     net$halt <- paste("a request failed:", r$error); net$halt_kind <- "refused"
     return(paste("failed:", r$error))
   }
@@ -780,12 +926,12 @@ fetch_page1 <- function(url, file, kind, hops = 0L, asked = url) {
     net$streak <- net$streak + 1L
     if (kind == "listing") net$halt <- sprintf("a listing page was not usable (%s: %s)", url_path(asked), why)
     else if (end_now) net$halt <- why
-    else if (net$streak >= 2L) net$halt <- "two pages in a row were not usable"
+    else if (net$streak >= 2L) net$halt <- "two answers were not usable, with no page saved between them"
     if (!is.na(net$halt) && is.na(net$halt_kind)) net$halt_kind <- "content"
     why
   }
   if (st %in% REDIRECTS) {
-    target <- resolve_url(r$location, url)
+    target <- redirect_target(r, url)
     if (is.na(target) || !same_host(target)) {
       log_fetch(url, "", st, paste("redirect away from the host, not followed:", r$location), ended_run = TRUE)
       net$halt <- paste0(url, " redirects away from the host (", r$location, "): not followed"); net$halt_kind <- "refused"
@@ -821,8 +967,38 @@ fetch_page1 <- function(url, file, kind, hops = 0L, asked = url) {
   same_body <- FALSE
   if (is.na(why) && dir.exists(RAW)) {
     others <- list.files(RAW, pattern = "\\.html?$", full.names = TRUE, ignore.case = TRUE)
-    if (length(others) && md5_body %in% unname(tools::md5sum(others))) {
-      why <- "the same body was already saved under another name"; same_body <- TRUE
+    twin <- others[unname(tools::md5sum(others)) %in% md5_body]
+    if (length(twin)) {
+      fl <- read_fetch_log()
+      fetched <- basename(twin) %in% fl$file[fl$outcome %in% "saved" & fl$md5 %in% md5_body]
+      if (any(fetched)) {
+        # the site served one body under two addresses: the requests end here
+        why <- "the same body was already saved under another name"; same_body <- TRUE
+      } else {
+        # a copy saved by hand under a name of its own: the page is here
+        # already, the run goes on, and the status of the request says what to do
+        dir.create(REJECTED, showWarnings = FALSE, recursive = TRUE)
+        writeBin(r$body, file.path(REJECTED, file))
+        log_fetch(url, file.path("_rejected", file), st,
+                  sprintf("set aside: the same body already lies in the folder as %s, a copy the script did not fetch; rename that file to %s to have it read as this page",
+                          basename(twin[1]), file), r$content_type, length(r$body), md5_body)
+        return(sprintf("set aside: the same body already lies in the folder as %s (rename it to %s)", basename(twin[1]), file))
+      }
+    }
+  }
+  if (is.na(why) && kind == "listing") {
+    # a listing page must bring rows of its own: one whose rows all stand on
+    # a listing page already saved is another page under this page's pager
+    ids_in <- function(b) unique(regmatches(b, gregexpr("/agreement/detail/[0-9]+", b))[[1]])
+    mine <- ids_in(ascii_text(r$body))
+    # compared with the listing pages this script fetched itself (a page saved by hand is another matter)
+    fl <- read_fetch_log()
+    own <- unique(fl$file[fl$outcome %in% "saved" & grepl("^listing_page[0-9]+\\.html?$", fl$file, ignore.case = TRUE)])
+    saved <- file.path(RAW, setdiff(own, file)); saved <- saved[file.exists(saved)]
+    if (length(mine) && length(saved)) {
+      seen_ids <- unique(unlist(lapply(saved, function(f) ids_in(ascii_text(readBin(f, "raw", file.size(f)))))))
+      if (all(mine %in% seen_ids))
+        why <- "every row of this page already stands on a listing page saved before: it is not the page its pager says"
     }
   }
   if (!is.na(why)) {
@@ -1749,12 +1925,30 @@ run_online <- function(sc) {
   if (!requireNamespace("httr", quietly = TRUE)) stop("httr is needed for the online mode")
   dir.create(RAW, showWarnings = FALSE, recursive = TRUE)
   today <- format(Sys.Date())
-  # a run that ended on a refusal is not repeated within the hour, and a new
-  # run never starts sooner than the gap after the last request on record
+  on.exit({ net$open <- FALSE; net$opening <- FALSE; release_lock() }, add = TRUE)
+  # THE OPENING CHECKS. Each of them comes before the first request.
+  # (1) A period of reported compromise that is still open on file (a row of
+  # suspect_windows.csv without an end) bars requests as a hold does: a page
+  # fetched now would be refused as soon as it was saved
+  w_open <- read_windows()
+  if (!is.null(w_open) && any(is.na(w_open$until) & is.na(w_open$lifted_at))) {
+    set_status(paste0("HOLD ", today, ": a period during which the portal was reported compromised is still open on file (a row of ",
+                      WINDOWS_FILE, " or ", REPO_WINDOWS, " has no refuse_until and no lifted_at_utc). No request is made until HP closes it there, or puts the hold back; --online was refused. Nothing was requested."))
+    finish(3)
+  }
+  # (2) a saved first listing page that may not be read decides nothing, and
+  # fetching beside it would leave the listing half read: said before anything is asked
+  cf1 <- cached_file(listing_file(1))
+  if (length(cf1) && !length(readable_now(file.path(RAW, cf1[1])))) {
+    set_status(paste0("STOPPED ", today, ": the saved first listing page (", cf1[1], ") may not be read (captured while the portal was reported compromised, or without a capture date on record), so the listing cannot be fetched beside it. Set the file aside to have it fetched afresh. Nothing was requested."))
+    finish(6)
+  }
+  # (3) a run that ended early is not repeated within the hour, and a new run
+  # never starts sooner than the gap after the last request on record
   fl <- read_fetch_log()
   if (nrow(fl)) {
     as_time <- function(x) suppressWarnings(as.POSIXct(x, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
-    ended <- fl[fl$ended_run %in% "yes", , drop = FALSE]
+    ended <- fl[grepl("^yes", fl$ended_run), , drop = FALSE]
     if (nrow(ended)) {
       t_end <- as_time(ended$fetch_time_utc[nrow(ended)])
       if (is.na(t_end)) {
@@ -1765,21 +1959,40 @@ run_online <- function(sc) {
         finish(4)
       }
       if (as.numeric(difftime(Sys.time(), t_end, units = "secs")) < COOL_OFF) {
-        set_status(paste0("WAIT ", today, ": the last online run ended early at ", ended$fetch_time_utc[nrow(ended)], " on '",
-                          ended$outcome[nrow(ended)], "'. No new online run before ",
+        why_end <- sub("^yes:? ?", "", ended$ended_run[nrow(ended)])
+        set_status(paste0("WAIT ", today, ": the last online run ended early at ", ended$fetch_time_utc[nrow(ended)], " (",
+                          if (nzchar(why_end)) why_end else ended$outcome[nrow(ended)], "). No new online run before ",
                           format(t_end + COOL_OFF, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), ". Nothing was requested."))
         finish(4)
       }
     }
-    # the log keeps whole seconds: the last answer may be up to a second later than its line says
+    # The gap across runs counts from the log's last line. A time that cannot
+    # be read, or one that lies ahead of the clock, would make the gap unknown
+    # (or the script sleep without a word): no run starts until the log is right
     t_last <- as_time(fl$fetch_time_utc[nrow(fl)])
-    if (!is.na(t_last)) net$last <- max(net$last, t_last + 1)
+    ahead <- if (is.na(t_last)) NA_real_ else as.numeric(difftime(t_last, Sys.time(), units = "secs"))
+    if (is.na(t_last) || ahead > 5) {
+      set_status(paste0("STOPPED ", today, ": the last line of ", FETCH_LOG, " carries a time that ",
+                        if (is.na(t_last)) sprintf("cannot be read ('%s'; it must be YYYY-MM-DDThh:mm:ssZ)", fl$fetch_time_utc[nrow(fl)])
+                        else sprintf("lies %d seconds ahead of this machine's clock ('%s')", as.integer(round(ahead)), fl$fetch_time_utc[nrow(fl)]),
+                        ", so the gap since the last request cannot be kept. No online run starts until the log (or the clock) is put right. Nothing was requested."))
+      finish(7)
+    }
+    # the log keeps whole seconds: the last answer may be up to a second later than its line says
+    net$last <- max(net$last, t_last + 1)
   }
+  # (4) one online run at a time
+  if (!take_lock()) {
+    set_status(paste0("WAIT ", today, ": another online run seems to be under way (", lock_dir(), " exists and is younger than a run can last). ",
+                      "If no run is under way, remove that folder. Nothing was requested."))
+    finish(4)
+  }
+  net$opening <- TRUE
   robots_url <- paste0(BASE, "/robots.txt")
-  # reachability: one request for robots.txt, which the run needs anyway
+  # (5) reachability and robots.txt: one request, which the run needs anyway
   r <- polite_get(robots_url); hops <- 0L; cur <- robots_url
   while (isTRUE(r$ok) && r$status %in% REDIRECTS && hops < MAX_HOPS) {
-    target <- resolve_url(r$location, cur)
+    target <- redirect_target(r, cur)
     if (is.na(target) || !same_host(target)) {
       log_fetch(cur, "", r$status, paste("redirect away from the host, not followed:", r$location), ended_run = TRUE)
       set_status(paste0("STOPPED ", today, ": robots.txt on ", HOST, " redirects away from the host (", r$location,
@@ -1797,15 +2010,21 @@ run_online <- function(sc) {
                       earlier_record()))
     finish(3)
   }
+  if (isTRUE(r$skipped)) {
+    # robots.txt redirects to an address already asked for in this run (a
+    # circle): the site answered, its rules are unknown. No request was sent
+    # for this step, so no line claims one
+    end_run_mark("robots.txt redirects in a circle")
+    set_status(paste0("STOPPED ", today, ": robots.txt on ", HOST, " redirects in a circle (", cur,
+                      " was already asked for in this run), so its rules are unknown. Pilot not run; no other route tried."))
+    finish(5)
+  }
   if (!isTRUE(r$ok)) {
     # a refusal by this environment's own proxy never reached the site: it is
     # logged, but it does not start the one-hour wait that a refusal by the
-    # site does
-    # only a 403 or 407 on the proxy's CONNECT is the environment refusing the
-    # host (the site was then never contacted, and no wait is started). Any
-    # other failure, a proxy's 502/503/504 included, may have reached the
-    # site: it counts as a failed request and starts the wait
-    by_proxy <- grepl("CONNECT tunnel failed, response 40[37]|code 40[37] from proxy", r$error, ignore.case = TRUE)
+    # site does (see proxy_refusal). Any other failure counts as a failed
+    # request and starts the wait
+    by_proxy <- proxy_refusal(r$error)
     log_fetch(cur, "", NA, paste0("failed: ", r$error, if (by_proxy) " (refused by this environment's proxy; the site was not contacted)"
                                   else if (grepl("proxy|CONNECT", r$error, ignore.case = TRUE)) " (an error at the proxy; whether the site was contacted is not known)" else ""),
               ended_run = !by_proxy)
@@ -1852,6 +2071,7 @@ run_online <- function(sc) {
               if (is.na(net$rules$crawl_delay)) "not set" else paste(net$rules$crawl_delay, "s")))
   if (!is.na(net$rules$crawl_delay)) {
     if (net$rules$crawl_delay > MAX_CRAWL_DELAY) {
+      end_run_mark("robots.txt asks for a longer delay than this script will wait")
       set_status(paste0("STOPPED ", today, ": robots.txt on ", HOST, " asks for ", net$rules$crawl_delay,
                         " s between requests, more than this script will wait (", MAX_CRAWL_DELAY, " s). Pilot not run."))
       finish(5)
@@ -1859,19 +2079,22 @@ run_online <- function(sc) {
     net$gap <- max(MIN_GAP, net$rules$crawl_delay)
   }
   if (!robots_allows(url_path(listing_url(1)), net$rules) || !robots_allows("/agreement/detail/1.html", net$rules)) {
+    end_run_mark("robots.txt disallows the pages the pilot needs")
     set_status(paste0("STOPPED ", today, ": robots.txt on ", HOST, " disallows the pages the pilot needs for this agent. Pilot not run."))
     finish(5)
   }
+  # the opening checks have passed: from here on pages may be asked for
+  net$opening <- FALSE; net$open <- TRUE
   # 1. the listing: page 1, whose pager gives the last page, then the others
   res <- c("listing 1" = fetch_page(listing_url(1), listing_file(1), "listing"))
   n_pages <- 1L
   cf <- cached_file(listing_file(1))
   if (length(cf) && !length(readable_now(file.path(RAW, cf[1])))) {
-    # a first page saved while the portal was reported compromised, or without
-    # a capture date: what it says decides nothing, the listing is not fetched
+    # (cannot happen for a page saved before this run: checked at the opening;
+    # kept for a first page that this very run could not date)
     net$halt <- sprintf("the saved first listing page (%s) may not be read (captured while the portal was reported compromised, or without a capture date on record), so the listing was not fetched; set the file aside to have it fetched afresh",
                         cf[1])
-    net$halt_kind <- "content"
+    net$halt_kind <- "content"; end_run_mark(net$halt)
   } else if (length(cf)) {
     d1 <- html_doc(file.path(RAW, cf[1]))
     last <- if (is.null(d1)) NA_integer_ else pager_of(d1)$last
@@ -1879,7 +2102,7 @@ run_online <- function(sc) {
   }
   if (n_pages > MAX_LISTING_PAGES) {
     net$halt <- sprintf("the pager shows %d listing pages, more than this run will fetch (%d)", n_pages, MAX_LISTING_PAGES)
-    net$halt_kind <- "content"; n_pages <- 1L
+    net$halt_kind <- "content"; n_pages <- 1L; end_run_mark(net$halt)
   }
   for (n in seq_len(n_pages)[-1]) res[paste("listing", n)] <- fetch_page(listing_url(n), listing_file(n), "listing")
   # 2. the detail page of every pilot instrument whose id is on file
@@ -1917,15 +2140,30 @@ run_online <- function(sc) {
 
 # --- the pilot --------------------------------------------------------------------------------------
 main <- function(args = commandArgs(trailingOnly = TRUE)) {
-  known <- c("--online", "--offline", "--scope")
+  known <- c("--online", "--offline", "--scope", "--paths")
   bad <- setdiff(args, known)
   if (length(bad)) {
-    cat(sprintf("Unknown argument(s): %s. Use --online, --offline (the default) or --scope. Nothing was done.\n",
+    cat(sprintf("Unknown argument(s): %s. Use --online, --offline (the default), --scope or --paths. Nothing was done.\n",
                 paste(sprintf("'%s'", bad), collapse = " ")))
     finish(2)
   }
   if (sum(known %in% args) > 1) {
-    cat("--online, --offline and --scope cannot be combined. Nothing was done.\n")
+    cat("--online, --offline, --scope and --paths cannot be combined. Nothing was done.\n")
+    finish(2)
+  }
+  if ("--paths" %in% args) {
+    # where the script looks, and whether a hold is seen from here. Reads no
+    # input, writes nothing, asks nothing of the site
+    cat(sprintf("script folder: %s\nworking folder: %s\nhold file (working folders): %s\nhold file (the script's repository): %s\nhold seen: %s\nperiod files: %s | %s\n",
+                REPO_DIR, getwd(), HOLD_FILE, REPO_HOLD, network_hold(), WINDOWS_FILE, REPO_WINDOWS))
+    finish(0)
+  }
+  # the inputs are looked for from the working folder: started anywhere else,
+  # the script says so and writes nothing there
+  missing_in <- c(XW_PATH, BK_PATH)[!file.exists(c(XW_PATH, BK_PATH))]
+  if (length(missing_in)) {
+    cat(sprintf("Not found from the working folder (%s): %s. Run the script from the repository root. Nothing was done.\n",
+                getwd(), paste(missing_in, collapse = ", ")))
     finish(2)
   }
   ONLINE <- "--online" %in% args
@@ -1957,12 +2195,14 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   # them stops here, having asked nothing of the site
   bad_input <- function(e) {
     set_status(paste0("STOPPED ", today, ": ", if (is.null(e$file)) PROV_FILE else e$file, " cannot be read: ", conditionMessage(e),
-                      ". No page was read", if (ONLINE) " and no request was made" else "", ".", drop_results()))
+                      ". No page was read", if (!ONLINE) "" else if (net$n > 0) sprintf("; %d request(s) had been made before this was found", net$n)
+                      else " and no request was made", ".", drop_results()))
     finish(7)
   }
   windows <- tryCatch(read_windows(), r10_input = bad_input)
   tryCatch(read_prov(), r10_input = bad_input)
-  if (ONLINE) run_online(sc)
+  tryCatch(read_fetch_log(), r10_input = bad_input)
+  if (ONLINE) tryCatch(run_online(sc), r10_input = bad_input)
 
   all_files <- list.files(RAW, pattern = "^(listing.*|detail_[0-9]+)\\.html?$", full.names = TRUE,
                           ignore.case = TRUE)

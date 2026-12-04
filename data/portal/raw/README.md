@@ -10,7 +10,7 @@ Pages of the ASEAN agreements portal (`agreement.asean.org`), fetched on
 | `listing_page01.html` to `listing_page18.html` | the listing of instruments, 18 pages (served by `/search/ajax_list_data/<n>.html`) |
 | `detail_<id>.html` (36 files) | the detail page of each pilot instrument (`/agreement/detail/<id>.html`) |
 | `explanatory_notes.html` | the portal's own explanatory notes (`/explanatory/show.html`) |
-| `_fetch_log.csv` | every request since 2026-12-03: address, time (UTC), answer, file, size, checksum (from 2026-12-03 on also the User-Agent sent) |
+| `_fetch_log.csv` | every request since 2026-12-03: address, time (UTC), answer, file, size, checksum. Lines written from 2026-12-04 on also carry the User-Agent sent; the 60 lines of 2026-12-03 do not (see below) |
 | `_rejected/` | answers set aside because they were not the page asked for (the site root, which is only a shell) |
 | `_provenance.csv` | capture dates of pages saved by hand (none so far: header only) |
 
@@ -44,6 +44,12 @@ written.
 environment's own proxy: one on 2026-11-29 (before this log existed) and one
 on 2026-12-03 at 08:25:14Z (the log's first line). HP allowed the host for
 the build environment on 2026-12-03, between that line and the next.
+
+**The User-Agent of 2026-12-03 was not logged.** What can be said is read off
+the code, not off the requests: the script's constant was
+`asean-ratification-research-pilot/0.3 (academic research; at most one request every 2 s)`
+in the commit that follows the first five requests, and the same with `/0.4`
+in the commits around the other 54. It names no person and no address.
 
 ## What the pilot is, and HP's part
 
@@ -120,7 +126,9 @@ no request. (A hold file must be named exactly `HOLD.txt`.) The period is kept i
 captured from 2026-11-29 until the hold was lifted is never read, and while
 that period is on file a page without a capture date on record is not read
 either. Every page here was fetched after the hold was lifted. Only HP puts a
-hold on or lifts one.
+hold on or lifts one. A row of `suspect_windows.csv` that has no end
+(`refuse_until` and `lifted_at_utc` both empty) is a period still open: it
+bars requests as a hold file does.
 
 ## Running it again
 
@@ -133,8 +141,23 @@ Rscript tests/test_r10_pilot.R        # the script's checks, on made-up pages, w
 A cached page is never fetched again. To refresh a page, remove its file
 first; its earlier fetch stays in the log. A page is saved under a name only
 if it says it is that page (a listing page through its pager, a detail page
-through the feed link in its source). After a run whose requests ended early,
-for whatever reason, the online mode waits an hour before it starts again.
+through the feed link in its source).
+
+Only `--online` sends requests, and only one such run at a time. Outside it
+the script's request function sends nothing, so a page cannot be fetched by
+calling a function by hand (the way three requests went out on 2026-12-03).
+After a run whose requests ended early the online mode waits an hour before
+it starts again: after a refusal or a failure, answers that were not the
+pages asked for, the request cap, or a robots.txt that forbids the run. Two
+endings start no wait: a hold, and a refusal by the build environment's own
+proxy (the site was then never contacted). The reason stands on the log line
+on which the run ended.
+
+`_fetch_log.csv` is the record of every request, and the capture dates, the
+gap between runs and the wait are all read from it. If it has lost its first
+line, or its last line carries a time that cannot be read, the script stops
+and asks nothing: restore the file from the repository. Do not open and
+re-save it in a spreadsheet program.
 
 ## If pages ever have to be saved by hand
 

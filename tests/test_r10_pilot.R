@@ -219,11 +219,15 @@ new_dir <- function(hold = NULL) {
 }
 put <- function(file, html) writeLines(html, file.path(RAW, file), useBytes = TRUE)
 run <- function(args = character(0)) {
-  code <- NA_integer_
-  out <- capture.output(code <- tryCatch({ main(args); 0L }, r10_exit = function(e) e$code))
-  list(code = code, out = out,
+  # any R error of main() gives code -1 and its message, so that a broken rule shows as a FAILED check and not as a stopped test file
+  code <- NA_integer_; err <- NA_character_
+  out <- capture.output(code <- tryCatch({ main(args); 0L }, r10_exit = function(e) e$code,
+                                         error = function(e) { err <<- conditionMessage(e); -1L }))
+  list(code = code, out = out, err = err,
        status = if (file.exists(STATUS_FILE)) readLines(STATUS_FILE, warn = FALSE) else NA_character_)
 }
+# a page may be asked for only inside an online run: a test that calls fetch_page() by itself opens one first
+open_run <- function() { net_reset(); net$open <- TRUE }
 rd <- function(name, dir = REVIEW_DIR) {
   f <- file.path(dir, name)
   if (!file.exists(f)) return(NULL)
@@ -258,6 +262,7 @@ ok_html <- function(html, st = 200, ct = "text/html; charset=utf-8", loc = NA_ch
 LIST_ROWS <- listing_rows(); HALF <- ceiling(length(LIST_ROWS) / 2)
 listing_page <- function(n) listing_html(if (n == 1) LIST_ROWS[seq_len(HALF)] else LIST_ROWS[-seq_len(HALF)], page = n, last = 2L)
 NOTES_HTML <- paste0("<!DOCTYPE html><html><head><title>Explanatory Notes</title></head><body><h4>Explanatory Notes</h4><p>",
+                     "1. The Matrix covers legal instruments by which the consent to be bound is expressed through signature, or through signature subject to ratification and/or acceptance. ",
                      strrep("A made-up explanatory note for the test. ", 8), "</p></body></html>")
 SHELL_HTML <- paste0("<!DOCTYPE html><html><head><title>List of Agreements</title></head><body><div id=\"search_result\"></div>",
                      "<script>load(\"https://agreement.asean.org/search/ajax_list_data/1.html\",\"#search_result\");</script><p>",
@@ -593,7 +598,7 @@ new_dir(); reset_stub(function(url) if (grepl("/agreement/detail/", url)) ok_htm
 r <- run("--online")
 check("a substitute page served with HTTP 200 is not cached under the expected name",
       length(list.files(RAW, pattern = "^detail_")) == 0 && length(list.files(REJECTED)) > 0)
-new_dir(); MIN_GAP <- 0.3; net$gap <- 0.3
+new_dir(); MIN_GAP <- 0.3; open_run(); net$gap <- 0.3
 reset_stub(good_site)
 for (u in sprintf("%s/agreement/detail/%s.html", BASE, c("195", "204", "196", "201"))) fetch_page(u, basename(u), "detail")
 check("requests start at least the gap apart", all(diff(stub$times) >= 0.29), paste(round(diff(stub$times), 2), collapse = " "))
@@ -690,12 +695,20 @@ new_dir(); reset_stub(function(url) if (grepl("/agreement/detail/", url)) ok_htm
 r <- run("--online"); fl <- rd("_fetch_log.csv", RAW)
 check("a detail page that carries another page's id is not saved under the asked name; two such answers in a row end the requests",
       identical(list.files(RAW, pattern = "^detail_"), "detail_195.html") && sum(grepl("/agreement/detail/", stub$calls)) == 4 &&
-        sum(grepl("its own feed link names detail 195, not the page asked for", fl$outcome)) == 3 && grepl("two pages in a row were not usable", r$status))
-new_dir(); net_reset(); body <- listing_page(2); writeBin(charToRaw(body), file.path(RAW, "listing_copy.html"))   # the very same bytes
+        sum(grepl("its own feed link names detail 195, not the page asked for", fl$outcome)) == 3 && grepl("two answers were not usable, with no page saved between them", r$status))
+# one body under two addresses: the site's doing when the script fetched the first copy itself, a hand-saved copy otherwise
+new_dir(); open_run(); reset_stub(function(url) ok_html(NOTES_HTML))
+o_first <- fetch_page(paste0(BASE, NOTES_PATH), NOTES_FILE, "notes")
+out <- fetch_page(paste0(BASE, "/explanatory/other.html"), "explanatory_other.html", "notes")   # the same bytes again, under another address
+check("the same body arriving under a second address, after the script saved it under the first, is not saved, and the requests end",
+      o_first == "saved" && grepl("the same body was already saved under another name", out) && !file.exists(file.path(RAW, "explanatory_other.html")) && !is.na(net$halt),
+      paste(o_first, "/", out))
+new_dir(); open_run(); body <- listing_page(2); writeBin(charToRaw(body), file.path(RAW, "listing_copy.html"))   # the very same bytes, saved by hand
 reset_stub(function(url) ok_html(body))
-out <- fetch_page(listing_url(2), listing_file(2), "listing")
-check("the same body arriving under a second name is not saved, and the requests end",
-      grepl("the same body was already saved under another name", out) && !file.exists(file.path(RAW, listing_file(2))) && !is.na(net$halt))
+out <- fetch_page(listing_url(2), listing_file(2), "listing"); fl <- read_fetch_log()
+check("a hand-saved copy of the page under a name of its own does not end the run: the answer is set aside and the log says which file to rename",
+      grepl("^set aside: the same body already lies in the folder as listing_copy.html", out) && is.na(net$halt) &&
+        !file.exists(file.path(RAW, listing_file(2))) && grepl("rename that file to listing_page02.html", fl$outcome[nrow(fl)]) && is.na(fl$ended_run[nrow(fl)]), out)
 new_dir(); reset_stub(function(url) if (url_path(url) == "/robots.txt")
   list(ok = TRUE, status = 200, content_type = "text/plain", location = NA_character_, body = charToRaw("Welcome to our site.\nNothing to see here.\n")) else good_site(url))
 r <- run("--online")
@@ -1196,11 +1209,15 @@ check("a hold in the repository binds the network from whatever directory the sc
 captured <- NULL
 x <- { new_dir(); real_http_get(paste0(BASE, "/robots.txt"), getter = function(...) { captured <<- list(...); stop("stop here") }) }
 opts <- do.call(c, lapply(captured[-1], function(a) a$options))
+hdrs <- do.call(c, lapply(captured[-1], function(a) a$headers)); other <- unlist(lapply(captured[-1], function(a) c(a$fields, a$cookies, a$auth_token)))
 check("a request carries the script's fixed User-Agent and nothing personal, follows no redirect by itself, has a time-out, and sets no TLS or proxy option",
       identical(captured[[1]], paste0(BASE, "/robots.txt")) && identical(opts$useragent, UA) &&
         grepl("^asean-ratification-research-pilot/[0-9.]+ \\(academic research; at most one request every 2 s\\)$", UA) && !grepl("@", UA) &&
         identical(opts$followlocation, 0L) && !is.null(opts$timeout_ms) &&
         !any(grepl("ssl|proxy|cainfo|capath", names(opts), ignore.case = TRUE)), paste(names(opts), collapse = ","))
+check("... and no header of its own, no cookie, no form field: the User-Agent is all it adds",
+      length(hdrs) == 0 && length(other) == 0 && setequal(names(opts), c("useragent", "timeout_ms", "followlocation")),
+      paste(c(names(hdrs), names(opts)), collapse = ","))
 # the request cap
 new_dir(); reset_stub(good_site); MAX_REQUESTS <- 5
 r <- run("--online"); MAX_REQUESTS <- SHIPPED$MAX_REQUESTS
@@ -1270,7 +1287,7 @@ check("an early stop whose time on the log cannot be read keeps every run from s
 new_dir(); reset_stub(function(url) if (grepl("/detail/196", url)) list(ok = FALSE, error = "Timeout was reached") else good_site(url))
 r <- run("--online"); fl <- rd("_fetch_log.csv", RAW); n1 <- length(stub$calls); r2 <- run("--online")
 check("a request that fails in mid-run ends the requests, is marked on the log, and starts the wait",
-      grepl("/detail/196", tail(stub$calls, 1)) && tail(fl$ended_run, 1) %in% "yes" && grepl("Requests ended early: a request failed", r$status) &&
+      grepl("/detail/196", tail(stub$calls, 1)) && grepl("^yes: a request failed", tail(fl$ended_run, 1)) && grepl("Requests ended early: a request failed", r$status) &&
         r2$code == 4 && grepl("^WAIT", r2$status) && length(stub$calls) == n1)
 new_dir(); reset_stub(function(url) list(ok = FALSE, error = "CONNECT tunnel failed, response 502"))
 r <- run("--online"); fl <- rd("_fetch_log.csv", RAW); r2 <- run("--online")
@@ -1282,7 +1299,7 @@ check("a BLOCKED status proposes the fallback (HP saves the pages) and says no o
       grepl("^BLOCKED", r$status) && grepl("Fallback: save the pages", r$status) && grepl("no other route tried", r$status))
 # what may be cached under a page's name
 new_dir(); net_reset()
-try_page <- function(body, url, file, kind, ct = "text/html") { net_reset(); reset_stub(function(u) ok_html(body, ct = ct)); fetch_page(url, file, kind) }
+try_page <- function(body, url, file, kind, ct = "text/html") { open_run(); reset_stub(function(u) ok_html(body, ct = ct)); fetch_page(url, file, kind) }
 D195 <- paste0(BASE, "/agreement/detail/195.html")
 o1 <- try_page(faithful_detail("61.21"), D195, "detail_195.html", "detail")
 o2 <- try_page(listing_page(2), D195, "detail_195.html", "detail")
@@ -1415,6 +1432,111 @@ put("listing_all.html", listing_html(c(listing_rows(), list(kin)))); r <- run();
 check("a row that is no instrument's own and whose title carries the whole title of an instrument on file names it as a relative; own rows name none",
       is.na(inv$instrument_by_title[inv$portal_id_today %in% "97"]) && identical(inv$title_contains_title_of[inv$portal_id_today %in% "97"], "71") &&
         all(is.na(inv$title_contains_title_of[!inv$portal_id_today %in% "97"])))
+
+cat("\n== findings of the second independent check: conduct (2026-12-04) ==\n")
+robots_site <- function(txt) function(url) if (url_path(url) == "/robots.txt")
+  list(ok = TRUE, status = 200, content_type = "text/plain", location = NA_character_, body = charToRaw(txt)) else good_site(url)
+log_row <- function(time, outcome = "saved", ended = NA) write.csv(data.frame(url = listing_url(1), file = "", fetch_time_utc = time, http_status = "200",
+  outcome = outcome, ended_run = ended, content_type = "text/html", bytes = "1", md5 = NA, user_agent = UA), FETCH_LOG, row.names = FALSE, na = "")
+# 1. nothing is fetched outside an online run
+new_dir(); net_reset(); reset_stub(good_site)
+o <- fetch_page(D195, "detail_195.html", "detail"); r0 <- polite_get(D195)
+check("a page asked for outside an online run is not requested: nothing is sent, nothing is logged, nothing is saved",
+      grepl("no online run is open", o) && isTRUE(r0$skipped) && length(stub$calls) == 0 && !file.exists(FETCH_LOG) && !file.exists(file.path(RAW, "detail_195.html")), o)
+ended_row(600); o <- fetch_page(D195, "detail_195.html", "detail")
+check("... also while the one-hour wait is running (the way three requests went out on 2026-12-03)", grepl("no online run is open", o) && length(stub$calls) == 0)
+new_dir(); reset_stub(good_site); r <- run("--online"); n1 <- length(stub$calls)
+o <- fetch_page(paste0(BASE, "/agreement/detail/999.html"), "detail_999.html", "detail")
+check("... and once an online run has ended the door is shut again", r$code == 0 && grepl("no online run is open", o) && length(stub$calls) == n1)
+# 2. robots.txt: Request-rate in any letter case; a file that cannot be relied on stops the ONLINE run
+check("a Request-rate is read whatever the letter case of its unit, and one that cannot be worked out is a problem",
+      identical(rb("User-agent: *\nRequest-rate: 1/90S")$crawl_delay, 90) && identical(rb("User-agent: *\nRequest-rate: 1/5M")$crawl_delay, 300) &&
+        identical(rb("User-agent: *\nRequest-rate: 1/90s")$crawl_delay, 90) && !is.na(rb("User-agent: *\nRequest-rate: 1/5 per minute")$problem))
+new_dir(); reset_stub(robots_site("User-agent: *\nRequest-rate: 1/5M\n")); r <- run("--online")
+check("... online: one request in five minutes, written 1/5M, stops the run after robots.txt (exit 5)", r$code == 5 && length(stub$calls) == 1 && grepl("asks for 300 s", r$status), r$status)
+new_dir(); reset_stub(robots_site("User-agent: *\nVisit-time: 0100-0500\n")); r <- run("--online")
+check("robots.txt that sets visiting hours stops the online run after that one request (exit 5)", r$code == 5 && length(stub$calls) == 1 && grepl("visiting hours", r$status), r$status)
+new_dir(); reset_stub(robots_site("User-agent: *\nCrawl-delay: soon\n")); r <- run("--online")
+check("... and so does a Crawl-delay that cannot be read", r$code == 5 && length(stub$calls) == 1)
+new_dir(); reset_stub(function(url) if (url_path(url) == "/robots.txt") list(ok = TRUE, status = 302, content_type = "text/html", location = "/robots.txt", body = raw(0)) else good_site(url))
+r <- run("--online"); fl <- rd("_fetch_log.csv", RAW)
+check("robots.txt that redirects to itself: STOPPED (the site answered), one request sent, and no log line claims a request that was not",
+      r$code == 5 && grepl("^STOPPED", r$status) && grepl("redirects in a circle", r$status) && length(stub$calls) == 1 && nrow(fl) == 1 && grepl("^yes", fl$ended_run[1]), r$status)
+# 3. what starts the one-hour wait, and what does not
+new_dir(); reset_stub(function(url) if (url_path(url) == L1) ok_html(listing_html(LIST_ROWS[1:3], page = 1L, last = 31L)) else good_site(url))
+r <- run("--online"); fl <- rd("_fetch_log.csv", RAW); n1 <- length(stub$calls); r2 <- run("--online")
+check("a pager that shows more pages than a run will fetch ends the requests, marks the log with the reason, and starts the wait",
+      grepl("^yes: the pager shows 31 listing pages", tail(fl$ended_run, 1)) && r2$code == 4 && grepl("^WAIT", r2$status) && grepl("the pager shows 31", r2$status) &&
+        length(stub$calls) == n1, tail(fl$ended_run, 1))
+new_dir(); reset_stub(robots_site("User-agent: *\nDisallow: /\n")); r <- run("--online"); r2 <- run("--online")
+check("robots.txt that forbids the run starts the wait: a second run at once asks nothing", r$code == 5 && r2$code == 4 && grepl("^WAIT", r2$status) && length(stub$calls) == 1)
+new_dir(); reset_stub(function(url) if (grepl("/detail/196", url)) list(ok = FALSE, error = "CONNECT tunnel failed, response 403") else good_site(url))
+r <- run("--online"); fl <- rd("_fetch_log.csv", RAW); n1 <- length(stub$calls); r2 <- run("--online")
+check("a refusal by this environment's own proxy in mid-run starts no wait (the site was not contacted): the next run goes on",
+      all(is.na(fl$ended_run)) && any(grepl("refused by this environment's proxy", fl$outcome)) && !grepl("^WAIT", r2$status) && length(stub$calls) > n1,
+      paste(na.omit(fl$ended_run), collapse = "|"))
+# 4. a period still open on file, with no hold file
+new_dir(); reset_stub(good_site); writeLines(c("refuse_from,refuse_until,lifted_at_utc", "2026-11-29,,"), WINDOWS_FILE); r <- run("--online")
+check("a period of reported compromise that is still open on file bars requests as a hold does (exit 3, nothing asked)",
+      r$code == 3 && length(stub$calls) == 0 && grepl("still open on file", r$status), r$status)
+# 5. the fetch log is not filled in and written back when it is damaged
+new_dir(); reset_stub(good_site)
+writeLines("\"https://agreement.asean.org/robots.txt\",\"\",\"2026-12-03T08:27:31Z\",\"404\",\"no robots.txt on the site: no rules\",\"\",\"text/html\",\"1\",\"\"", FETCH_LOG)
+before <- readLines(FETCH_LOG); r <- run("--online"); r2 <- run()
+check("a fetch log that has lost its header line stops both modes (exit 7), asks nothing, and is left as it is",
+      r$code == 7 && r2$code == 7 && length(stub$calls) == 0 && identical(readLines(FETCH_LOG), before) && grepl("header line is missing", r$status), r$status)
+# 6. text from the network is cleaned before it is written
+bad <- rawToChar(as.raw(c(0x2f, 0x61, 0xe9, 0xff)))
+new_dir(); reset_stub(function(url) if (grepl("/detail/196", url)) list(ok = TRUE, status = 302, content_type = "text/html", location = paste0("https://elsewhere.example", bad), body = raw(0)) else good_site(url))
+r <- run("--online"); r2 <- run()
+rl <- function(f) paste(readLines(f, warn = FALSE), collapse = "\n")
+check("a header that is not valid UTF-8 is written as bytes in angle brackets: the logs stay readable and the script runs again",
+      r$code == 0 && validUTF8(rl(FETCH_LOG)) && validUTF8(rl(STATUS_FILE)) && validUTF8(rl(LOG_FILE)) && grepl("<e9><ff>", rl(FETCH_LOG), fixed = TRUE) && r2$code == 0,
+      paste(r$code, r2$code, r2$err))
+# 7. one online run at a time
+new_dir(); reset_stub(good_site); dir.create(lock_dir(), recursive = TRUE); r <- run("--online")
+check("an online run does not start while another holds the lock (exit 4, nothing asked, the lock left alone)",
+      r$code == 4 && length(stub$calls) == 0 && grepl("another online run", r$status) && dir.exists(lock_dir()), r$status)
+Sys.setFileTime(lock_dir(), Sys.time() - LOCK_MAX - 60); r <- run("--online")
+check("... a lock older than any run can last was left behind: it is taken over, and given back when the run ends", r$code == 0 && length(stub$calls) > 0 && !dir.exists(lock_dir()))
+new_dir(); reset_stub(robots_site("User-agent: *\nDisallow: /\n")); r <- run("--online")
+check("... the lock is given back also when the run stops at its opening", r$code == 5 && !dir.exists(lock_dir()))
+# 8. the time on the log's last line
+new_dir(); reset_stub(good_site); log_row("03/12/2026 09:00"); r <- run("--online")
+check("a last log line whose time cannot be read keeps a run from starting: the gap since the last request would be unknown (exit 7)",
+      r$code == 7 && length(stub$calls) == 0 && grepl("cannot be read", r$status), r$status)
+new_dir(); reset_stub(good_site); log_row(format(Sys.time() + 3600, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")); slept <- 0
+real_nap <- nap; nap <- function(seconds) slept <<- slept + seconds; r <- run("--online"); nap <- real_nap
+check("... and so does a last line dated ahead of the clock: the script does not sleep until then", r$code == 7 && length(stub$calls) == 0 && slept == 0 && grepl("ahead of this machine's clock", r$status), r$status)
+# 9. a Crawl-delay above the limit stops the run instead of being waited out
+new_dir(); reset_stub(robots_site("User-agent: *\nCrawl-delay: 500\n")); slept <- 0
+nap <- function(seconds) slept <<- slept + seconds; r <- run("--online"); nap <- real_nap
+check("a Crawl-delay above the limit stops the run after robots.txt: the script never waits that long", r$code == 5 && length(stub$calls) == 1 && slept < 5, paste(r$code, slept))
+# 10. a page the script fetched is judged by that fetch, at both ends of a period
+new_dir(); win(lifted = "2026-12-03T08:25:04Z"); put("detail_331.html", faithful_detail("61.21"))
+md5 <- unname(tools::md5sum(file.path(RAW, "detail_331.html"))); fetch_row("2026-11-20T08:00:00Z", md5); prov("detail_331.html,2026-12-04,browser save,test,")
+r <- run()
+check("a page the script fetched before the period is read, whatever later day a provenance row gives the same file", r$code == 0, r$status)
+# 11. started from the wrong folder; found from another folder
+tmpd <- tempfile("elsewhere_"); dir.create(tmpd); old_wd <- setwd(tmpd); r <- tryCatch(run(), finally = setwd(old_wd))
+check("started from a folder that does not hold the inputs, the script says so (exit 2) and writes nothing there",
+      r$code == 2 && length(list.files(tmpd, recursive = TRUE)) == 0 && any(grepl("Run the script from the repository root", r$out)), paste(r$out, collapse = " "))
+fake <- file.path(tempfile("r10 space "), "fake repo"); dir.create(file.path(fake, "data", "portal"), recursive = TRUE)
+invisible(file.copy("r10_portal_pilot.R", file.path(fake, "r10_portal_pilot.R"))); invisible(file.copy("r10_portal_pilot.R", file.path(fake, "renamed copy.R")))
+writeLines(c("hold: yes", "since: 2026-11-29"), file.path(fake, "data", "portal", "HOLD.txt"))
+# the script is started in a process of its own with --paths (which reads no input and asks nothing of the site) from a folder that holds nothing
+from_elsewhere <- function(args, source_only = "") {
+  old_wd <- setwd(tmpd); on.exit(setwd(old_wd))
+  suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), args, stdout = TRUE, stderr = TRUE, env = paste0("R10_PILOT_SOURCE_ONLY=", source_only)))
+}
+p1 <- from_elsewhere(c(shQuote(file.path(fake, "r10_portal_pilot.R")), "--paths"))
+check("started from another folder by a path that holds a space, the script finds its own repository and the hold in it",
+      any(p1 == paste("script folder:", normalizePath(fake))) && any(p1 == "hold seen: TRUE"), paste(p1, collapse = " | "))
+p2 <- from_elsewhere(c(shQuote(file.path(fake, "renamed copy.R")), "--paths"))
+check("... also when the file has another name", any(p2 == "hold seen: TRUE"), paste(p2, collapse = " | "))
+p3 <- from_elsewhere(c("-e", shQuote(sprintf("source('%s'); cat('hold seen:', network_hold(), '\\n')", file.path(fake, "r10_portal_pilot.R")))), source_only = "1")
+check("... and when it is sourced from another folder", any(p3 == "hold seen: TRUE "), paste(tail(p3, 2), collapse = " | "))
+check("--paths wrote nothing into the folder it was started from", length(list.files(tmpd, recursive = TRUE)) == 0)
 
 check("the whole test run changed nothing under data/ or output/", identical(SNAP0, repo_snapshot()))
 

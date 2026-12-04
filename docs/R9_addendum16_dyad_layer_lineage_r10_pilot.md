@@ -763,8 +763,9 @@ the build environment's own proxy. HP then allowed the host
 point.
 
 **What was asked of the site.** 59 requests, all on 2026-12-03, at least two
-seconds apart, none repeated, each in `data/portal/raw/_fetch_log.csv`:
-robots.txt once per run (the site has none: HTTP 404, so no rule applies);
+seconds apart, no page repeated, each in `data/portal/raw/_fetch_log.csv`:
+robots.txt once per run, three times in all (the site has none: HTTP 404, so
+no rule applies);
 the site root once (set aside: it is a shell); the 18 listing pages; the 36
 detail pages of the pilot's instruments; the portal's explanatory notes. The
 notes carry no restriction on access. They say the instruments are listed
@@ -1030,8 +1031,73 @@ and 20.29 enter the corpus. How the portal shows an empty deposit table, and
 how parties outside the eleven states are to be recorded: neither can be
 learned from the pages on file.
 
-**The conduct code.** *(Being written up from the reviewer's finished
-experiments; this paragraph is completed when that report is in.)*
+**The conduct code.** The reviewer that was cut off had finished its
+experiments, among them 40 copies of the script with one rule broken in each,
+run against the tests. A third reviewer wrote them up on 2026-12-04 from the
+outputs, re-running three. Its findings:
+
+* Of the 13 earlier conduct findings, 10 were fixed and 3 partly. The four
+  statements about the requests are supported by the logs: 59 requests
+  reached the site; 56 were sent by three runs of the online mode and 3 by
+  direct calls; two were refused by the environment's proxy; the smallest
+  gap is 3 seconds.
+* The 55 cached pages pass the identity check under their own names and
+  under no other.
+* It found 15 further points: 1 of medium weight, 11 low, 3 notes. None is
+  set off by anything the portal served. The medium one did not depend on
+  the portal at all: nothing in the code stopped a page from being fetched
+  by a direct call, the way three requests went out on 2026-12-03. Only a
+  sentence in the header forbade it.
+* Of the 40 broken copies, the tests noticed 37 (34 through a failed check,
+  2 because the test file stopped, 1 because it hung); 3 passed unnoticed.
+
+Corrected (all in `r10_portal_pilot.R`, each with a test):
+
+* *Direct calls.* Outside an online run the request function sends nothing.
+  A page can no longer be fetched by calling a function by hand, during the
+  one-hour wait or at any other time.
+* *One run at a time.* A second online run does not start while the first
+  holds the lock.
+* *The wait.* Every early ending of a run now starts it, and the log line
+  says why: also a pager that shows more pages than a run fetches, and a
+  robots.txt that forbids the run. Two endings start none, and the header
+  now says so: a hold, and a refusal by the environment's own proxy at any
+  request.
+* *An open period.* A period of reported compromise left open on file bars
+  requests as a hold does. Before, the script fetched a page and then
+  refused to read it.
+* *The fetch log.* A log that has lost its header line, or whose last line
+  carries a time that cannot be read or lies ahead of the clock, stops the
+  run. Before, the file was filled in and written back without its history,
+  or the gap between runs was lost.
+* *Text from the network.* Header text that is not valid UTF-8 is cleaned
+  before it is written; a Location that is not valid text is not followed.
+  Before, such a header made the logs unreadable and stopped every later
+  run.
+* *robots.txt.* A Request-rate is read whatever the letter case of its unit
+  (1/5M was ignored); a robots.txt that redirects to itself is reported as
+  what it is.
+* *Page identity at fetch.* A detail page must name one id, the one asked
+  for; a listing page must bring rows that no page fetched before carries;
+  the notes are known by their text as well as their title.
+* *A hand-saved copy* of a page under another file name no longer ends a
+  run: the answer is set aside and the log says which file to rename.
+* *Where the script is.* The repository's hold is found however the script
+  is started (by a path with a space, under another name, sourced, with
+  `R -f`). Started from a folder without the inputs it says so and writes
+  nothing. `--paths` shows what it sees.
+* *A page fetched before a period* is read whatever later day a provenance
+  row gives the same file.
+* *The record.* The README said the log holds the User-Agent "from
+  2026-12-03 on"; the 60 lines of that day do not carry it. It now says so,
+  and what the code's constant was that day.
+* *The tests* now look at the headers a request carries, run the online mode
+  against a robots.txt that cannot be relied on, start the script from
+  another folder, and no longer hang or stop when a rule is broken.
+
+The pilot's result files re-derive byte for byte after these corrections.
+`tests/test_r10_pilot.R` runs 292 checks. These conduct corrections are
+tested but have not themselves been through an independent check.
 
 **Nothing from the pilot was written into final values or into the
 template. The full scrape waits for HP's go-ahead.**
