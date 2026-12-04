@@ -649,7 +649,7 @@ r2 <- run()
 check("when the hold comes to exclude every page, the results of the earlier run are removed",
       r$code == 0 && all(have) && r2$code == 3 && !any(file.exists(result_files())) && grepl("were removed", r2$status))
 
-new_dir(); touched <- 0L
+new_dir(); touched <- 0L; net$opening <- TRUE     # as inside an online run: the hold must bind there too
 fake_getter <- function(...) { touched <<- touched + 1L; stop("network function called") }
 writeLines(c("hold: yes", "since: 2026-11-29"), REPO_HOLD)         # the repository's hold; this run's directories are elsewhere
 x <- real_http_get(paste0(BASE, "/robots.txt"), getter = fake_getter)
@@ -1207,7 +1207,7 @@ old_wd <- setwd(tempdir()); held <- network_hold(); setwd(old_wd)
 check("a hold in the repository binds the network from whatever directory the script is started", isTRUE(held))
 # what the transport sends
 captured <- NULL
-x <- { new_dir(); real_http_get(paste0(BASE, "/robots.txt"), getter = function(...) { captured <<- list(...); stop("stop here") }) }
+x <- { new_dir(); net$opening <- TRUE; real_http_get(paste0(BASE, "/robots.txt"), getter = function(...) { captured <<- list(...); stop("stop here") }) }
 opts <- do.call(c, lapply(captured[-1], function(a) a$options))
 hdrs <- do.call(c, lapply(captured[-1], function(a) a$headers)); other <- unlist(lapply(captured[-1], function(a) c(a$fields, a$cookies, a$auth_token)))
 check("a request carries the script's fixed User-Agent and nothing personal, follows no redirect by itself, has a time-out, and sets no TLS or proxy option",
@@ -1443,6 +1443,10 @@ new_dir(); net_reset(); reset_stub(good_site)
 o <- fetch_page(D195, "detail_195.html", "detail"); r0 <- polite_get(D195)
 check("a page asked for outside an online run is not requested: nothing is sent, nothing is logged, nothing is saved",
       grepl("no online run is open", o) && isTRUE(r0$skipped) && length(stub$calls) == 0 && !file.exists(FETCH_LOG) && !file.exists(file.path(RAW, "detail_195.html")), o)
+reached <- 0L; r1 <- real_http_get(D195, getter = function(...) { reached <<- reached + 1L; stop("network function called") })
+net$opening <- TRUE; r2 <- real_http_get(D195, getter = function(...) { reached <<- reached + 1L; stop("network function called") }); net$opening <- FALSE
+check("... the transport function itself hands nothing to the network outside a run, whoever calls it (and does inside one)",
+      isTRUE(r1$skipped) && grepl("no online run is open", r1$error) && reached == 1L && !isTRUE(r2$skipped))
 ended_row(600); o <- fetch_page(D195, "detail_195.html", "detail")
 check("... also while the one-hour wait is running (the way three requests went out on 2026-12-03)", grepl("no online run is open", o) && length(stub$calls) == 0)
 new_dir(); reset_stub(good_site); r <- run("--online"); n1 <- length(stub$calls)

@@ -718,8 +718,13 @@ release_lock <- function() {
 http_get <- function(url, getter = NULL) {
   # one request, redirects NOT followed here (each hop is a request of its
   # own). The hold is checked HERE, on every request: nothing above this
-  # function can send a request past it.
+  # function can send a request past it. So is the rule that requests are
+  # sent only inside an online run (see net_reset): called at any other time,
+  # by whatever function or by hand, this function sends nothing.
   if (network_hold()) return(list(ok = FALSE, hold = TRUE, error = "a hold is in force: no request is made"))
+  if (!isTRUE(net$open) && !isTRUE(net$opening))
+    return(list(ok = FALSE, skipped = TRUE,
+                error = "not requested: no online run is open (only `Rscript r10_portal_pilot.R --online` sends requests, behind its checks)"))
   if (is.null(getter)) getter <- httr::GET
   r <- tryCatch(getter(url, httr::user_agent(UA), httr::timeout(TIMEOUT),
                        httr::config(followlocation = 0L)),

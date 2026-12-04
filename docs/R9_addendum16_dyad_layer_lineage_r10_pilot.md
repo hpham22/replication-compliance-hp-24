@@ -1053,9 +1053,10 @@ outputs, re-running three. Its findings:
 
 Corrected (all in `r10_portal_pilot.R`, each with a test):
 
-* *Direct calls.* Outside an online run the request function sends nothing.
-  A page can no longer be fetched by calling a function by hand, during the
-  one-hour wait or at any other time.
+* *Direct calls.* Outside an online run the script's transport function
+  hands nothing to the network, whoever calls it. A page can no longer be
+  fetched by calling a function by hand, during the one-hour wait or at any
+  other time.
 * *One run at a time.* A second online run does not start while the first
   holds the lock.
 * *The wait.* Every early ending of a run now starts it, and the log line
@@ -1096,7 +1097,7 @@ Corrected (all in `r10_portal_pilot.R`, each with a test):
   another folder, and no longer hang or stop when a rule is broken.
 
 The pilot's result files re-derive byte for byte after these corrections.
-`tests/test_r10_pilot.R` runs 292 checks. These conduct corrections are
+`tests/test_r10_pilot.R` runs 293 checks. These conduct corrections are
 tested but have not themselves been through an independent check.
 
 **Nothing from the pilot was written into final values or into the
