@@ -780,6 +780,15 @@ if (file.exists(fin_path)) {
                          sprintf("closing deposit not on file: %s has no deposit on record, so the member shown is the last of the deposits on file and may not be the closer",
                                  pool_not_on_file))) %>%
     select(-pool_not_on_file)
+  # Unanimity instruments with an EIF date on file that get NO row above: none
+  # of their pool deposits on file is dated at or before the EIF (so there is
+  # no "last deposit before the EIF" to show). They are named in the summary,
+  # so that the table is not read as covering every unanimity instrument in force
+  cl1_out <- est %>% filter(rat_type == 1, !is.na(d_eif)) %>%
+    group_by(instrument_id) %>%
+    summarise(d_eif = first(d_eif), n_pool = n(), n_dep = sum(dep), n_none = sum(!dep),
+              none = paste(member[!dep], collapse = "/"), .groups = "drop") %>%
+    filter(!instrument_id %in% cl1$instrument_id)
   # subset rule: the kth depositor, and everyone after activation
   cl2_base <- est %>%
     filter(rat_type == 2, !is.na(k_required), dep) %>%
@@ -852,6 +861,11 @@ if (file.exists(fin_path)) {
             sum(!is.na(cl1$note)),
             if (any(!is.na(cl1$note))) paste(sprintf("%s (shown: %s; no record: %s)", cl1$instrument_id[!is.na(cl1$note)], cl1$member[!is.na(cl1$note)],
                                                        sub("^closing deposit not on file: (.*?) has no deposit.*$", "\\1", cl1$note[!is.na(cl1$note)])), collapse = "; ") else "none"),
+    sprintf("    Not in the table: %d unanimity instrument(s) with an EIF date on file of which no pool deposit on file is dated at or before that date%s",
+            nrow(cl1_out),
+            if (nrow(cl1_out)) paste0(": ", paste(sprintf("%s (EIF on file %s; %d of %d pool deposits on file, all later; no record: %s)", cl1_out$instrument_id,
+                                                          cl1_out$d_eif, cl1_out$n_dep, cl1_out$n_pool, ifelse(cl1_out$n_none > 0, cl1_out$none, "none")), collapse = "; "),
+                                      ". They are on the review list (deposits after the EIF under unanimity).") else "."),
     sprintf("    Subset rule: %d instruments with an activating (kth) depositor; %d post-activation deposits.",
             nrow(cl2_act), nrow(cl2_post)),
     "    By member (ties counted for each tied member):",

@@ -598,7 +598,50 @@ if (pilot_ran && !is.null(pc)) {
     if (nrow(newrows))
       add(sprintf("Rows of the AFAS family on the listing that are not on file: %s.",
                   paste(sprintf("portal %s (detail %s, signed %s): %s", newrows$portal_id_today, coalesce(newrows$detail_id, newrows$detail_id_commented),
-                                newrows$d_signature, substr(newrows$title, 1, 90)), collapse = "; ")), "")
+                                newrows$d_signature, newrows$title), collapse = "; ")), "")
+    # rows without a visible link to their detail page that are instruments on file
+    nolink <- mt[is.na(mt$detail_id), , drop = FALSE]
+    n_nolink_all <- sum(is.na(inv$detail_id))
+    if (n_nolink_all)
+      add(sprintf("Rows without a visible link to a detail page: %d of the %d rows (%s). Their detail-page id stands only in a commented-out cell of the row; it is recorded (`detail_id_commented`) and compared with an id on file, but no page was asked for through it. %s",
+                  n_nolink_all, nrow(inv),
+                  paste(sprintf("%s %d", names(table(coalesce(inv$status_norm[is.na(inv$detail_id)], "no status"))),
+                                as.integer(table(coalesce(inv$status_norm[is.na(inv$detail_id)], "no status")))), collapse = ", "),
+                  if (nrow(nolink)) sprintf("%d of them are instruments on file: %s.", nrow(nolink),
+                                            paste(sprintf("corpus %s (detail %s)", nolink$who, coalesce(nolink$detail_id_commented, "?")), collapse = "; "))
+                  else "None of them is an instrument on file."), "")
+    # relatives: rows that are no instrument's own and whose title carries the whole title of an instrument on file
+    rel <- inv[!is.na(inv$title_contains_title_of), , drop = FALSE]
+    if (nrow(rel)) {
+      norm <- function(x) gsub("[^a-z0-9]", "", tolower(gsub("\\([^)]*\\)", "", x)))
+      own_title <- setNames(mt$title, mt$who)
+      rel_ids <- strsplit(rel$title_contains_title_of, ";", fixed = TRUE)
+      same_name <- vapply(seq_len(nrow(rel)), function(k) any(norm(own_title[rel_ids[[k]]]) %in% norm(rel$title[k])), logical(1))
+      ext <- grepl("extension|extend", rel$title, ignore.case = TRUE)
+      show <- function(r) paste(sprintf("portal %s, signed %s, %s (carries the title of corpus %s): %s", r$portal_id_today, coalesce(r$d_signature, "?"),
+                                        coalesce(gsub("_", " ", r$status_norm), "no status shown"), gsub(";", " and ", r$title_contains_title_of), r$title), collapse = "; ")
+      add(sprintf("**Relatives of instruments on file** (not an acceptance test). %d rows of the listing are no instrument's own row on file, yet their title carries the whole title of an instrument on file: protocols to it, amendments, extensions, a later or an earlier agreement of the same name. They name %d instruments on file (`data/portal/pilot_listing_inventory.csv`, column `title_contains_title_of`). None is on file; whether any bears on a status or a lineage on file is HP's to say.",
+                  nrow(rel), length(unique(unlist(rel_ids)))), "")
+      if (any(same_name)) add(sprintf("- Same title as an instrument on file, signed another day (%d): %s.", sum(same_name), show(rel[same_name, , drop = FALSE])))
+      if (any(ext)) add(sprintf("- Extensions (%d): %s.", sum(ext), show(rel[ext, , drop = FALSE])))
+      add("")
+    }
+    # the status on file against the listing's, for every instrument on file that has one
+    stf <- fin %>% distinct(instrument_id, .keep_all = TRUE) %>%
+      transmute(who = as.character(instrument_id), status_file = as.character(inst_status),
+                derived = if ("flag_expired_derived" %in% names(fin)) flag_expired_derived %in% 1 else FALSE,
+                d_term = as.character(d_terminated))
+    ms <- mt %>% left_join(stf, by = "who") %>% filter(!is.na(status_file), !is.na(status_norm))
+    if (nrow(ms)) {
+      sd <- ms[ms$status_file != ms$status_norm, , drop = FALSE]
+      add(sprintf("**The status on file against the listing's** (not an acceptance test; test 3 above makes this comparison for the pilot's instruments): %d instruments on file have a status on file and a status on their listing row; %d agree and %d differ%s",
+                  nrow(ms), nrow(ms) - nrow(sd), nrow(sd),
+                  if (nrow(sd)) paste0(": ", paste(sprintf("corpus %s (on file %s%s; the listing, portal %s: %s%s)", sd$who, gsub("_", " ", sd$status_file),
+                                                           ifelse(sd$derived, sprintf(", derived from the sunset clause, as of %s", coalesce(sd$d_term, "?")), ""),
+                                                           sd$portal_id_today, gsub("_", " ", sd$status_norm),
+                                                           ifelse(is.na(sd$d_eif), "", paste0(", EIF ", sd$d_eif))), collapse = "; "),
+                                       ". Nothing was changed; each is HP's to settle.") else "."), "")
+    }
   }
   open <- pc %>% filter(result %in% c("DIFFERS", "not tested") | grepl("^backlog hold|^joint instrument", test)) %>%
     transmute(test = sub(" \\(informational\\)$", "", test),

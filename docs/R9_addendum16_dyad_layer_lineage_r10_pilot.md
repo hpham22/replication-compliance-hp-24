@@ -890,7 +890,7 @@ result. Corrected since:
 * The status line counts comparisons, names the records, and says what is
   only shown.
 
-`tests/test_r10_pilot.R` now runs 247 checks on made-up pages in the portal's
+`tests/test_r10_pilot.R` then ran 247 checks on made-up pages in the portal's
 real layout, with no network request.
 
 **Not known from the pilot, for the full scrape.** How the portal shows a
@@ -920,6 +920,118 @@ Industrial Cooperation Scheme (signed 1996-04-27, terminated). Master rows
 Agreement of 1996 (the master sheet has no titles for them). By document
 type and year, 57 and 59 have portal entries and 58 has none. This is a
 reading for HP to confirm, not an entry.
+
+**Nothing from the pilot was written into final values or into the
+template. The full scrape waits for HP's go-ahead.**
+
+### 2026-12-04: the second independent check, and what it changed
+
+**What was checked.** The corrections made after the first check, and the
+corrections to the merge and the report, by two reviewers working without the
+network and without changing the repository. The reviewer of the results
+finished on 2026-12-03. The reviewer of the conduct code ran all its
+experiments that day and was cut off by a usage limit before it reported; its
+part is at the end of this section.
+
+**The results stand.**
+
+* The first reviewers' own parsers, run again, agree with every cell of the
+  deposit file and of the instrument file. The deposit file is byte for byte
+  the file of the first run. Every count of the status line re-derives from
+  the result files, and an offline run in a copy reproduces all result files.
+* All 128 matches of a listing row to an instrument on file were read one by
+  one: all are right (116 with the same title and date, 2 that differ by a
+  space, 10 where the title on file is a short or inferred form). None of
+  the 136 unmatched rows is an instrument on file.
+* Of the 17 earlier findings it re-checked, 13 were fixed and 4 partly: the
+  title rules (corrected below), the id in the commented-out cell (now
+  compared; whether to follow it is HP's), the empty deposit table (cannot
+  be learned without a request), and the two open decisions listed below.
+* The merge and report corrections changed no value: the final dataset is
+  identical, and among the tables only `closers.csv` gained its note column.
+
+**Twelve further points, none of which changes a result.** Seven concern
+cases that do not occur on today's listing and were built to break the rules;
+five are notes. Corrected:
+
+* *A wrong id on file.* A row reached through an id on file is the
+  instrument's row only if no other row carries the closer title, and the
+  same holds for that row's page. (Built with corpus 29 and 30, signed the
+  same day: the title on file of 30 stands inside the title of 29.)
+* *A page under the wrong name.* A saved page must say the id its file is
+  named after (the feed link in its source). A listing row vouches for the
+  page it names only when nothing on the page speaks against the instrument:
+  a page whose own source gives another title, another kind of instrument or
+  another signing day is not used.
+* *A heading without a date.* It no longer confirms an instrument whose
+  title the listing also shows on a row signed another day. Today there are
+  three such pairs: the ASEAN Agreement on Customs (1997, terminated; 2012,
+  corpus 24), the ASEAN Petroleum Security Agreement (1986, terminated; 2009,
+  corpus 31), and the Framework Agreement on Mutual Recognition Arrangements
+  (1998, corpus 52; 2025, not yet in force). Of a title read twice on a page,
+  the copy with a date counts.
+* *Kind words.* They are read by their stem ("Protocol to Amend" is
+  "Protocol Amending"); a number is a number however written (Ninth, 9, IX);
+  the first of a series may be written without its number; an addendum, an
+  annex, an extension, a supplemental instrument and an "instrument of ..."
+  are kinds of their own. A title on file of fewer than three words (corpus
+  24 and 46) is never read as a short form of a longer one.
+* *The id in a row's commented-out cell* is compared with an id on file, so
+  that a terminated instrument whose id is on file is found by it. No page is
+  asked for through it.
+* *A terminated row* has no EIF date to compare (42 of the 44 show none): its
+  line in test 3 is shown for information, not as a difference.
+* *The status line* counts apart the 180 comparisons of a listing row with
+  its detail page and the 36 comparisons of a row's visible link with the id
+  in its commented-out cell.
+* *`closers.csv`.* The summary now names the two unanimity instruments with
+  an EIF date that have no row in the table, 43.12 and 43.13: none of their
+  five deposits on file is dated at or before the EIF on file (2007-03-08),
+  and five of ten pool members have no record. They were already on the
+  review list.
+* *The report* (section 11) prints titles in full, lists the rows without a
+  visible link, the relatives, and the one status on file that the listing
+  contradicts. The waiting list says that it does not carry the pilot's
+  findings and where they are.
+
+After these corrections the pilot's result files re-derive unchanged, except
+for one column of the inventory (below) and the wording of the status line.
+`tests/test_r10_pilot.R` runs 264 checks; of the 17 new ones, 16 fail on the
+script as it was (the seventeenth states a behaviour that already held).
+
+**Relatives of instruments on file (new column of the inventory).** 36 rows
+of the listing are no instrument's own row on file, yet their title carries
+the whole title of an instrument on file: protocols to it, amendments,
+extensions, an earlier or later agreement of the same name. They name 25
+instruments on file (`title_contains_title_of`). Matched by words alone; none
+is on file; whether any bears on a status or a lineage is HP's to say.
+
+**Found for HP in passing (nothing changed).**
+
+* *Corpus 47, the Trans-ASEAN Gas Pipeline MoU.* The data holds it as
+  expired on 2014-05-21, a date derived from its ten-year term. The listing
+  shows it in force (portal 51, EIF 2004-05-21), with an Instrument of
+  Extension signed 2013-09-25 (portal 51.1, no status shown) and a Protocol
+  to Amend and Extend signed 2024-05-19 (portal 51.2, in force). Of the 46
+  instruments that have a status on file, this is the only one the listing
+  contradicts.
+* *Two more extensions*, both signed after the cutoff: of corpus 31 (ASEAN
+  Petroleum Security Agreement; 2023-03-22) and of corpus 35 (MoU on the
+  ASEAN Power Grid; 2024-03-18).
+* *One title on five rows.* "Protocol to Amend ASEAN Agreements", signed
+  1997-07-23, stands under five parents with five detail pages (portal 21.2,
+  36.2, 62.1, 68.1, 71.1; two terminated, three in force; 0, 3, 0, 0 and 3
+  listed deposits). It is not on file. Title and date cannot choose among
+  the five: if it is ever put on file, an id must say which page counts.
+
+**Still open, for HP.** Whether the commented-out link may be followed (six
+instruments on file sit on rows without a visible link). Whether portal 20.28
+and 20.29 enter the corpus. How the portal shows an empty deposit table, and
+how parties outside the eleven states are to be recorded: neither can be
+learned from the pages on file.
+
+**The conduct code.** *(Being written up from the reviewer's finished
+experiments; this paragraph is completed when that report is in.)*
 
 **Nothing from the pilot was written into final values or into the
 template. The full scrape waits for HP's go-ahead.**

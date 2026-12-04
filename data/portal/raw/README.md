@@ -77,9 +77,16 @@ scrape goes ahead. No pages need saving by hand.
   place and date of signature, the entry-into-force clause (the column is
   headed "Ratification/Acceptance/ Notification"; many entries say only "Not
   Required") and a status cell: the status, linked to the detail page, then
-  the EIF date. A terminated instrument has no link and no date. A
-  sub-instrument's row carries its number ("20.10.") in the first of the
-  title's two columns.
+  the EIF date. A terminated instrument's status is plain text without a
+  link, and mostly without a date (2 of the 44 such rows carry one; it may be
+  the termination date and is not taken for the EIF date). A sub-instrument's
+  row carries its number ("20.10.") in the first of the title's two columns.
+* **48 rows show no link to a detail page** (the 44 terminated ones and 4 that
+  show no status). Their detail-page id stands only in a commented-out cell
+  of the row. The pilot records it (`detail_id_commented`) and compares it
+  with an id on file; it asked for no page through it. Six of these rows are
+  instruments on file (32.1, 32.2, 62, 62.1, 74, 74.2). Whether such a link
+  may be followed is HP's to decide.
 * **The number a row prints is its place in today's listing, not a key.** The
   portal's notes say the instruments are listed "from the most recent to
   older", under each pillar, grouped by subject; the numbers run on across
@@ -98,7 +105,11 @@ scrape goes ahead. No pages need saving by hand.
 
 `data/portal/pilot_listing_inventory.csv` is the whole listing as the parser
 read it on 2026-12-03, row by row. Only the pilot's 36 instruments were
-compared with hand reads.
+compared with hand reads. Its column `title_contains_title_of` names, for a
+row that is no instrument's own row on file, the instruments on file whose
+whole title the row's title carries: a protocol to it, an amendment, an
+extension, an earlier or later agreement of the same name (36 rows). These
+are relatives for HP's lineage work, matched by words alone; none is on file.
 
 ## The hold, and the period that stays on record
 
@@ -162,8 +173,13 @@ page
 * every row of which was read (one row with an unrecognised member or an
   unreadable date sets the whole page aside), and
 * whose title and signature date (in the page's source, or on the listing row
-  that links to it) name this instrument and no other on file. A page that
-  nothing identifies carries no comparison at all.
+  that names it) name this instrument and no other on file. A page that
+  nothing identifies carries no comparison at all. A listing row vouches for
+  a page only when nothing on the page speaks against the instrument: a page
+  whose own source gives another title, another kind of instrument (a
+  protocol to it, an extension of it) or another signing day is not used;
+* whose own source names the id its file is named after. A page saved under
+  another page's name is not read as that page.
 
 A table with no record at all counts as read only where its header row was
 recognised. None of the pilot's 36 pages has an empty table, so how the

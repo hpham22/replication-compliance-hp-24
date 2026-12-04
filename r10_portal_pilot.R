@@ -102,10 +102,13 @@
 #   of the title's two columns. A terminated instrument's status is plain
 #   text ("Terminated") without a link; a date beside it (2 of 44 such rows)
 #   may be the termination date and is kept apart (status_date), not taken
-#   for the EIF date. The row's deposits stand inside an HTML comment in the
-#   status cell, and every row carries a commented-out "Detail" cell whose
-#   link names its detail page, also where the status is not linked: that id
-#   is kept in a column of its own (detail_id_commented).
+#   for the EIF date. A terminated row therefore has no EIF date to compare:
+#   test 3 shows its line for information. The row's deposits stand inside an
+#   HTML comment in the status cell, and every row carries a commented-out
+#   "Detail" cell whose link names its detail page, also where the status is
+#   not linked: that id is kept in a column of its own (detail_id_commented)
+#   and COMPARED with an id on file; it is not followed (no page is asked for
+#   through it).
 #   THE NUMBER A ROW PRINTS IS ITS PLACE IN TODAY'S LISTING, not a key: it
 #   moves when the Secretariat adds an instrument. Rows are therefore matched
 #   on the detail-page id, else on the title together with the signature
@@ -127,18 +130,36 @@
 #   states (the listing shows such parties under three rows).
 # tests/test_r10_pilot.R exercises the script on made-up pages in this layout
 # (and in a plainer one); the pilot's run on the real pages is the parser's
-# test, and an independent second reading of the cached pages agreed with it.
+# test, and two independent re-readings of the cached pages agreed with it.
 # Dates on the pages are read day first (07/05/2025 is 7 May). Where the
 # parser cannot be sure what it read, the check is reported as "not tested",
 # never as agreeing. A page carries a test only if something confirms whose
 # page it is (the title and signature date in its source, or the listing row
-# that links to it) and its deposit table was found under its heading and
-# read in full; a listing row carries tests 3 and 4 only if its title and
-# signature date confirm it. A title is this instrument's only if it names
-# the same kind of instrument (a supplementary or amending instrument is not
-# its parent; "Protocol 2" is not "Protocol 1") and the signature date is the
-# one on file; without a date the words must be the same. A table with no
-# record agrees with "no record" only where its header row was recognised.
+# that names it) and its deposit table was found under its heading and read
+# in full; a listing row carries tests 3 and 4 only if its title and
+# signature date confirm it.
+#   WHOSE TITLE IS IT. A title is this instrument's only if it names the same
+#   kind of instrument (a supplementary or amending instrument, an addendum,
+#   an instrument of extension is not its parent; "Protocol 2" is not
+#   "Protocol 1"; kind words are read by their stem and a number is a number
+#   however it is written) and the signature date is the one on file. Without
+#   a date the words must be the same, and even then the title confirms
+#   nothing where the listing shows it on a second row signed another day (an
+#   agreement and a later agreement of the same name). A title on file of
+#   fewer than three words is never read as a short form. Of two rows that
+#   carry one instrument's title, the closer one is its row; a row or a page
+#   reached through an id on file is not the instrument's when another row
+#   carries the closer title.
+#   WHOSE PAGE IS IT. A saved page must say the id its file is named after
+#   (the feed link in its source); one that names another id is not read. A
+#   listing row vouches for the page it names only when nothing on the page
+#   speaks against the instrument: a page whose own source gives another
+#   title, another kind of instrument or another signing day is not used.
+# A table with no record agrees with "no record" only where its header row
+# was recognised.
+# The inventory (pilot_listing_inventory.csv) also names, for a row that is no
+# instrument's own, the instruments on file whose whole title its title
+# carries (column title_contains_title_of): relatives, for HP's lineage work.
 # =============================================================================
 
 suppressMessages({
@@ -663,6 +684,14 @@ pager_of <- function(doc) {
   nums <- c(nums[!is.na(nums)], act)
   list(active = if (length(act) == 1) act else NA_integer_, last = if (length(nums)) max(nums) else NA_integer_)
 }
+own_feed_ids <- function(doc) {
+  # the id(s) a detail page gives itself: its source carries a feed link,
+  # /feed/detail/<id>.html, in visible or in commented-out markup
+  hrefs <- html_attr(html_elements(doc, xpath = "//*[@href]"), "href")
+  hidden <- unlist(lapply(commented_markup(doc), function(d) html_attr(html_elements(d, xpath = "//*[@href]"), "href")))
+  feed <- c(hrefs, hidden); feed <- feed[!is.na(feed) & grepl("/feed/detail/[0-9]+", feed)]
+  unique(sub("^.*/feed/detail/([0-9]+).*$", "\\1", feed))
+}
 looks_like <- function(kind, body, content_type, expect_id = NA_character_) {
   # Is the answer the page that was asked for? A block, an error or another
   # page served with HTTP 200 must not be cached under the expected name.
@@ -690,9 +719,7 @@ looks_like <- function(kind, body, content_type, expect_id = NA_character_) {
   if (kind == "detail") {
     if (length(html_elements(doc, xpath = HEADING_XPATH)) == 0 && !any(grepl("^document detail", titles, ignore.case = TRUE)))
       return("neither the 'Instruments of Ratification' heading nor the title of a detail page: not a detail page")
-    hidden <- unlist(lapply(commented_markup(doc), function(d) html_attr(html_elements(d, xpath = "//*[@href]"), "href")))
-    feed <- c(hrefs, hidden); feed <- feed[!is.na(feed) & grepl("/feed/detail/[0-9]+", feed)]
-    own <- unique(sub("^.*/feed/detail/([0-9]+).*$", "\\1", feed))
+    own <- own_feed_ids(doc)
     if (!length(own)) return("the page does not carry its own id (a detail page's source holds a feed link with it)")
     if (!is.na(expect_id) && !expect_id %in% own)
       return(sprintf("its own feed link names detail %s, not the page asked for (%s)", paste(own, collapse = ", "), expect_id))
@@ -934,13 +961,35 @@ STOP_WORDS <- c("the", "of", "on", "to", "for", "and", "a", "an", "in", "under",
 # the acronyms the titles on file use where the portal spells the name out
 ACRONYMS <- c(afas = "asean framework agreement on services", cept = "common effective preferential tariff",
               afta = "asean free trade area")
+# A number is a number however it is written: "Ninth Protocol", "Protocol 9"
+# and "Protocol IX" carry the same word
+NUMBER_WORDS <- c(first = "1", second = "2", third = "3", fourth = "4", fifth = "5", sixth = "6", seventh = "7",
+                  eighth = "8", ninth = "9", tenth = "10", eleventh = "11", twelfth = "12", thirteenth = "13",
+                  fourteenth = "14", fifteenth = "15",
+                  i = "1", ii = "2", iii = "3", iv = "4", v = "5", vi = "6", vii = "7", viii = "8", ix = "9", x = "10",
+                  xi = "11", xii = "12", xiii = "13", xiv = "14", xv = "15")
+# Words that say WHICH instrument of a series a title names: a protocol to an
+# agreement, a supplementary or amending instrument, an addendum, an
+# extension. Each is read by its stem, so that "Protocol to Amend" and
+# "Protocol Amending" carry the same word
+KIND_STEMS <- c(protocol = "protocol", memorandum = "memorandum", instrument = "instrument",
+                supplementary = "supplement", supplemental = "supplement", supplement = "supplement",
+                supplementing = "supplement",
+                amend = "amend", amending = "amend", amendment = "amend", amended = "amend",
+                revised = "revise", revision = "revise", revising = "revise", revise = "revise",
+                extension = "extend", extend = "extend", extending = "extend", extended = "extend",
+                additional = "additional", addendum = "addendum", addenda = "addendum",
+                annex = "annex", annexe = "annex")
 title_tokens <- function(s) {
   if (is.null(s) || length(s) != 1 || is.na(s)) return(character(0))
   s <- tolower(gsub("\\([^)]*\\)", " ", s))          # drop "(title inferred ...)" and acronyms in brackets
   for (k in names(ACRONYMS)) s <- gsub(paste0("\\b", k, "\\b"), ACRONYMS[[k]], s)
   tk <- unlist(strsplit(gsub("[^a-z0-9]+", " ", s), " "))
   tk <- setdiff(tk[nzchar(tk)], STOP_WORDS)
-  unique(sub("(?<=[a-z]{3})s$", "", tk, perl = TRUE))  # services -> service, ships -> ship
+  tk <- sub("(?<=[a-z]{3})s$", "", tk, perl = TRUE)    # services -> service, ships -> ship
+  nw <- tk %in% names(NUMBER_WORDS); tk[nw] <- unname(NUMBER_WORDS[tk[nw]])
+  kw <- tk %in% names(KIND_STEMS); tk[kw] <- unname(KIND_STEMS[tk[kw]])
+  unique(tk)
 }
 INSTRUMENT_WORDS <- "agreement|protocol|treaty|memorandum|arrangement|declaration|charter|convention|framework"
 # ref: data frame (instrument_id, title, d_sign) of every instrument with a
@@ -958,19 +1007,22 @@ title_fit <- function(heading, ref, rt = ref_tokens(ref)) {
   s1 <- vapply(rt, function(t) if (length(t)) mean(t %in% ct) else 0, numeric(1))
   s2 <- vapply(rt, function(t) if (length(t)) mean(ct %in% t) else 0, numeric(1))
   hk <- kind_of(ct)
-  same_kind <- vapply(rt, function(t) identical(kind_of(t), hk), logical(1))
+  same_kind <- vapply(rt, function(t) kinds_agree(kind_of(t), hk), logical(1))
   same <- nchar(letters_only(heading)) >= 12 & letters_only(ref$title) == letters_only(heading)
   s1[same] <- 1; s2[same] <- 1; same_kind[same] <- TRUE
-  list(heading = heading, n_words = length(ct), s1 = s1, s2 = s2, same_kind = same_kind)
+  list(heading = heading, n_words = length(ct), s1 = s1, s2 = s2, same_kind = same_kind, n_ref = lengths(rt))
 }
-# Words that say WHICH instrument of a series a title names: a protocol to an
-# agreement, a supplementary or amending instrument, the second of two, the
-# protocol numbered 3. A heading and a title on file name the same instrument
-# only if they carry the same such words (a number counts as one).
-KIND_WORDS <- c("protocol", "supplementary", "amend", "amending", "amendment", "amended", "revised", "additional",
-                "memorandum", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
-                "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth")
+# A heading and a title on file name the same instrument only if they carry
+# the same kind words (see KIND_STEMS) and the same numbers: "Supplementary
+# Agreement to the Basic Agreement ..." is not the Basic Agreement, "Protocol
+# 2 ..." is not "Protocol 1 ...", an "Instrument of Extension of the
+# Memorandum ..." is not the Memorandum. One exception: a "First Protocol to
+# Amend X" is the "Protocol to Amend X" (the first of a series is often
+# written without its number), so a 1 that only one side carries does not
+# separate them.
+KIND_WORDS <- unique(unname(KIND_STEMS))
 kind_of <- function(tokens) sort(unique(tokens[tokens %in% KIND_WORDS | grepl("^[0-9]+$", tokens)]))
+kinds_agree <- function(a, b) identical(a, b) || identical(setdiff(a, "1"), setdiff(b, "1"))
 date_relation <- function(d, ref) {
   # the signature date read beside a heading against each instrument's
   # signing date on file: "same", "differs", or "unknown" where either is missing
@@ -990,10 +1042,14 @@ owners_of <- function(f, rel, ref) {
   # a date a short title would claim every longer title that contains it
   # ("ASEAN Framework Agreement on Services" sits inside the title of each of
   # its protocols), and a general protocol's title would pass for the
-  # sectoral protocol whose title contains it. Among several, those with the
+  # sectoral protocol whose title contains it. A title on file of fewer than
+  # three words ("ASEAN Tourism Agreement": tourism, agreement) is never a
+  # short form: it must be the heading word for word, whatever the date,
+  # because two words stand inside many titles. Among several, those with the
   # same date come first, then the closest title. More than one id = they
   # cannot be told apart.
-  fits <- f$s1 >= 0.8 & f$same_kind & rel != "differs" & (rel == "same" | (f$s1 == 1 & f$s2 == 1))
+  whole <- f$s1 == 1 & f$s2 == 1
+  fits <- f$s1 >= 0.8 & f$same_kind & rel != "differs" & (rel == "same" | whole) & (f$n_ref >= 3 | whole)
   if (!any(fits)) return(character(0))
   k <- which(fits)
   if (any(rel[k] == "same")) k <- k[rel[k] == "same"]
@@ -1002,33 +1058,68 @@ owners_of <- function(f, rel, ref) {
 }
 title_owner <- function(heading, ref, rt = ref_tokens(ref), d = NA, closeness = FALSE) {
   # the one instrument on file that this heading (with this signature date)
-  # names, or NA. closeness = TRUE: list(owner, s2), s2 being the share of the
+  # names, or NA. closeness = TRUE: list(owner, s1, s2): s1, the share of the
+  # owner's title words that the heading carries; s2, the share of the
   # heading's words that the owner's title carries
-  none <- if (closeness) list(owner = NA_character_, s2 = NA_real_) else NA_character_
+  none <- if (closeness) list(owner = NA_character_, s1 = NA_real_, s2 = NA_real_) else NA_character_
   if (is.null(heading) || length(heading) != 1 || is.na(heading) || !nzchar(heading)) return(none)
   f <- title_fit(heading, ref, rt)
   if (is.null(f)) return(none)
   o <- owners_of(f, date_relation(d, ref), ref)
   if (length(o) != 1) return(none)
-  if (closeness) list(owner = o, s2 = f$s2[match(o, ref$instrument_id)]) else o
+  if (closeness) list(owner = o, s1 = f$s1[match(o, ref$instrument_id)], s2 = f$s2[match(o, ref$instrument_id)]) else o
 }
-identify_title <- function(candidates, id, ref, dates = NULL) {
+namesakes_of <- function(titles, dates, ref, rt = ref_tokens(ref)) {
+  # Instruments on file whose own title also stands on the listing on a row
+  # signed ANOTHER day: an agreement and a later agreement of the same name
+  # (on 2026-12-03: the ASEAN Agreement on Customs of 1997 and of 2012, the
+  # ASEAN Petroleum Security Agreement of 1986 and of 2009, the Framework
+  # Agreement on Mutual Recognition Arrangements of 1998 and of 2025). For
+  # these the words of a title do not say which of the two is meant: a
+  # heading without a date confirms neither
+  out <- character(0)
+  for (k in seq_along(titles)) {
+    if (is.na(titles[k]) || is.na(dates[k])) next
+    f <- title_fit(titles[k], ref, rt)
+    if (is.null(f)) next
+    out <- c(out, ref$instrument_id[f$s1 == 1 & f$s2 == 1 & f$same_kind & date_relation(dates[k], ref) == "differs"])
+  }
+  unique(out)
+}
+identify_title <- function(candidates, id, ref, dates = NULL, namesakes = character(0), own_title = NULL) {
   # Is a page (or a row) this instrument's? candidates: the headings read;
-  # dates: the signature date read with each (NA where none).
+  # dates: the signature date read with each (NA where none); namesakes: the
+  # instruments whose title the listing also shows under another date (see
+  # namesakes_of): an undated heading does not confirm one of those;
+  # own_title: TRUE for a candidate the page itself gives as the instrument's
+  # title (the title in a detail page's commented-out block), whatever its
+  # words.
   # "confirmed": some heading names this instrument and no other (see
   # owners_of). "contradicted": no heading confirms and one names another
   # instrument, or reads like an instrument title and shares few words with
   # this one's. "unclear": anything else (no usable heading, siblings that
   # cannot be told apart, headings that disagree, a title that fits but is
   # dated another day). `heading` is the heading the verdict rests on.
+  # `against`: TRUE when something the headings say speaks AGAINST this
+  # instrument (another instrument's title, this title under another date or
+  # of another kind, headings that disagree): a listing row may vouch for a
+  # page whose headings are merely silent, never for one that speaks against.
   if (is.null(dates)) dates <- rep(NA_character_, length(candidates))
-  keep <- !is.na(candidates) & nzchar(candidates) & !duplicated(candidates)
-  candidates <- candidates[keep]; dates <- dates[keep]
+  if (is.null(own_title)) own_title <- rep(FALSE, length(candidates))
+  keep <- !is.na(candidates) & nzchar(candidates)
+  candidates <- candidates[keep]; dates <- dates[keep]; own_title <- own_title[keep]
+  # a heading that stands twice is read once, with the date of the copy that carries one
+  dates <- vapply(seq_along(candidates), function(j) {
+    d <- dates[candidates == candidates[j] & !is.na(dates)]
+    if (length(d)) d[1] else NA_character_ }, character(1))
+  own_title <- vapply(seq_along(candidates), function(j) any(own_title[candidates == candidates[j]]), logical(1))
+  first <- !duplicated(candidates)
+  candidates <- candidates[first]; dates <- dates[first]; own_title <- own_title[first]
   me <- match(id, ref$instrument_id)
   rt <- ref_tokens(ref)
   if (is.na(me) || !length(rt[[me]]))
-    return(list(verdict = "unclear", note = "no title on file for this instrument", heading = NA_character_))
-  if (!length(candidates)) return(list(verdict = "unclear", note = "no heading read", heading = NA_character_))
+    return(list(verdict = "unclear", note = "no title on file for this instrument", heading = NA_character_, against = FALSE))
+  if (!length(candidates)) return(list(verdict = "unclear", note = "no heading read", heading = NA_character_, against = FALSE))
   res <- list()
   for (j in seq_along(candidates)) {
     cn <- candidates[j]
@@ -1037,35 +1128,47 @@ identify_title <- function(candidates, id, ref, dates = NULL) {
     rel <- date_relation(dates[j], ref)
     res[[length(res) + 1]] <- list(heading = cn, date = dates[j], own = owners_of(f, rel, ref), me_s1 = f$s1[me],
                                    me_s2 = f$s2[me], me_rel = rel[me], me_kind = f$same_kind[me],
-                                   inst_like = grepl(INSTRUMENT_WORDS, cn, ignore.case = TRUE) && f$n_words >= 3)
+                                   inst_like = own_title[j] || (grepl(INSTRUMENT_WORDS, cn, ignore.case = TRUE) && f$n_words >= 3))
   }
-  if (!length(res)) return(list(verdict = "unclear", note = "no heading long enough to compare", heading = NA_character_))
+  if (!length(res))
+    return(list(verdict = "unclear", note = "no heading long enough to compare", heading = NA_character_, against = FALSE))
   dated <- function(x) if (x$me_rel == "same") sprintf("'%s', signed %s as on file", x$heading, x$date) else sprintf("'%s'", x$heading)
-  conf <- Filter(function(x) identical(x$own, id), res)
+  # an undated heading that carries the title of an instrument with a namesake on the listing names neither of the two
+  undated_namesake <- function(x) identical(x$own, id) && x$me_rel != "same" && id %in% namesakes
+  conf <- Filter(function(x) identical(x$own, id) && !undated_namesake(x), res)
   contra <- Filter(function(x) length(x$own) >= 1 && !id %in% x$own, res)
   if (length(conf) && length(contra))        # the headings name different instruments: neither is believed
-    return(list(verdict = "unclear", heading = contra[[1]]$heading,
+    return(list(verdict = "unclear", heading = contra[[1]]$heading, against = TRUE,
                 note = sprintf("the headings disagree: '%s' is this instrument's title, '%s' is the title of %s",
                                conf[[1]]$heading, contra[[1]]$heading, paste(contra[[1]]$own, collapse = " / "))))
-  if (length(conf)) return(list(verdict = "confirmed", note = dated(conf[[1]]), heading = conf[[1]]$heading))
+  if (length(conf)) return(list(verdict = "confirmed", note = dated(conf[[1]]), heading = conf[[1]]$heading, against = FALSE))
   if (length(contra))
-    return(list(verdict = "contradicted", heading = contra[[1]]$heading,
+    return(list(verdict = "contradicted", heading = contra[[1]]$heading, against = TRUE,
                 note = sprintf("'%s'%s is the title of %s", contra[[1]]$heading,
                                if (is.na(contra[[1]]$date)) "" else paste0(" (signed ", contra[[1]]$date, ")"),
                                paste(contra[[1]]$own, collapse = " / "))))
+  for (x in res) if (undated_namesake(x))
+    return(list(verdict = "unclear", heading = x$heading, against = FALSE,
+                note = sprintf("'%s' is this instrument's title, but no signature date was read with it and the listing shows the same title on a row signed another day: the words alone do not say which of the two this is",
+                               x$heading)))
   for (x in res) if (length(x$own) > 1)
     return(list(verdict = "unclear", note = sprintf("'%s' fits %s equally", x$heading, paste(x$own, collapse = " / ")),
-                heading = x$heading))
+                heading = x$heading, against = FALSE))
   for (x in res) if (x$me_s1 >= 0.8 && x$me_kind && x$me_rel == "differs")
-    return(list(verdict = "unclear", heading = x$heading,
+    return(list(verdict = "unclear", heading = x$heading, against = TRUE,
                 note = sprintf("'%s' reads like this instrument's title, but it is signed %s and the signing date on file is %s",
                                x$heading, x$date, ref$d_sign[me])))
   for (x in res) if (x$inst_like && x$me_s1 < 0.34)
     return(list(verdict = "contradicted", note = sprintf("'%s' shares few words with the title on file", x$heading),
-                heading = x$heading))
+                heading = x$heading, against = TRUE))
   # the heading that says most about an instrument, for the note
   best <- res[[which.max(vapply(res, function(x) x$inst_like + x$me_s1, numeric(1)))]]
-  list(verdict = "unclear", note = sprintf("'%s' fits no title on file well", best$heading), heading = best$heading)
+  # a heading that reads like an instrument's title and is not this one's
+  # (other words, or another kind of instrument) speaks against; a heading
+  # that names no instrument ("Document Detail") says nothing either way
+  against <- any(vapply(res, function(x) x$inst_like && !(x$me_s1 >= 0.8 && x$me_kind), logical(1)))
+  list(verdict = "unclear", note = sprintf("'%s' fits no title on file well", best$heading), heading = best$heading,
+       against = against)
 }
 
 # --- markup the portal keeps inside HTML comments ------------------------------------------------
@@ -1128,7 +1231,7 @@ DEPOSIT_COLS <- c("page_detail_id", "member", "d_rat", "date_basis", "dates_in_r
                   "act_type", "act_two_named", "pdf_url", "upload_ts", "table_found_by", "source_file", "capture_time")
 PAGE_COLS <- c("page_detail_id", "source_file", "capture_time", "table_found_by", "header_cols", "n_member_rows",
                "n_unread_rows", "unread_rows", "page_titles", "block_title", "block_pillar", "block_d_signature",
-               "block_clause", "block_status_text", "block_eif_text", "block_d_eif")
+               "block_clause", "block_status_text", "block_eif_text", "block_d_eif", "own_feed_id")
 header_pick <- function(cells_txt, rx, not = NULL) {
   lx <- tolower(cells_txt)
   h <- which(grepl(rx, lx) & (if (is.null(not)) TRUE else !grepl(not, lx)))
@@ -1484,6 +1587,8 @@ parse_detail <- function(file) {
   heads <- txt(html_elements(doc, xpath = "//title|//h1|//h2|//h3"))
   heads <- unique(heads[nzchar(heads)])
   page$page_titles <- if (length(heads)) paste(heads, collapse = " | ") else NA_character_
+  own <- tryCatch(own_feed_ids(doc), error = function(e) character(0))
+  page$own_feed_id <- if (length(own)) paste(own, collapse = ";") else NA_character_
   blk <- tryCatch(detail_block(doc), error = function(e) NULL)
   if (!is.null(blk)) {
     page$block_title <- blk$title; page$block_pillar <- blk$pillar; page$block_clause <- blk$clause
@@ -1966,18 +2071,35 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   rownames(listing) <- NULL
   owner_of <- function(did) sc$ids_on_file$instrument_id[sc$ids_on_file$detail_id %in% did]
   rt <- ref_tokens(ref)
+  # The detail page a row names: its visible link; where the row shows none
+  # (a terminated instrument), the id in its commented-out "Detail" cell. That
+  # id is COMPARED with an id on file and recorded; it is not followed (the
+  # online mode asks only for pages a row links to visibly, or whose id is on
+  # file).
+  listing$row_did <- coalesce(listing$detail_id_page, listing$detail_id_commented)
   # the instrument on file that each row's title and signature date name, if they name one
   tf <- lapply(seq_len(nrow(listing)), function(k) title_owner(listing$title[k], ref, rt, listing$d_signature[k], closeness = TRUE))
   listing$title_owner <- vapply(tf, function(x) x$owner, character(1))
+  # A row whose signature date was not read, and whose title the listing also
+  # shows under another date: the words alone do not say which instrument it
+  # is, so it names none
+  namesakes <- namesakes_of(listing$title, listing$d_signature, ref, rt)
+  for (k in which(is.na(listing$d_signature) & listing$title_owner %in% namesakes)) {
+    add_check(TX, listing$title_owner[k], NA, "a signature date on the row", coalesce(listing$portal_id_page[k], "no number"), "not tested",
+              sprintf("a listing row carries this instrument's title ('%s') but its signature date was not read, and the listing shows the same title on a row signed another day; the row is not matched by its title",
+                      substr(coalesce(listing$title[k], ""), 1, 70)))
+    listing$title_owner[k] <- NA_character_
+  }
   # One instrument, one row. A supplementary agreement signed the same day
   # carries its parent's title inside its own, so two rows can name one
-  # instrument: the row whose title is the closer one keeps it, and the other
-  # is marked as containing that title
+  # instrument: the row whose title is the closer one keeps it (first the one
+  # that carries more of the instrument's title, then the one with fewer
+  # words of its own), and the other is marked as containing that title
   listing$title_contains <- rep(NA_character_, nrow(listing))
-  s2_row <- vapply(tf, function(x) x$s2, numeric(1))
+  s1_row <- vapply(tf, function(x) x$s1, numeric(1)); s2_row <- vapply(tf, function(x) x$s2, numeric(1))
   for (o in unique(listing$title_owner[!is.na(listing$title_owner) & duplicated(listing$title_owner)])) {
     k <- which(listing$title_owner %in% o)
-    best <- k[s2_row[k] == max(s2_row[k])]
+    best <- k[s1_row[k] == max(s1_row[k])]; best <- best[s2_row[best] == max(s2_row[best])]
     if (length(best) == 1) { listing$title_contains[setdiff(k, best)] <- o; listing$title_owner[setdiff(k, best)] <- NA_character_ }
   }
   inst <- scope %>% select(instrument_id, portal_id, detail_id_on_file = portal_detail_id,
@@ -1986,15 +2108,17 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in seq_len(nrow(inst))) {
     id <- inst$instrument_id[i]
     by_id <- if (is.na(inst$detail_id_on_file[i])) integer(0) else
-      which(listing$detail_id_page %in% inst$detail_id_on_file[i])
+      which(listing$row_did %in% inst$detail_id_on_file[i])
     by_num <- if (is.na(inst$portal_id[i])) integer(0) else which(listing$portal_id_page %in% inst$portal_id[i])
-    foreign <- function(k) { o <- owner_of(listing$detail_id_page[k]); length(o) > 0 && !id %in% o }
+    foreign <- function(k) { o <- owner_of(listing$row_did[k]); length(o) > 0 && !id %in% o }
     pick <- NA_integer_; via_how <- NA_character_
     if (length(by_id) >= 1) {
       # among the rows with this id: the one that prints the instrument's
       # number, then the fullest
       pref <- by_id[order(!(listing$portal_id_page[by_id] %in% inst$portal_id[i]), -num_id(listing$n_fields[by_id]))]
-      pick <- pref[1]; via_how <- "detail-page id"
+      pick <- pref[1]
+      via_how <- if (is.na(listing$detail_id_page[pick])) "detail-page id (the row shows no link; the id stands in its commented-out Detail cell)"
+                 else "detail-page id"
       if (length(by_id) > 1)
         add_check(TX, id, NA, "one listing row", sprintf("%d rows link to detail %s", length(by_id), inst$detail_id_on_file[i]),
                   "listed", sprintf("more than one listing row carries this detail-page id; the one printing %s (or the fullest) is used", inst$portal_id[i]))
@@ -2005,19 +2129,22 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
       if (length(by_title) == 1) {
         pick <- by_title; via_how <- if (pick %in% by_num) "title (the row also prints the portal number on file)" else "title"
         if (!is.na(inst$detail_id_on_file[i]))
-          add_check(TX, id, NA, inst$detail_id_on_file[i], coalesce(listing$detail_id_page[pick], "no link on the row"),
-                    "DIFFERS", "the row carrying this instrument's title links to a detail page other than the one on file; both ids are kept")
+          add_check(TX, id, NA, inst$detail_id_on_file[i],
+                    if (!is.na(listing$detail_id_page[pick])) listing$detail_id_page[pick]
+                    else if (!is.na(listing$detail_id_commented[pick])) sprintf("no link on the row; its commented-out Detail cell names detail %s", listing$detail_id_commented[pick])
+                    else "no link on the row",
+                    "DIFFERS", "the row carrying this instrument's title names a detail page other than the one on file; both ids are kept")
       } else if (length(by_title) > 1)
         add_check(TX, id, NA, "one listing row", sprintf("%d rows carry this instrument's title", length(by_title)),
                   "not tested", "ambiguous: several listing rows carry this instrument's title and no detail-page id on file chooses between them")
       # rows that print the number on file and were not taken: said, not used
       for (k in setdiff(by_num, pick[!is.na(pick)])) {
         if (foreign(k)) {
-          add_check(TX, id, NA, "this instrument's row", paste("detail", listing$detail_id_page[k]),
+          add_check(TX, id, NA, "this instrument's row", paste("detail", listing$row_did[k]),
                     "DIFFERS", sprintf("a row prints portal number %s but its detail-page id is on file for %s; it is not used for this instrument",
-                                       inst$portal_id[i], paste(unique(owner_of(listing$detail_id_page[k])), collapse = ", ")))
+                                       inst$portal_id[i], paste(unique(owner_of(listing$row_did[k])), collapse = ", ")))
         } else {
-          tv <- identify_title(listing$title[k], id, ref, listing$d_signature[k])
+          tv <- identify_title(listing$title[k], id, ref, listing$d_signature[k], namesakes = namesakes)
           add_check(TX, id, NA, ref$title[match(id, ref$instrument_id)], listing$title[k],
                     if (tv$verdict == "contradicted") "DIFFERS" else "not tested",
                     sprintf("a row prints portal number %s but %s; it is not used (the printed number is a row's place in today's listing, not a key)",
@@ -2028,7 +2155,18 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
       }
     }
     if (!is.na(pick)) {
-      tv <- identify_title(listing$title[pick], id, ref, listing$d_signature[pick])
+      tv <- identify_title(listing$title[pick], id, ref, listing$d_signature[pick], namesakes = namesakes)
+      # a row reached through an id on file is this instrument's row only if
+      # no other row carries the closer title: a wrong id on file must not
+      # make a same-day sibling pass for the instrument
+      if (tv$verdict == "confirmed" && listing$title_contains[pick] %in% id) {
+        closer <- which(listing$title_owner %in% id)
+        tv <- list(verdict = "unclear", heading = listing$title[pick], against = TRUE,
+                   note = sprintf("'%s' carries this instrument's title inside its own, but another row of the listing carries the closer title%s",
+                                  substr(coalesce(listing$title[pick], ""), 1, 70),
+                                  if (length(closer)) sprintf(" (portal %s, '%s')", paste(coalesce(listing$portal_id_page[closer], "?"), collapse = ", "),
+                                                              substr(coalesce(listing$title[closer[1]], ""), 1, 70)) else ""))
+      }
       row_title[i] <- tv$verdict
       if (tv$verdict == "contradicted") {
         add_check(TX, id, NA, ref$title[match(id, ref$instrument_id)], listing$title[pick], "DIFFERS",
@@ -2054,11 +2192,11 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
       others <- setdiff(by_num, pick)
       if (length(by_id) >= 1 && length(others)) {
         # whose row prints the number that is on file for this instrument?
-        o_id <- vapply(others, function(k) { o <- unique(c(owner_of(listing$detail_id_page[k]), listing$title_owner[k])); o <- o[!is.na(o)]
+        o_id <- vapply(others, function(k) { o <- unique(c(owner_of(listing$row_did[k]), listing$title_owner[k])); o <- o[!is.na(o)]
                                              if (length(o)) paste0("corpus ", paste(o, collapse = "/")) else "an instrument not on file" }, character(1))
         whose <- paste(sprintf("%s ('%s')", o_id, substr(coalesce(listing$title[others], "no title"), 1, 70)), collapse = "; ")
         add_check(TX, id, NA, sprintf("detail %s", inst$detail_id_on_file[i]),
-                  paste("detail", paste(unique(coalesce(listing$detail_id_page[others], "no link")), collapse = ", ")),
+                  paste("detail", paste(unique(coalesce(listing$row_did[others], "no link")), collapse = ", ")),
                   if (identical(pg, on_file)) "DIFFERS" else "listed",
                   if (identical(pg, on_file)) sprintf("another listing row prints portal number %s but links to a different detail page: the row of %s", on_file, whose)
                   else sprintf("portal number %s, on file for this instrument, is printed today on the row of %s", on_file, whose))
@@ -2097,32 +2235,54 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   # whose page is it? The headings the page shows, the title its source
   # carries in a commented-out block, else the listing row that links to it
   pt <- lapply(seq_len(nrow(pages)), function(i) {
-    if (is.na(pages$instrument_id[i])) return(list(verdict = NA_character_, note = NA_character_, heading = NA_character_))
+    if (is.na(pages$instrument_id[i])) return(list(verdict = NA_character_, note = NA_character_, heading = NA_character_, against = FALSE))
     vis <- if (is.na(pages$page_titles[i])) character(0) else strsplit(pages$page_titles[i], " | ", fixed = TRUE)[[1]]
     identify_title(c(vis, pages$block_title[i]), pages$instrument_id[i], ref,
-                   c(rep(NA_character_, length(vis)), pages$block_d_signature[i]))
+                   c(rep(NA_character_, length(vis)), pages$block_d_signature[i]), namesakes = namesakes,
+                   own_title = c(rep(FALSE, length(vis)), TRUE))
   })
   pages$title_on_page <- vapply(pt, function(x) x$verdict, character(1))
   pages$title_note <- vapply(pt, function(x) x$note, character(1))
+  # A page that says itself which page it is (the feed link in its source
+  # carries its id) must say the id its file is named after: a page saved by
+  # hand under another page's name is not read as that page
+  misnamed <- !is.na(pages$own_feed_id) & !vapply(seq_len(nrow(pages)), function(i)
+    pages$page_detail_id[i] %in% strsplit(coalesce(pages$own_feed_id[i], ""), ";", fixed = TRUE)[[1]], logical(1))
+  # The page of a row that merely CONTAINS this instrument's title, while
+  # another row of the listing carries the closer title, is that other
+  # instrument's page (reached through a wrong id on file)
+  sibling_page <- vapply(seq_len(nrow(pages)), function(i) {
+    if (is.na(pages$instrument_id[i])) return(FALSE)
+    any(listing$title_contains[listing$row_did %in% pages$page_detail_id[i]] %in% pages$instrument_id[i])
+  }, logical(1))
   by_block <- vapply(seq_len(nrow(pages)), function(i) {
     h <- pt[[i]]$heading
-    vis <- if (is.na(pages$page_titles[i])) character(0) else strsplit(pages$page_titles[i], " | ", fixed = TRUE)[[1]]
-    !is.na(h) && !h %in% vis && h %in% pages$block_title[i]
+    !is.na(h) && h %in% pages$block_title[i]
   }, logical(1))
+  # A listing row may vouch for the page it names when the row itself is
+  # confirmed (title and signature date) and nothing on the page speaks
+  # against the instrument: the page carries no title of its own, or a title
+  # that fits the instrument's and has no date beside it. A page whose own
+  # source names another title, another kind of instrument or another signing
+  # day is not vouched for
   row_confirms <- vapply(seq_len(nrow(pages)), function(i) {
     k <- match(pages$instrument_id[i], inst$instrument_id)
     !is.na(k) && inst$listing_row[k] && inst$title_vs_file[k] %in% "confirmed" &&
-      inst$detail_id_page[k] %in% pages$page_detail_id[i]
+      coalesce(inst$detail_id_page[k], inst$detail_id_commented[k]) %in% pages$page_detail_id[i] && !isTRUE(pt[[i]]$against)
   }, logical(1))
   pages$identity <- ifelse(is.na(pages$instrument_id), NA_character_,
+                    ifelse(misnamed, "misnamed",
                     ifelse(pages$title_on_page %in% "contradicted", "contradicted",
                     ifelse(pages$title_on_page %in% "confirmed",
+                           ifelse(sibling_page, "not confirmed",
                            ifelse(by_block, "confirmed by the title in the page's source (a commented-out block)",
-                                  "confirmed by the page's own heading"),
-                    # a page whose own headings name two instruments is not vouched for by a listing row
-                    ifelse(row_confirms & !grepl("^the headings disagree", coalesce(pages$title_note, "")),
-                           "confirmed by the listing row that links to the page", "not confirmed"))))
+                                  "confirmed by the page's own heading")),
+                    ifelse(row_confirms, "confirmed by the listing row that names the page", "not confirmed")))))
   pages$identity <- as.character(pages$identity); pages$title_note <- as.character(pages$title_note)
+  pages$title_note[which(sibling_page & pages$title_on_page %in% "confirmed")] <-
+    "the page's title carries this instrument's title inside its own, but another row of the listing carries the closer title"
+  pages$title_note[which(misnamed)] <- sprintf("the file is named after detail %s, but the page's own source names detail %s",
+                                               pages$page_detail_id[which(misnamed)], gsub(";", ", ", pages$own_feed_id[which(misnamed)], fixed = TRUE))
   confirmed_pg <- grepl("^confirmed", ifelse(is.na(pages$identity), "", pages$identity))
   # A page can carry a test only if (1) something confirms whose page it is:
   # the title and signature date in its own source, or the listing row that
@@ -2139,6 +2299,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     (num_id(pages$n_member_rows) >= 1 | pages$table_empty) & num_id(pages$n_unread_rows) == 0 & confirmed_pg
   pages$why_not <- case_when(
     is.na(pages$instrument_id) ~ "the page is not linked to a pilot instrument",
+    pages$identity %in% "misnamed" ~ paste0("the saved file is not the page its name says (", pages$title_note, ")"),
     pages$identity %in% "contradicted" ~ paste0("the page carries another instrument's title (", pages$title_note, ")"),
     !confirmed_pg ~ paste0("nothing confirms that this is the instrument's page: neither the title and signature date in its source nor a listing row that links to it name this instrument (", ifelse(is.na(pages$title_note), "no title read", pages$title_note), ")"),
     !pages$table_found_by %in% "heading" ~ paste0("deposit table not read under its heading (", pages$table_found_by, ")"),
@@ -2148,6 +2309,11 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in which(is.na(pages$instrument_id)))
     add_check(TX, NA, NA, "a pilot instrument", pages$source_file[i], "not tested",
               "saved detail page is not linked to any pilot instrument (no id on file and no listing row gives this id)")
+  for (i in which(pages$identity %in% "misnamed"))
+    add_check(TX, pages$instrument_id[i], NA, paste("detail", pages$page_detail_id[i]),
+              paste("detail", gsub(";", ", ", pages$own_feed_id[i], fixed = TRUE)), "DIFFERS",
+              sprintf("%s is named after detail %s, but the page's own source (its feed link) names detail %s; the page is not used",
+                      pages$source_file[i], pages$page_detail_id[i], gsub(";", ", ", pages$own_feed_id[i], fixed = TRUE)))
   for (i in which(pages$identity %in% "contradicted"))
     add_check(TX, pages$instrument_id[i], NA, ref$title[match(pages$instrument_id[i], ref$instrument_id)],
               paste(c(pages$page_titles[i], pages$block_title[i])[!is.na(c(pages$page_titles[i], pages$block_title[i]))], collapse = " | "), "DIFFERS",
@@ -2200,8 +2366,22 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   # read it, with the instrument on file that each row's detail-page id and
   # each row's title point to
   inv <- listing[order(listing$row_key), , drop = FALSE]
-  inv_id <- vapply(inv$detail_id_page, function(d) { o <- unique(owner_of(d)); if (length(o) == 1) o else NA_character_ },
+  # by id: the row's visible link, else the id in its commented-out Detail cell
+  inv_id <- vapply(inv$row_did, function(d) { o <- unique(owner_of(d)); if (length(o) == 1) o else NA_character_ },
                    character(1), USE.NAMES = FALSE)
+  # Relatives. A row that is no instrument's own row and whose title carries
+  # the whole title of an instrument on file (a protocol to it, an amendment,
+  # an extension, a later agreement of the same name): the instrument(s) are
+  # named, for HP's lineage work. Words only; kind and date are not asked
+  inv_rel <- vapply(seq_len(nrow(inv)), function(k) {
+    o <- inv$title_contains[k]                 # the mark of the "one instrument, one row" step, whatever else the row is
+    if (is.na(inv_id[k]) && is.na(inv$title_owner[k])) {
+      f <- title_fit(inv$title[k], ref, rt)
+      if (!is.null(f)) o <- c(o, ref$instrument_id[f$s1 == 1 & f$n_ref >= 2])
+    }
+    o <- unique(o[!is.na(o)])
+    if (length(o)) paste(o[order(num_id(o))], collapse = ";") else NA_character_
+  }, character(1))
   xw_num <- setNames(sc$portal_ids$portal_id, sc$portal_ids$instrument_id)
   inv_out <- data.frame(
     listing_file = inv$source_file, pillar = inv$pillar,
@@ -2213,7 +2393,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     clause_chars = ifelse(is.na(inv$eif_clause_text), 0L, nchar(inv$eif_clause_text)),
     n_listed_deposits = inv$n_listed_deposits,
     instrument_by_detail_id = inv_id, instrument_by_title = inv$title_owner,
-    title_contains_title_of = inv$title_contains,
+    title_contains_title_of = inv_rel,
     portal_id_on_file = unname(xw_num[coalesce(inv_id, inv$title_owner)]),
     in_pilot = coalesce(inv_id, inv$title_owner) %in% scope$instrument_id,
     capture_time = inv$capture_time, stringsAsFactors = FALSE)
@@ -2229,7 +2409,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in seq_len(nrow(inst_out))) {
     id <- inst_out$instrument_id[i]
     p <- pg1[pg1$instrument_id %in% id, , drop = FALSE]
-    if (!inst_out$listing_row[i] || !inst_out$title_vs_file[i] %in% "confirmed" || !nrow(p) || p$identity %in% "contradicted") next
+    if (!inst_out$listing_row[i] || !inst_out$title_vs_file[i] %in% "confirmed" || !nrow(p) || p$identity %in% c("contradicted", "misnamed")) next
     add_check(TI, id, NA, coalesce(inst_out$detail_id_page[i], "no link"), coalesce(inst_out$detail_id_commented[i], "none"),
               if (identical(inst_out$detail_id_page[i], inst_out$detail_id_commented[i])) "same"
               else if (is.na(inst_out$detail_id_page[i]) || is.na(inst_out$detail_id_commented[i])) "listed" else "DIFFERS",
@@ -2406,12 +2586,22 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
                else if (found && (is.na(ecell) || !grepl("[0-9]", ecell))) "none shown"
                else NA_character_
       why_unread <- if (!found) "the EIF date cell was not identified on the row" else sprintf("the EIF cell was not read ('%s')", ecell)
-      # a terminated row: the date beside the status may be the termination date
-      term_date <- cmp$status_norm[i] %in% c("terminated", "expired") && !is.na(cmp$status_date[i]) && is.na(cmp$d_eif[i])
-      if (term_date) {
+      # A terminated row. The listing prints no EIF date for a terminated
+      # instrument (42 of 44 such rows on 2026-12-03 show no date at all), and
+      # where a date stands beside the status it may be the termination date.
+      # Either way the row has no EIF date to set beside HP's: the line is
+      # shown for information, never as a difference
+      terminated <- cmp$status_norm[i] %in% c("terminated", "expired") && is.na(cmp$d_eif[i])
+      if (terminated && !is.na(cmp$status_date[i])) {
         add_check(T3, id, NA, if (cmp$hp_examined[i]) coalesce(cmp$hp_eif[i], "none") else "not examined",
                   sprintf("terminated; the date beside the status is %s", cmp$status_date[i]), "listed",
                   "EIF date: the portal marks the instrument terminated, and the date beside that status may be the termination date; it is not taken for the EIF date")
+        next
+      }
+      if (terminated && (is.na(ecell) || !grepl("[0-9]", ecell))) {
+        add_check(T3, id, NA, if (cmp$hp_examined[i]) coalesce(cmp$hp_eif[i], "none") else "not examined",
+                  "terminated; no date shown", "listed",
+                  "EIF date: the portal marks the instrument terminated and shows no date beside that status (the listing prints no EIF date for a terminated instrument), so there is nothing to compare")
         next
       }
       if (!cmp$hp_examined[i])
@@ -2518,6 +2708,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   rest <- chk[!chk$test %in% c(T1, T2, T3, T4), , drop = FALSE]
   other <- rest[rest$result %in% "DIFFERS", , drop = FALSE]
   two_ways <- chk[chk$test %in% c(TI, TL), , drop = FALSE]
+  own_two <- grepl("^detail-page id: the row's visible link", two_ways$note)   # two places of the same listing row
   n_unconf <- sum(!is.na(pages$instrument_id) & !pages$usable & pages$identity %in% "not confirmed" & pages$table_found_by %in% "heading" &
                     num_id(pages$n_unread_rows) == 0)
   # the portal numbers of the pilot's rows: how many still print the number on file
@@ -2541,8 +2732,9 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     sprintf("Other differences: %d", nrow(other)),
     if (nrow(other)) paste0(" (", paste(sprintf("%s: %d", names(table(other$test)), as.integer(table(other$test))), collapse = "; "), ")") else "",
     sprintf("; other checks not made: %d. ", sum(rest$result %in% "not tested")),
-    if (nrow(two_ways)) sprintf("The portal's two renderings of a record (listing row against detail page): %d comparison(s) agree, %d differ. ",
-                                sum(two_ways$result == "same"), sum(two_ways$result == "DIFFERS")) else "",
+    if (nrow(two_ways)) sprintf("The portal's two renderings of a record: listing row against detail page, %d comparison(s) agree, %d differ; a row's visible link against the id in its commented-out cell, %d agree, %d differ. ",
+                                sum(two_ways$result[!own_two] == "same"), sum(two_ways$result[!own_two] == "DIFFERS"),
+                                sum(two_ways$result[own_two] == "same"), sum(two_ways$result[own_two] == "DIFFERS")) else "",
     if (length(undated)) sprintf("%d page(s) have no capture date on record. ", length(undated)) else "",
     if (ONLINE && !is.na(net$halt)) paste0("Requests ended early: ", net$halt, ". ") else "",
     if (ONLINE && net$rejected > 0) sprintf("%d answer(s) were set aside as not the page asked for. ", net$rejected) else "",

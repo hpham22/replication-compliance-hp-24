@@ -3273,7 +3273,8 @@ if (nrow(gap_rows))
   wp_add(GA, sprintf("one look at the listing: portal numbers 60 and 61 lie between portal 59 (corpus 56) and portal 62 (corpus 60), and the master sheet has %d rows there (master rows %s, none of them in the dyad file). Which of them has no portal entry? That one is marked CIL-or-manual before the scrape",
                      nrow(gap_rows), paste(gap_rows$instrument_id[order(id_num(gap_rows$instrument_id))], collapse = ", ")),
          WH, "yes", "none of the three is in the dyad file; nothing in the data depends on it before the full scrape",
-         paste0("output/hp_review_list.csv (portal coverage gap); ", INVENTORY),
+         paste0("output/hp_review_list.csv (portal coverage gap); ", INVENTORY,
+                "; a reading of that listing, for HP to confirm, is in the last section of docs/R9_addendum16_dyad_layer_lineage_r10_pilot.md"),
          n = nrow(gap_rows), ids = idlist(gap_rows$instrument_id))
 # A6 rows of the dyad sheet not yet examined (the registry rows above are not repeated)
 dy_wait <- d %>% filter(on_sheet) %>%
@@ -3351,7 +3352,9 @@ wp_add(GB, sprintf("the four acceptance tests of the pilot (backlog rows read fr
                    sum(!is.na(xw$portal_detail_id[xw$instrument_id %in% pilot_ids])), length(pilot_ids)),
        "the pilot script (run by hand); HP reads its mismatch list",
        "yes", "nothing: the pilot tests the scraper and writes nothing into final values or the template",
-       "output/review/r10_pilot_status.txt; output/review/r10_pilot_mismatch.csv; data/portal/pilot_scope.csv",
+       paste0("output/review/r10_pilot_status.txt; output/review/r10_pilot_mismatch.csv; data/portal/pilot_scope.csv. ",
+              "This list is built from the data and does not read the pilot's results: what the pilot leaves for HP to decide ",
+              "(its differences, portal numbers that changed places, rows of the portal that are not on file) is in section 11 of output/instalment_report.md"),
        n = length(pilot_ids), ids = idlist(pilot_ids))
 # C the full scrape
 dated <- !is.na(d$d_rat)

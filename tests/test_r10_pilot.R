@@ -931,7 +931,8 @@ put("listing_all.html", listing_html(lr)); r <- run(); chk <- rd("r10_pilot_chec
 x61 <- res_of(chk, "3 ", "61")
 check("a row without a link to a detail page (a terminated instrument) is read, and matched by its title",
       ins$listing_row[ins$instrument_id == "61"] == "TRUE" && ins$status_norm[ins$instrument_id == "61"] == "terminated" &&
-        is.na(ins$detail_id_page[ins$instrument_id == "61"]) && any(grepl("terminated", x61$scraped)) && any(x61$scraped == "none shown"))
+        is.na(ins$detail_id_page[ins$instrument_id == "61"]) && any(grepl("terminated", x61$scraped)) &&
+        any(x61$result == "listed" & x61$scraped == "terminated; no date shown"))
 
 new_dir(); lr <- listing_rows()
 shift <- function(n) { p <- strsplit(n, ".", fixed = TRUE)[[1]]; p[1] <- as.character(as.integer(p[1]) + 1L); paste(p, collapse = ".") }
@@ -1319,6 +1320,101 @@ check("the repository's own record of the period is applied although the working
 new_dir(); win(lifted = "2026-12-03T08:25:04Z"); put("detail_331.html", faithful_detail("61.21"))
 md5 <- unname(tools::md5sum(file.path(RAW, "detail_331.html"))); fetch_row("2026-12-03T08:00:00Z", md5); prov("detail_331.html,2026-12-04,browser save,test,")
 check("a page the script fetched before the hold was lifted stays refused although a provenance row gives it a later day", run()$code == 6)
+
+cat("\n== findings of the second independent check (2026-12-04) ==\n")
+A <- "61.21"                      # a pilot instrument with an id on file (331), an examined EIF date and backlog rows
+both <- function(chk, id) chk[grepl("^[12] ", chk$test) & chk$instrument_id %in% id, , drop = FALSE]
+xw_of <- function(chk, id) chk[chk$test == "crosswalk" & chk$instrument_id %in% id, , drop = FALSE]
+# 1. a wrong id on file must not make a same-day sibling pass for the instrument
+new_dir(); lr <- listing_rows()
+sib <- row_of(A); sib$title <- paste(title_of(A), "and Related Matters"); sib$num <- "99"; sib$did <- did_of(A)   # not on file, same day, under the id on file for A
+lr <- c(set_row(lr, A, did = "777"), list(sib))                                                                 # A's own row links elsewhere
+put("listing_all.html", listing_html(lr))
+put(sprintf("detail_%s.html", did_of(A)), detail_html(sib$title, dep_rows(A), info = sib, did = did_of(A)))      # the sibling's page
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR); inv <- rd("pilot_listing_inventory.csv", PORTAL_DIR)
+iA <- ins[ins$instrument_id == A, ]; xb <- both(chk, A); x3 <- res_of(chk, "3 ", A); x4 <- res_of(chk, "4 ", A)
+check("a row reached through the id on file that only CONTAINS the instrument's title, while another row carries the closer title, is not confirmed: tests 3 and 4 are not made on it",
+      iA$matched_by == "detail-page id" && iA$title_vs_file == "unclear" && nrow(x3) == 1 && x3$result == "not tested" && nrow(x4) == 1 && x4$result == "not tested" &&
+        any(grepl("another row of the listing carries the closer title", xw_of(chk, A)$note)), paste(iA$matched_by, iA$title_vs_file))
+check("... and that row's page is not read as the instrument's page: none of its backlog rows is compared",
+      iA$detail_usable == "FALSE" && nrow(xb) > 0 && all(xb$result == "not tested") && all(grepl("another row of the listing carries the closer title", xb$note)),
+      paste(unique(xb$result), collapse = "/"))
+check("... the inventory marks the sibling's row as containing the instrument's title and gives the instrument to its own row",
+      identical(inv$title_contains_title_of[inv$portal_id_today %in% "99"], A) && identical(inv$instrument_by_title[inv$detail_id %in% "777"], A))
+# 2. a saved page must say the id its file is named after
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+put(sprintf("detail_%s.html", did_of(A)), detail_html(title_of(A), dep_rows(A), info = row_of(A), did = "999"))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR); iA <- ins[ins$instrument_id == A, ]; xb <- both(chk, A)
+check("a saved page whose own source names another detail id than its file name is not read as that page, whatever title it carries",
+      iA$detail_identity == "misnamed" && iA$detail_usable == "FALSE" && nrow(xb) > 0 && all(xb$result == "not tested") &&
+        any(xw_of(chk, A)$result == "DIFFERS" & grepl("names detail 999", xw_of(chk, A)$note)), iA$detail_identity)
+# 3. a listing row vouches only for a page that does not speak against the instrument
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+other_day <- row_of(A); other_day$sigdate <- "01 January 1999"
+put(sprintf("detail_%s.html", did_of(A)), detail_html(title_of(A), dep_rows(A), info = other_day, did = did_of(A)))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR); iA <- ins[ins$instrument_id == A, ]; xb <- both(chk, A)
+check("a page whose own source dates the title to another day is not vouched for by the listing row that links to it",
+      iA$title_vs_file == "confirmed" && iA$detail_identity == "not confirmed" && iA$detail_usable == "FALSE" && grepl("signed 1999-01-01", iA$detail_title_note) &&
+        nrow(xb) > 0 && all(xb$result == "not tested"), iA$detail_identity)
+put(sprintf("detail_%s.html", did_of("70")), detail_html(paste("Protocol to Amend the", title_of("70")), dep_rows("70"), did = did_of("70")))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR); i70 <- ins[ins$instrument_id == "70", ]; x70 <- both(chk, "70")
+check("... nor is a page whose own title is that of another kind of instrument (a protocol to amend it)",
+      i70$title_vs_file == "confirmed" && i70$detail_usable == "FALSE" && nrow(x70) > 0 && all(x70$result == "not tested"), i70$detail_identity)
+# 4. undated headings
+CUSTOMS <- "ASEAN Agreement on Customs"          # corpus 24, signed 2012-03-30; the portal also lists the agreement of that name of 1997
+check("a title that stands twice among the headings is read with the date of the copy that carries one",
+      identify_title(c(CUSTOMS, CUSTOMS), "24", REF, c(NA, "1997-03-01"))$verdict == "unclear" &&
+        identify_title(c(CUSTOMS, CUSTOMS), "24", REF, c(NA, "2012-03-30"))$verdict == "confirmed")
+ns <- namesakes_of(c(CUSTOMS, CUSTOMS, "ASEAN Tourism Agreement"), c("1997-03-01", "2012-03-30", "2002-11-04"), REF)
+check("an instrument whose title the listing also shows on a row signed another day is a namesake, and an undated heading does not confirm it",
+      identical(ns, "24") && identify_title(CUSTOMS, "24", REF, NA)$verdict == "confirmed" &&
+        identify_title(CUSTOMS, "24", REF, NA, namesakes = ns)$verdict == "unclear" &&
+        identify_title(CUSTOMS, "24", REF, "2012-03-30", namesakes = ns)$verdict == "confirmed", paste(ns, collapse = ","))
+new_dir(); lr <- set_row(listing_rows(), "53.5", sigdate = "")
+twin <- row_of("53.5"); twin$sigdate <- "01 January 1990"; twin$num <- "98"; twin$did <- "955"
+put("listing_all.html", listing_html(c(lr, list(twin)))); r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR)
+check("a row whose signature date was not read is not matched by its title when the listing shows the same title on a row signed another day",
+      ins$listing_row[ins$instrument_id == "53.5"] == "FALSE" &&
+        any(xw_of(chk, "53.5")$result == "not tested" & grepl("signature date was not read", xw_of(chk, "53.5")$note)), ins$listing_row[ins$instrument_id == "53.5"])
+# 5. kind words, numbers, short titles
+conf <- function(h, id, d = sign_of(id)) identify_title(h, id, REF, d)$verdict
+check("kind words are read by their stem, and a number is a number however it is written",
+      conf("Protocol to Amend the Treaty of Amity and Cooperation in Southeast Asia", "12.1") == "confirmed" &&
+        conf("Protocol IX Dangerous Goods", "53.5") == "confirmed" && conf("Ninth Protocol: Dangerous Goods", "53.5") == "confirmed" &&
+        conf("Protocol 8 Dangerous Goods", "53.5") != "confirmed")
+check("the first of a series may be written without its number; the second is another instrument",
+      conf("Protocol to Amend the ASEAN Trade in Goods Agreement", "32.4") == "confirmed" &&
+        conf("First Protocol to Amend the ASEAN Comprehensive Investment Agreement", "33.5") == "confirmed" &&
+        conf("Second Protocol to Amend the ASEAN Trade in Goods Agreement", "32.4") != "confirmed")
+check("an addendum to an instrument on file, an instrument of extension of it, a supplemental agreement to it: none is that instrument, even under its date",
+      conf("Addendum to the Treaty on the Southeast Asia Nuclear Weapon-Free Zone", "11") != "confirmed" &&
+        conf("Instrument of Extension of the ASEAN Memorandum of Understanding on the Trans-ASEAN Gas Pipeline Project", "47") != "confirmed" &&
+        conf("Supplemental Agreement to the Basic Agreement on the ASEAN Industrial Complementation", "71") != "confirmed")
+check("a title on file of two words is never a short form: a longer title that holds both words is not it, even under its date",
+      conf("Agreement on the Establishment of the ASEAN Tourism Information Centre", "46") != "confirmed" && conf("ASEAN Tourism Agreement", "46") == "confirmed")
+# 6. a row without a visible link: the id in its commented-out cell is compared with the id on file; a terminated row has no EIF date to compare
+new_dir(); put("listing_all.html", listing_html(set_row(listing_rows(), A, status = "Terminated", eif = "", linked = FALSE)))
+r <- run(); chk <- rd("r10_pilot_checks.csv"); ins <- rd("pilot_instruments.csv", PORTAL_DIR); inv <- rd("pilot_listing_inventory.csv", PORTAL_DIR)
+iA <- ins[ins$instrument_id == A, ]; x3 <- res_of(chk, "3 ", A)
+check("a row without a visible link whose commented-out Detail cell names the id on file is the instrument's row by that id: no crosswalk difference is reported for it",
+      iA$listing_row == "TRUE" && grepl("^detail-page id \\(the row shows no link", iA$matched_by) && is.na(iA$detail_id_page) && iA$title_vs_file == "confirmed" &&
+        !any(grepl("detail page other than the one on file", xw_of(chk, A)$note)) &&
+        identical(inv$instrument_by_detail_id[inv$detail_id_commented %in% did_of(A)], A), iA$matched_by)
+check("a terminated row that shows no date gives no EIF difference against an examined EIF date: the line is shown for information",
+      !is.na(FI$d_eif_final[match(A, FI$instrument_id)]) && any(x3$result == "listed" & x3$scraped == "terminated; no date shown") &&
+        !any(x3$result == "DIFFERS" & grepl("^EIF date", x3$note)), paste(x3$scraped, collapse = " / "))
+# 7. the status line names the two kinds of comparison between the portal's own renderings
+new_dir(); put("listing_all.html", listing_html(listing_rows()))
+for (id in unique(bk_all$instrument_id)) put(sprintf("detail_%s.html", did_of(id)), faithful_detail(id))
+r <- run()
+check("the status line counts apart a row against its detail page and a row's link against the id in its commented-out cell",
+      grepl("listing row against detail page, [0-9]+ comparison\\(s\\) agree, 0 differ; a row's visible link against the id in its commented-out cell, [0-9]+ agree, 0 differ", r$status))
+# 8. relatives of instruments on file
+new_dir(); kin <- row_of("71"); kin$title <- paste("Second Protocol to Amend the", title_of("71")); kin$sigdate <- "01 January 1995"; kin$num <- "97"; kin$did <- "956"
+put("listing_all.html", listing_html(c(listing_rows(), list(kin)))); r <- run(); inv <- rd("pilot_listing_inventory.csv", PORTAL_DIR)
+check("a row that is no instrument's own and whose title carries the whole title of an instrument on file names it as a relative; own rows name none",
+      is.na(inv$instrument_by_title[inv$portal_id_today %in% "97"]) && identical(inv$title_contains_title_of[inv$portal_id_today %in% "97"], "71") &&
+        all(is.na(inv$title_contains_title_of[!inv$portal_id_today %in% "97"])))
 
 check("the whole test run changed nothing under data/ or output/", identical(SNAP0, repo_snapshot()))
 
