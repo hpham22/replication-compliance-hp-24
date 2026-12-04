@@ -127,8 +127,9 @@ captured from 2026-11-29 until the hold was lifted is never read, and while
 that period is on file a page without a capture date on record is not read
 either. Every page here was fetched after the hold was lifted. Only HP puts a
 hold on or lifts one. A row of `suspect_windows.csv` that has no end
-(`refuse_until` and `lifted_at_utc` both empty) is a period still open: it
-bars requests as a hold file does.
+(`refuse_until` and `lifted_at_utc` both empty), or whose end still lies
+ahead, is a period that has not ended: it bars requests as a hold file does.
+When a hold is lifted, write the moment into `lifted_at_utc`.
 
 ## Running it again
 
@@ -154,10 +155,14 @@ proxy (the site was then never contacted). The reason stands on the log line
 on which the run ended.
 
 `_fetch_log.csv` is the record of every request, and the capture dates, the
-gap between runs and the wait are all read from it. If it has lost its first
-line, or its last line carries a time that cannot be read, the script stops
-and asks nothing: restore the file from the repository. Do not open and
-re-save it in a spreadsheet program.
+gap between runs and the wait are all read from it. If it is empty, has lost
+its first line or a column, is cut off, or its last line carries a time that
+cannot be read, the script stops and asks nothing: restore the file from the
+repository. Do not open and re-save it in a spreadsheet program.
+
+The script reads local files only. Its page readers parse the bytes of a
+saved file; handed an address they read nothing. (R's own readers would
+fetch an address themselves, past every rule above.)
 
 ## If pages ever have to be saved by hand
 

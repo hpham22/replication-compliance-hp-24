@@ -1097,8 +1097,58 @@ Corrected (all in `r10_portal_pilot.R`, each with a test):
   another folder, and no longer hang or stop when a rule is broken.
 
 The pilot's result files re-derive byte for byte after these corrections.
-`tests/test_r10_pilot.R` runs 293 checks. These conduct corrections are
-tested but have not themselves been through an independent check.
+`tests/test_r10_pilot.R` then ran 293 checks.
+
+**A last check, of these conduct corrections themselves.** One more
+reviewer tried to break them, without the network (every R session in a
+network namespace without an interface, the network functions replaced by
+counters). What held: the request functions sent nothing outside a run in
+every state it could build; the 55 cached pages are accepted under their own
+names and under no other (0 wrong acceptances in 3,096 trials); a replay of
+the real run through the script gave 56 requests, the smallest gap 2.00
+seconds, and the 55 pages byte for byte; the test file and the offline run
+reproduce. What it broke, none of it through anything the portal served:
+
+* *Of medium weight.* The page readers, called by hand with an address
+  instead of a file, would have fetched it: R's HTML reader opens an address
+  itself, past the hold, the gate, the log and the User-Agent. No path of
+  the script does this; a person or an agent calling the function by hand
+  could have. The readers now parse the bytes of a local file only, the
+  file readers stop on an address, and an input given as an address stops
+  the script.
+* *Low, each needing a particular local state or a constructed answer.* A
+  period of reported compromise whose end still lies ahead let two requests
+  out (it now bars them, as an open one does). Proxy wording inside a
+  Content-Type sent by the site switched the wait off (the exemption is now
+  decided by the failed request itself). An empty or cut fetch log, or one
+  without its `ended_run` column, was taken as it stood (now damage: the run
+  stops; and the log is written whole and put in place by a rename). On a
+  full disk pages were saved empty and log lines lost while the requests
+  went on (a page now counts as saved only when every byte is on the disk,
+  and a log line that cannot be written stops the script). The lock could be
+  held twice, or removed by a run that did not own it, under forced
+  interleavings (it is now taken over by a rename, given back only by its
+  owner, and taken before the log is read). A detail page cut off after its
+  feed link was accepted (a detail page and the notes must now end with
+  their closing tag). A robots.txt redirect was followed to any address on
+  the host (now only to a robots file). A run left by an R error or an
+  interrupt started no wait and lost the request in flight (both are now on
+  the log).
+* *The tests.* Of 26 copies of the script with one rule broken, 7 passed all
+  293 checks, among them the three parts of "page identity at fetch". Each
+  of the 7 now fails a check.
+
+Stated in the script's header and not changed: the wait, the gap between
+runs and the lock belong to the saved-pages folder, so a run pointed at
+another folder is not bound by them (only the hold and the period file reach
+across folders); `run_online()` called by hand, or the gate's flags set by
+hand, go past the checks; started through standard input, `sys.source()` or
+`eval(parse())`, the script cannot know where its file lies.
+
+The result files again re-derive byte for byte. `tests/test_r10_pilot.R`
+runs 320 checks. The corrections of this last round are tested, each new
+check failing when its rule is broken, but have not been through a further
+independent check. One is due before any full scrape; it needs no request.
 
 **Nothing from the pilot was written into final values or into the
 template. The full scrape waits for HP's go-ahead.**
